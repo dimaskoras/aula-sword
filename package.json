@@ -1,7 +1,7 @@
 {
   "name": "aula-sword",
   "productName": "Aula Sword",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Windows keyboard and mouse configuration utility",
   "main": "./out/main/index.js",
   "author": "Aula Sword contributors",

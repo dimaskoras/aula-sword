@@ -113,7 +113,7 @@ export type BatteryStats = BatteryReport;
 export interface VendorStatus { running: { name: string; pid: number; path: string }[]; autostart: { name: string; location: string }[] }
 
 export interface UpdateState {
-  status: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'upToDate' | 'error';
+  status: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'installing' | 'upToDate' | 'error';
   current: string;
   latest?: string;
   progress?: number;

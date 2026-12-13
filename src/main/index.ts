@@ -163,6 +163,7 @@ let tray: Tray | null = null;
 let flyout: BrowserWindow | null = null;
 let flyoutHideTimer: NodeJS.Timeout | null = null;
 let quitting = false;
+let screenUploads = 0;
 const startHidden = process.argv.includes('--hidden') || updater.consumeStartHidden();
 const startDelayed = process.argv.includes('--delayed');
 
@@ -308,7 +309,13 @@ const applyOsdPrefs = (p: AppPrefs): void =>
 function registerIpc(): void {
   ipcMain.handle(CH.DEVICES, () => manager.getStatuses());
   ipcMain.handle(CH.DEVICE_CALL, async (_e, key: string, method: string, args: unknown[]) => {
-    return manager.call(key, method, args);
+    if (method !== 'uploadScreen') return manager.call(key, method, args);
+    screenUploads++;
+    try {
+      return await manager.call(key, method, args);
+    } finally {
+      screenUploads--;
+    }
   });
   ipcMain.handle(CH.LOG_GET, () => manager.getLog());
   ipcMain.handle(CH.LOG_CLEAR, () => manager.clearLog());
@@ -382,7 +389,7 @@ function registerIpc(): void {
   ipcMain.handle(CH.APP_BUILD_INFO, () => ({ version: app.getVersion(), build: BUILD_STAMP, electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node, cliPath: app.isPackaged ? join(process.resourcesPath, 'bin', 'aula.cmd') : join(app.getAppPath(), 'resources', 'cli', 'aula.js') }));
   ipcMain.handle(CH.UPDATE_CHECK, () => updater.check());
   ipcMain.handle(CH.UPDATE_DOWNLOAD, () => updater.download());
-  ipcMain.on(CH.UPDATE_INSTALL, () => { if (updater.getState().status==='ready') { quitting = true; updater.install(); } });
+  ipcMain.on(CH.UPDATE_INSTALL, () => updater.install());
   ipcMain.handle(CH.UPDATE_STATE, () => updater.getState());
   ipcMain.handle(CH.APP_DIAGNOSTICS, async () => {
     const r = await dialog.showSaveDialog(win!, { defaultPath: `aula-toolkit-diagnostics-${new Date().toISOString().slice(0, 10)}.json`, filters: [{ name: 'JSON', extensions: ['json'] }] });
@@ -566,7 +573,7 @@ if (!gotLock) {
     session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => {
       void desktopCapturer.getSources({ types: ['screen'] }).then((s) => cb(s[0] ? { video: s[0], audio: 'loopback' } : {})).catch(() => cb({}));
     });
-    updater.setupUpdater(() => win, () => prefs);
+    updater.setupUpdater(() => win, () => prefs, () => screenUploads === 0, (value) => { quitting = value; });
     registerIpc();
     createWindow();
     createTray();

@@ -1,3 +1,13 @@
+; Releases from the app updater carry --updated, including the 1.0.3 updater.
+!macro customInit
+  ${if} ${isUpdated}
+    ${if} $hasPerUserInstallation == "1"
+    ${orIf} $hasPerMachineInstallation == "1"
+      SetSilent silent
+    ${endif}
+  ${endif}
+!macroend
+
 !macro customInstall
   ${ifNot} ${isUpdated}
     nsExec::ExecToLog '"$INSTDIR\Aula Sword.exe" --prepare-aula-sword'

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { RefreshCw, Download } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import type { UpdateState } from '@shared/ipc';
 import { useStore } from '../store';
 import { Card, Toggle } from './ui';
@@ -8,7 +8,6 @@ export function UpdatesPanel() {
   const [state, set] = useState<UpdateState>();
   const prefs = useStore((s) => s.prefs);
   const save = useStore((s) => s.setPrefs);
-  const busy = useStore((s) => Object.values(s.busy).some(Boolean));
   useEffect(() => {
     const off = window.aula.onUpdate(set);
     void window.aula.updateState().then(set);
@@ -21,7 +20,8 @@ export function UpdatesPanel() {
     upToDate: 'Установлена последняя версия',
     available: 'Доступна версия ' + state?.latest,
     downloading: 'Загружено ' + state?.progress + '%',
-    ready: 'Версия ' + state?.latest + ' готова к установке',
+    ready: 'Обновление загружено. Установка начнётся после завершения текущих операций.',
+    installing: 'Устанавливаем обновление и перезапускаем Aula Sword…',
     error: state?.error,
   };
   return (
@@ -30,29 +30,21 @@ export function UpdatesPanel() {
         <span className="text-sm" role="status">
           {labels[status]}
         </span>
-        {status === 'ready' ? (
-          <button className="btn btn-primary" disabled={busy} onClick={() => window.aula.updateInstall()}>
-            Установить и перезапустить
-          </button>
-        ) : status === 'available' ? (
-          <button className="btn btn-primary" onClick={() => void window.aula.updateDownload()}>
-            <Download size={15} />
-            Скачать
-          </button>
-        ) : (
-          <button
-            className="btn"
-            disabled={status === 'checking' || status === 'downloading'}
-            onClick={() => void window.aula.updateCheck()}
-          >
-            <RefreshCw size={15} />
-            Проверить обновления
-          </button>
-        )}
+        <button
+          className="btn"
+          disabled={status === 'checking' || status === 'downloading' || status === 'installing'}
+          onClick={() => {
+            if (status === 'ready') window.aula.updateInstall();
+            else void window.aula.updateCheck();
+          }}
+        >
+          <RefreshCw size={15} />
+          Обновить
+        </button>
       </div>
       <Toggle
         label="Автообновление"
-        hint="При запуске и раз в сутки. Установка при выходе из приложения."
+        hint="При запуске и раз в сутки. Приложение само скачает обновление и перезапустится."
         on={prefs.autoDownload && prefs.updateInterval !== 'never'}
         onChange={(on) =>
           void save({ autoDownload: on, updateInterval: on ? 'daily' : 'never', updateChannel: 'stable' })
