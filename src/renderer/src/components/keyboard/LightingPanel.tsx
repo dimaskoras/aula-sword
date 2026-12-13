@@ -5,7 +5,7 @@ import { Paintbrush, Cable } from 'lucide-react';
 import { modelById } from '@shared/models';
 import { USER_LIGHT_MODE } from '@shared/protocols/aula04';
 import { activeProfile, useStore, useT, useTn } from '../../store';
-import { Card, ColorField, Segmented, Slider, Toggle, rgbToHex, Select } from '../ui';
+import { Card, ColorField, Segmented, Slider, Toggle, Select } from '../ui';
 import { KeyboardView } from './KeyboardView';
 
 import { useEffectPreview } from '../../effects';
@@ -166,7 +166,7 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
 
           {!!(caps & CAP.COLOR) && (!kb.lighting.colorful || kb.lighting.mode===1) && <ColorField value={kb.lighting.color} onChange={(c) => setL({ color: c, colorful:false })} label={t('color')} />}
           {!!(caps & CAP.COLORFUL) && <Toggle on={kb.lighting.colorful} onChange={(v) => setL({ colorful: v })} label={t('colorful')} />}
-          {!!(caps & CAP.BRIGHTNESS) && <Slider label={t('brightness')} format={modelId==='s75pro'? v=>v*20+'%':undefined} min={0} max={model.lightRange?.brightness ?? 5} value={kb.lighting.brightness} onChange={(v) => setL({ brightness: v })} />}
+          {!!(caps & CAP.BRIGHTNESS) && <Slider label={t('brightness')} showScale format={modelId==='s75pro'? v=>v*20+'%':undefined} min={0} max={model.lightRange?.brightness ?? 5} value={kb.lighting.brightness} onChange={(v) => setL({ brightness: v })} />}
           {!!(caps & CAP.SPEED) && <Slider label={t('speed')} min={0} max={model.lightRange?.speed ?? 5} value={kb.lighting.speed} onChange={(v) => setL({ speed: v })} />}
           {!!(caps & (CAP.DIR_LR | CAP.DIR_UD)) && (
             <div className="py-2 flex items-center justify-between">

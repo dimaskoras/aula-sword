@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ChevronRight, X } from 'lucide-react';
 
@@ -14,7 +15,7 @@ export const Toggle = ({ on, onChange, label, hint }: { on: boolean; onChange: (
   </label>
 );
 
-export const Slider = ({ value, min, max, step = 1, onChange, label, format }: { value: number; min: number; max: number; step?: number; onChange: (v: number) => void; label?: string; format?: (v: number) => string }) => (
+export const Slider = ({ value, min, max, step = 1, onChange, label, format, showScale }: { value: number; min: number; max: number; step?: number; onChange: (v: number) => void; label?: string; format?: (v: number) => string; showScale?: boolean }) => (
   <div className="py-2">
     {label && (
       <div className="flex justify-between mb-2">
@@ -22,7 +23,12 @@ export const Slider = ({ value, min, max, step = 1, onChange, label, format }: {
         <span className="text-xs font-mono text-muted">{format ? format(value) : value}</span>
       </div>
     )}
-    <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    <input className={showScale ? "brightness-scale" : undefined} aria-label={label} aria-valuetext={format?.(value)} style={showScale ? { "--brightness-fill": ((value - min) / (max - min)) * 100 + "%" } as CSSProperties : undefined} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    {showScale && <div className="brightness-labels" aria-hidden="true">
+      {Array.from({ length: Math.floor((max - min) / step) + 1 }, (_, index) => min + index * step).map(tick =>
+        <span key={tick}>{format ? format(tick) : tick}</span>
+      )}
+    </div>}
   </div>
 );
 
@@ -152,41 +158,7 @@ export const hexToRgb = (h: string): [number, number, number] => {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 
-export const PRESET_COLORS: [number, number, number][] = [
-  [255, 255, 255], [255, 90, 31], [255, 0, 0], [255, 160, 0], [255, 230, 0], [0, 255, 80], [0, 220, 255], [0, 90, 255], [160, 0, 255], [255, 0, 200],
-];
-
-function HexField({value, onChange}: {value: [number,number,number]; onChange: (v: [number,number,number]) => void}) {
-  const [draft, setDraft] = useState<string>();
-  return <input aria-label="HEX" className="input font-mono text-xs" style={{width: 98, borderLeft: '6px solid '+rgbToHex(value)}}
-    value={draft ?? rgbToHex(value)} maxLength={7} onBlur={() => setDraft(undefined)}
-    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-    onChange={e => {
-      const next = e.target.value;
-      setDraft(next);
-      if (/^#?[a-f0-9]{6}$/i.test(next)) onChange(hexToRgb('#'+next.slice(-6)));
-    }}/>;
-}
-
-export const ColorField = ({ value, onChange, label }: { value: [number, number, number]; onChange: (c: [number, number, number]) => void; label?: string }) => (
-  <div className="py-2">
-    {label && <div className="text-sm mb-2">{label}</div>}
-    <div className="flex items-center gap-2 flex-wrap">
-      <HexField value={value} onChange={onChange} />
-      {PRESET_COLORS.map((c) => (
-        <button
-          key={c.join()}
-          type="button"
-          onClick={() => onChange(c)}
-          className="h-6 w-6 rounded-full border transition-colors hover:border-white"
-          style={{ background: rgbToHex(c), borderColor: rgbToHex(value) === rgbToHex(c) ? '#fff' : 'rgba(0,0,0,.4)' }}
-          aria-label={rgbToHex(c)}
-        />
-      ))}
-
-    </div>
-  </div>
-);
+export { RgbPicker as ColorField } from './RgbPicker';
 
 export const Empty = ({ icon, title, hint, children }: { icon?: ReactNode; title: string; hint?: string; children?: ReactNode }) => (
   <div className="flex flex-col items-center justify-center text-center py-16 gap-3">

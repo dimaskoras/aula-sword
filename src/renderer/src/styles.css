@@ -184,3 +184,32 @@ html[data-theme="dark"] body { background: rgb(25 25 25 / 88%); }
   .keyboard-home .studio-tools strong {width:100%; min-height:20px}
   .keyboard-home .studio-tools .chip {padding:5px 9px}
 }
+.rgb-field { display: grid; justify-items: start; gap: 8px; padding-block: 8px; }
+.rgb-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.rgb-sample { display: inline-block; flex: none; width: 18px; height: 18px; border: 1px solid var(--color-line-2); border-radius: 4px; }
+.rgb-presets button { cursor: pointer; width: 22px; height: 22px; }
+.rgb-presets button[aria-pressed=true] { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.rgb-dialog {
+  position: fixed; inset: 0; margin: auto; width: min(340px, calc(100vw - 32px));
+  padding: 16px; border: 1px solid var(--color-line-2); border-radius: 8px;
+  background: var(--color-bg-2); color: var(--color-text);
+}
+.rgb-dialog::backdrop { background: rgb(0 0 0 / 52%); }
+.rgb-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.rgb-dialog h2 { font-size: 15px; font-weight: 600; }
+.rgb-plane {
+  position: relative; height: 155px; border-radius: 5px; cursor: crosshair; touch-action: none;
+  background-image: linear-gradient(0deg,#000,transparent), linear-gradient(90deg,#fff,transparent);
+}
+.rgb-plane > span {
+  position: absolute; width: 14px; height: 14px; border: 2px solid white; border-radius: 50%;
+  box-shadow: 0 0 0 1px black; transform: translate(-50%,-50%); pointer-events: none;
+}
+.rgb-hue { display: grid; gap: 5px; font-size: 12px; padding-block: 12px; }
+.rgb-hue input[type=range] { height: 9px; background: linear-gradient(90deg,red,yellow,lime,cyan,blue,magenta,red); }
+.rgb-channels { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) 22px; gap: 8px; align-items: end; }
+.rgb-channels label { display: grid; gap: 4px; color: var(--color-muted); font-size: 12px; }
+.rgb-channels input { min-width: 0; width: 100%; padding-inline: 8px; }
+.rgb-channels > span { width: 22px; height: 22px; margin-bottom: 7px; }
+input.brightness-scale[type=range] { background: linear-gradient(90deg,var(--color-accent) var(--brightness-fill),var(--color-line) var(--brightness-fill)); }
+.brightness-labels { display: flex; justify-content: space-between; margin: 3px 2px 0; color: var(--color-muted); font-size: 11px; }

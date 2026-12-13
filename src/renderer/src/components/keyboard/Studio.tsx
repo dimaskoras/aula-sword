@@ -41,6 +41,7 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
   const paint = brush ?? local;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (e.target instanceof Element && e.target.closest('dialog[open]')) return;
       const code = hidFromDomCode(e.code);
       if (e.key === 'Escape' && e.type === 'keydown') {
         e.preventDefault();
