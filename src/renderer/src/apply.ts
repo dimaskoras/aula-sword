@@ -11,14 +11,33 @@ export type Section = 'lighting' | 'perKey' | 'bar' | 'settings' | 'keymap' | 'f
 const timers: Record<string, ReturnType<typeof setTimeout>> = {};
 const pending: Record<string, Set<Section>> = {};
 
-/** Debounced push of one profile section to the device. */
+const scheduledWrites = new Set<string>();
+const liveTimers = new Set<string>();
+
+/** Coalesce rapid inputs and keep at most one scheduled write in flight per device. */
 export function schedule(modelId: string, section: Section): void {
   (pending[modelId] ??= new Set()).add(section);
+  armWrite(modelId);
+}
+
+function armWrite(modelId: string): void {
+  const sections = pending[modelId];
+  if (!sections?.size || scheduledWrites.has(modelId)) return;
+  const live = sections.has('lighting') || sections.has('perKey');
+  if (timers[modelId] && !live) return;
+  if (timers[modelId] && live && liveTimers.has(modelId)) return;
   clearTimeout(timers[modelId]);
+  if (live) liveTimers.add(modelId);
   timers[modelId] = setTimeout(() => {
-    const sections = pending[modelId]; pending[modelId] = new Set();
-    void push(modelId, sections);
-  }, section === 'lighting' || section === 'perKey' ? 65 : 350);
+    delete timers[modelId];
+    liveTimers.delete(modelId);
+    pending[modelId] = new Set();
+    scheduledWrites.add(modelId);
+    void push(modelId, sections).finally(() => {
+      scheduledWrites.delete(modelId);
+      armWrite(modelId);
+    });
+  }, live ? 65 : 350);
 }
 
 async function push(modelId: string, sections: Set<Section>): Promise<void> {

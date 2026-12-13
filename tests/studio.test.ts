@@ -39,7 +39,7 @@ it('selects, paints and reassigns via the existing store and saves a profile wit
         .dispatchEvent(new MouseEvent(type, { bubbles: true, buttons: 1, ctrlKey }));
     });
   try {
-    await act(async () => root.render(createElement(KeyboardView, { modelId: model.id, keys })));
+    await act(async () => root.render(createElement(KeyboardView, { key: 'lighting', modelId: model.id, keys, setBrush: vi.fn() })));
 
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((type: string) =>
       type === '2d' ? ({ fillRect: vi.fn() } as unknown as CanvasRenderingContext2D) : null,
@@ -49,13 +49,16 @@ it('selects, paints and reassigns via the existing store and saves a profile wit
       await vi.dynamicImportSettled();
     });
     expect(document.body.textContent).toContain('WebGL недоступен');
-    await mouse(4, 'mousedown');
-    await mouse(7, 'mousedown', true);
-    await click('shortcut');
     await mouse(26, 'mousedown');
     await mouse(22, 'mouseover');
     await click('Стрелки');
-    await click('Закрасить');
+    expect(document.body.textContent).not.toContain('Закрасить');
+    await act(() => document.querySelector<HTMLButtonElement>('button[aria-label="RGB 255, 0, 0"]')!.click());
+    await act(async () => root.render(createElement(KeyboardView, { key: 'keys', modelId: model.id, keys, layer: 'base' })));
+    expect(document.querySelector('.rgb-field')).toBeNull();
+    await mouse(4, 'mousedown');
+    await mouse(7, 'mousedown', true);
+    await click('shortcut');
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w' }));
     });
@@ -68,6 +71,7 @@ it('selects, paints and reassigns via the existing store and saves a profile wit
     const kb = saveSettings.mock.calls.at(-1)![1].profiles[0].keyboard;
     expect(kb.lighting.mode).toBe(USER_LIGHT_MODE);
     expect(Object.keys(kb.perKey)).toEqual(['22', '26', '79', '80', '81', '82']);
+    expect(kb.perKey[79]).toEqual([255, 0, 0]);
     expect(kb.keymap[4].type).toBe('key');
     expect(kb.keymap[7]).toEqual(kb.keymap[4]);
     expect(kb.fnKeymap).toEqual({});

@@ -7,7 +7,7 @@ import { USER_LIGHT_MODE } from '@shared/protocols/aula04';
 import type { KeyAction } from '@shared/types';
 import { activeProfile, useStore, useT } from '../../store';
 import { useEffectPreview } from '../../effects';
-import { ActionPicker, describeAction } from '../ActionPicker';
+import { ActionPicker } from '../ActionPicker';
 import { ColorField } from '../ui';
 import { FlatBoard, type Props, type RGB } from './KeyboardView';
 import { useDisplay } from './useDisplay';
@@ -20,7 +20,7 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
   const [failed, setFailed] = useState(false);
   const [selection, select] = useState(selected ?? new Set<number>());
   const [pressed, press] = useState(new Set<number>());
-  const [local, setLocal] = useState<RGB>([96, 205, 255]);
+  const lighting = !!setBrush && modelById(modelId)!.features.perkey;
   const [camera, aim] = useState({ pose: 1 });
   const first = useRef<number | null>(null);
   const t = useT();
@@ -38,7 +38,7 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
   const map = kb[mapName];
   const effect = useEffectPreview(layer || !colors ? kb.lighting : undefined, keys, kb.perKey);
   const leds = kb.lighting.mode === USER_LIGHT_MODE ? kb.perKey : layer || !colors ? effect : colors;
-  const paint = brush ?? local;
+  const paint = brush ?? [96, 205, 255];
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.target instanceof Element && e.target.closest('dialog[open]')) return;
@@ -82,13 +82,20 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
       mapName,
     );
   const color = (codes: Iterable<number>, rgb: RGB | null) => {
-    if (!model.features.perkey) return;
+    const targets = [...codes];
+    if (!lighting || !targets.length) return;
+    if (rgb) {
+      const state = useStore.getState();
+      const settings = state.settings[modelId];
+      if (settings.keyAnimation?.enabled) state.setKeyAnimation(modelId, { ...settings.keyAnimation, enabled: false });
+      if (settings.music?.enabled) state.setMusic(modelId, { ...settings.music, enabled: false });
+    }
     update(
       modelId,
       (p) => {
         const board = p.keyboard!;
         if (rgb) board.lighting.mode = USER_LIGHT_MODE;
-        for (const code of codes) {
+        for (const code of targets) {
           if (rgb) board.perKey[code] = rgb;
           else delete board.perKey[code];
         }
@@ -101,7 +108,7 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
       first.current = code;
       if (layer && !add) onKey?.(code, false, false);
       select((prev) => new Set(add ? [...prev, code] : [code]));
-    } else {
+    } else if (lighting) {
       color(first.current === null ? [code] : [first.current, code], paint);
       first.current = null;
       select((prev) => new Set([...prev, code]));
@@ -110,7 +117,7 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
   const single = selection.size === 1 ? [...selection][0] : undefined;
   const actions = [...selection].map((code) => map[code]);
   const common = actions.every((a) => JSON.stringify(a) === JSON.stringify(actions[0])) ? actions[0] : undefined;
-  const board = { barMode: kb.barMode, photo, modelId, keys, colors: leds, pressed, selected: selection, onKey: hit };
+  const board = { barMode: kb.barMode, photo, modelId, keys, colors: leds, pressed, selected: selection, onKey: layer || lighting ? hit : undefined };
   return (
     <section className="studio" aria-label="Редактор клавиатуры">
       <div className="flex flex-wrap items-center gap-2">
@@ -153,7 +160,7 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
           <FlatBoard {...board} expanded />
         )}
       </div>
-      <div className="flex gap-2 items-center flex-wrap">
+      {(layer || lighting) && <div className="flex gap-2 items-center flex-wrap">
         {Object.entries(groups).map(([name, filter]) => (
           <button
             key={name}
@@ -164,28 +171,24 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
           </button>
         ))}
         <span className="text-muted text-xs">
-          Ctrl + клик добавляет · ЛКМ красит при протягивании{three && ' · ПКМ вращает · Колесо меняет масштаб'}
+          Ctrl + клик добавляет{lighting && ' · Протягивание красит'}{three && ' · ПКМ вращает · Колесо меняет масштаб'}
         </span>
-      </div>
-      <section className="studio-tools">
-        <div>
+      </div>}
+      {(layer || lighting) && <section className="studio-tools">
+        {lighting && <div>
           <div className="flex gap-2 items-center flex-wrap">
-            <strong>
-              {single === undefined
-                ? 'Выбрано ' + selection.size
-                : keys.find((k) => k.code === single)?.name + ' → ' + describeAction(map[single], macros, t as never)}
-            </strong>
-            <button className="btn btn-sm" disabled={!selection.size} onClick={() => color(selection, paint)}>
-              Закрасить
-            </button>
+            <strong>{single === undefined ? 'Выбрано ' + selection.size : keys.find(k => k.code === single)?.name}</strong>
             <button className="btn btn-sm" disabled={!selection.size} onClick={() => color(selection, null)}>
               Стереть цвет
             </button>
           </div>
-          <ColorField value={paint} onChange={setBrush ?? setLocal} />
-          <span className="text-muted text-xs">Покраска включает поклавишную подсветку.</span>
-        </div>
-        {(!layer || selection.size > 1) && (
+          <ColorField label="Цвет клавиш" value={paint} onChange={rgb => {
+            setBrush?.(rgb);
+            color(selection, rgb);
+          }} />
+          <span className="text-muted text-xs">{selection.size ? 'Цвет применяется сразу.' : 'Выберите клавиши или протяните по ним кистью.'}</span>
+        </div>}
+        {(layer && selection.size > 1) && (
           <div>
             <div className="mb-2">Назначение · {layer === 'fn' ? t('fnLayer') : t('baseLayer')}</div>
             {selection.size ? (
@@ -203,7 +206,7 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
             )}
           </div>
         )}
-      </section>
+      </section>}
     </section>
   );
 }
