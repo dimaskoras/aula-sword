@@ -1,0 +1,38 @@
+appId: io.github.dimaskoras.aulasword
+productName: Aula Sword
+publish:
+  provider: generic
+  url: https://github.com/dimaskoras/aula-sword/releases/latest/download/
+directories:
+  output: release
+files:
+  - out/**
+  - package.json
+  - resources/icon.png
+extraResources:
+  - from: resources/display-watch.ps1
+    to: display-watch.ps1
+  - from: resources/media-watch.ps1
+    to: media-watch.ps1
+  - from: resources/vendor-restore.ps1
+    to: vendor-restore.ps1
+  - from: resources/cli
+    to: cli
+  - from: resources/bin
+    to: bin
+asarUnpack:
+  - "**/node_modules/node-hid/**"
+win:
+  target:
+    - nsis
+  icon: resources/icon.ico
+nsis:
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
+  installerHeaderIcon: resources/icon.ico
+  artifactName: Aula-Sword-Setup-${version}.${ext}
+  license: LICENSE
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  include: resources/installer.nsh

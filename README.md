@@ -1,0 +1,21 @@
+# Aula Sword
+
+Windows x64 utility for supported AULA keyboards and mice. Based on AULA Toolkit 0.3.0 by Livvaa. Distributed under GPL-3.0-or-later. Product photography belongs to AULA. This is an independent project.
+
+[Download the Windows installer](https://github.com/dimaskoras/aula-sword/releases/latest)
+
+## Подключение
+
+Подключите поддерживаемое устройство через USB или приёмник 2,4 ГГц. Во время установки и запуска приложение по умолчанию закрывает распознанные официальные утилиты AULA и отключает их автозапуск. Изменить это можно в настройках «Контроль ПО». Перед установкой закройте другие программы управления клавиатурой.
+
+В «Обзоре» выберите 2D или 3D. Ctrl добавляет клавиши к выделению. Перетаскивание левой кнопкой красит. Правая кнопка вращает модель, колесо меняет масштаб. Изменения автоматически отправляются на подключённую клавиатуру. Если профиль не совпадает с текущей подсветкой, проверьте его перед редактированием.
+
+На S75 Pro передача изображения на TFT доступна по USB. При первой настройке снимите флажок заставки, если нужно сохранить изображение, которого нет на этом компьютере. Боковая полоса имеет пять режимов. Яркость переключается на клавиатуре сочетанием Fn + правый Alt, цвет — Fn + / ?. Произвольный RGB поддерживается для клавиш.
+
+## Build and update
+
+Use Windows x64, Node.js 22 and npm. Run `npm ci`, `npm run typecheck`, `npm test` and `npm run dist`. Output is in `release/`. The keyboard studio shares the vendor layout in `src/shared/models/s75pro.layout.json`. Three.js ships locally. The simulator can be started with `AULA_SIM_ONLY=1`, `AULA_SIM=s75pro` and a temporary `AULA_USER_DATA` folder.
+
+Increment the stable package version before pushing a new release to main. The release workflow checks types and tests before packaging NSIS. Installed clients read the latest stable release metadata, verify SHA-512 on download and install on exit or on request. The installer is unsigned.
+
+Protocol research credits include open-aula, OpenMouse, IncottHIDApp and AulaSofwareLinux. See LICENSE.
