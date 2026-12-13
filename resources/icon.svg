@@ -1,18 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 6 500 500" width="500" height="500">
-  <defs>
-    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
-    <clipPath id="inside"><path d="M207.5 56.0 Q256.0 28.0 304.5 56.0 L405.0 114.0 Q453.5 142.0 453.5 198.0 L453.5 314.0 Q453.5 370.0 405.0 398.0 L304.5 456.0 Q256.0 484.0 207.5 456.0 L107.0 398.0 Q58.5 370.0 58.5 314.0 L58.5 198.0 Q58.5 142.0 107.0 114.0 Z"/></clipPath>
-  </defs>
-  <path d="M207.5 56.0 Q256.0 28.0 304.5 56.0 L405.0 114.0 Q453.5 142.0 453.5 198.0 L453.5 314.0 Q453.5 370.0 405.0 398.0 L304.5 456.0 Q256.0 484.0 207.5 456.0 L107.0 398.0 Q58.5 370.0 58.5 314.0 L58.5 198.0 Q58.5 142.0 107.0 114.0 Z" fill="#12202b"/>
-  <g clip-path="url(#inside)"><g transform="translate(256 262) scale(1.36) translate(-256 -260)">
-  </g></g>
-  <path d="M207.5 56.0 Q256.0 28.0 304.5 56.0 L405.0 114.0 Q453.5 142.0 453.5 198.0 L453.5 314.0 Q453.5 370.0 405.0 398.0 L304.5 456.0 Q256.0 484.0 207.5 456.0 L107.0 398.0 Q58.5 370.0 58.5 314.0 L58.5 198.0 Q58.5 142.0 107.0 114.0 Z" fill="none" stroke="#60CDFF" stroke-width="60.0" stroke-linejoin="round"/>
-  <g transform="translate(256 262) scale(1.36) translate(-256 -260)">
-    <path d="M146 296 L256 359 L256 254 L176 208 Z" fill="#60CDFF" stroke="#60CDFF" stroke-width="6" stroke-linejoin="round"/>
-    <path d="M366 296 L256 359 L256 254 L336 208 Z" fill="#309bcf" stroke="#60CDFF" stroke-width="6" stroke-linejoin="round"/>
-    <path d="M176 208 L256 162 L336 208 L256 254 Z" fill="#d6f3ff" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/>
-    <path d="M206 208 L256 180 L306 208 L256 236 Z" fill="#000" fill-opacity="0.045"/>
-    <path d="M150 304 L256 366 L362 304" fill="none" stroke="#60CDFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" filter="url(#soft)"/>
-    <path d="M150 304 L256 366 L362 304" fill="none" stroke="#60CDFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect x="14" y="14" width="484" height="484" rx="112" fill="#101D2A" stroke="#60CDFF" stroke-width="16"/>
+  <path fill="#60CDFF" d="M197 264 352 109 433 79 403 160 248 315Z"/>
+  <path fill="#D9F5FF" d="m197 264 155-155 81-30-209 211Z"/>
+  <path fill="#60CDFF" d="M110 236q-9-10 1-20l15-15q9-9 19 0l166 166q9 10 0 19l-15 15q-10 10-20 1Z"/>
+  <path fill="#E2F7FF" d="m110 365 57-57 37 37-57 57z"/>
+  <path fill="#60CDFF" d="M79 402q-8-8 0-16l12-12q8-8 16 0l31 31q8 8 0 16l-12 12q-8 8-16 0Z"/>
+  <g fill="#60CDFF">
+    <rect x="87" y="99" width="52" height="39" rx="9"/>
+    <rect x="152" y="99" width="52" height="39" rx="9"/>
+    <rect x="373" y="374" width="52" height="39" rx="9"/>
   </g>
 </svg>

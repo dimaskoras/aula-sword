@@ -1,6 +1,6 @@
 # Aula Sword
 
-Windows x64 utility for supported AULA keyboards and mice. Based on AULA Toolkit 0.3.0 by Livvaa. Distributed under GPL-3.0-or-later. Product photography belongs to AULA. This is an independent project.
+Windows utility for supported AULA keyboards and mice. Based on AULA Toolkit 0.3.0 by Livvaa. Distributed under GPL-3.0-or-later. Product photography belongs to AULA. This is an independent project.
 
 [Download the Windows installer](https://github.com/dimaskoras/aula-sword/releases/latest)
 
@@ -14,7 +14,7 @@ Windows x64 utility for supported AULA keyboards and mice. Based on AULA Toolkit
 
 ## Build and update
 
-Use Windows x64, Node.js 22 and npm. Run `npm ci`, `npm run typecheck`, `npm test` and `npm run dist`. Output is in `release/`. The keyboard studio shares the vendor layout in `src/shared/models/s75pro.layout.json`. Three.js ships locally. The simulator can be started with `AULA_SIM_ONLY=1`, `AULA_SIM=s75pro` and a temporary `AULA_USER_DATA` folder.
+The single installer includes x64, x86 and ARM64 builds and creates an Aula Sword desktop shortcut. Use Windows x64, Node.js 22 and npm. Run `npm ci`, `npm run typecheck`, `npm test` and `npm run dist`. Output is in `release/`. The keyboard studio shares the vendor layout in `src/shared/models/s75pro.layout.json`. Three.js ships locally. The simulator can be started with `AULA_SIM_ONLY=1`, `AULA_SIM=s75pro` and a temporary `AULA_USER_DATA` folder.
 
 Increment the stable package version before pushing a new release to main. The release workflow checks types and tests before packaging NSIS. Installed clients read the latest stable release metadata, verify SHA-512 on download and install on exit or on request. The installer is unsigned.
 

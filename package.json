@@ -1,7 +1,7 @@
 {
   "name": "aula-sword",
   "productName": "Aula Sword",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Windows keyboard and mouse configuration utility",
   "main": "./out/main/index.js",
   "author": "Aula Sword contributors",
@@ -13,7 +13,7 @@
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
-    "dist": "electron-vite build && electron-builder --win nsis --publish never",
+    "dist": "electron-vite build && electron-builder --win nsis --x64 --ia32 --arm64 --publish never",
     "screenshots": "electron-vite build && node scripts/screenshots.cjs"
   },
   "dependencies": {
