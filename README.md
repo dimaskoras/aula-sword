@@ -12,6 +12,12 @@ Windows utility for supported AULA keyboards and mice. Based on AULA Toolkit 0.3
 
 На S75 Pro передача изображения на TFT доступна по USB. При первой настройке снимите флажок заставки, если нужно сохранить изображение, которого нет на этом компьютере. Боковая полоса имеет пять режимов. Яркость переключается на клавиатуре сочетанием Fn + правый Alt, цвет — Fn + / ?. Произвольный RGB поддерживается для клавиш.
 
+### Колёсико S75 Pro
+
+В разделе «Клавиши → Основной слой» нажмите на колёсико в 2D или 3D. Для нажатия и каждого направления можно оставить штатное действие или выбрать мультимедиа, клавишу, сочетание, мышь либо макрос. Настройка общая для профилей. Для Play/Pause выберите «Нажатие → Мультимедиа → Воспроизведение / пауза».
+
+Обработчик работает в Windows, пока Aula Sword открыта или свёрнута в трей. Он сопоставляет событие Windows с HID-отчётом подключённой S75 Pro по USB или 2,4 ГГц. Если сопоставить событие не удалось, передаётся обычная команда громкости. Одновременные одинаковые команды от двух устройств могут быть неоднозначны. Конфликтующие привязки в AutoHotkey следует отключить. Настройка не записывается в клавиатуру.
+
 ## Build and update
 
 The single installer includes x64, x86 and ARM64 builds and creates an Aula Sword desktop shortcut. Use Windows x64, Node.js 22 and npm. Run `npm ci`, `npm run typecheck`, `npm test` and `npm run dist`. Output is in `release/`. The keyboard studio shares the vendor layout in `src/shared/models/s75pro.layout.json`. Three.js ships locally. The simulator can be started with `AULA_SIM_ONLY=1`, `AULA_SIM=s75pro` and a temporary `AULA_USER_DATA` folder.

@@ -15,7 +15,7 @@ import { imageFor } from '../../assets';
 import { groups } from './groups';
 
 const Model = lazy(() => import('./Model'));
-export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush, onKey }: Props) {
+export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush, onKey, onKnob, knobSelected }: Props) {
   const [three, setThree] = useState(false);
   const [failed, setFailed] = useState(false);
   const [selection, select] = useState(selected ?? new Set<number>());
@@ -117,7 +117,8 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
   const single = selection.size === 1 ? [...selection][0] : undefined;
   const actions = [...selection].map((code) => map[code]);
   const common = actions.every((a) => JSON.stringify(a) === JSON.stringify(actions[0])) ? actions[0] : undefined;
-  const board = { barMode: kb.barMode, photo, modelId, keys, colors: leds, pressed, selected: selection, onKey: layer || lighting ? hit : undefined };
+  const selectKnob = onKnob ? () => { select(new Set()); onKnob(); } : undefined;
+  const board = { onKnob: selectKnob, knobSelected, barMode: kb.barMode, photo, modelId, keys, colors: leds, pressed, selected: selection, onKey: layer || lighting ? hit : undefined };
   return (
     <section className="studio" aria-label="Редактор клавиатуры">
       <div className="flex flex-wrap items-center gap-2">

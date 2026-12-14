@@ -1,4 +1,5 @@
 import './elevatedHelper'; // must stay first
+import { refreshKnob, startKnob, stopKnob } from './knob';
 import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, screen, session, shell, systemPreferences, Tray } from 'electron';
 import { MODELS } from '@shared/models';
 import { en } from '@shared/locales/en';
@@ -329,6 +330,7 @@ function registerIpc(): void {
     const blockChanged = !!p.blockVendorSoftware !== !!prefs.blockVendorSoftware;
     prefs = { ...p, lastSharedModel: prefs.lastSharedModel }; savePrefs(prefs); // kept by main, the renderer's copy is stale
     applyOsdPrefs(p);
+    refreshKnob();
     updater.applyPrefs();
     if (blockChanged) void applyVendorBlock();
     battery.setEnabled(true); // always record; the preference only controls whether the card is shown
@@ -418,7 +420,7 @@ function registerIpc(): void {
     return { name: p, dataUrl: `data:${mime};base64,${readFileSync(p).toString('base64')}` };
   });
 
-  manager.on('devices', (d: DeviceStatus[]) => { win?.webContents.send(CH.DEVICES_EVENT, d); checkBattery(d); battery.record(d); scheduleCare(); });
+  manager.on('devices', (d: DeviceStatus[]) => { refreshKnob(); win?.webContents.send(CH.DEVICES_EVENT, d); checkBattery(d); battery.record(d); scheduleCare(); });
   let careTimer: NodeJS.Timeout | null = null;
   const scheduleCare = (): void => { if (!careTimer) careTimer = setTimeout(() => { careTimer = null; checkBatteryCare(); }, 2000); };
   setInterval(checkBatteryCare, 30e3);
@@ -574,6 +576,8 @@ if (!gotLock) {
       void desktopCapturer.getSources({ types: ['screen'] }).then((s) => cb(s[0] ? { video: s[0], audio: 'loopback' } : {})).catch(() => cb({}));
     });
     updater.setupUpdater(() => win, () => prefs, () => screenUploads === 0, (value) => { quitting = value; });
+    startKnob(() => prefs, () => manager.getStatuses(), () => loadDeviceSettings('s75pro').macros,
+      (message) => manager.addLog('!', message));
     registerIpc();
     createWindow();
     createTray();
@@ -603,6 +607,6 @@ if (!gotLock) {
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
 
-  app.on('before-quit', () => { quitting = true; globalShortcut.unregisterAll(); stopDisplayPowerWatch?.(); stopMediaWatch(); void manager.stop(); });
+  app.on('before-quit', () => { stopKnob(); quitting = true; globalShortcut.unregisterAll(); stopDisplayPowerWatch?.(); stopMediaWatch(); void manager.stop(); });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 }

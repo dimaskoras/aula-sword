@@ -1,3 +1,4 @@
+import { KnobPanel } from './KnobPanel';
 import { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { modelById } from '@shared/models';
@@ -15,6 +16,8 @@ export const KeysPanel = ({ modelId }: { modelId: string }) => {
   const update = useStore((s) => s.updateProfile);
   const [layer, setLayer] = useState<'base' | 'fn'>('base');
   const [sel, setSel] = useState<number | null>(null);
+  const [knobSelected, showKnob] = useState(false);
+  const openKnob = modelId === 's75pro' && layer === 'base' ? () => { setSel(null); showKnob(true); } : undefined;
   const kb = profile?.keyboard;
   if (!kb) return null;
   const map = layer === 'fn' ? kb.fnKeymap : kb.keymap;
@@ -38,21 +41,24 @@ export const KeysPanel = ({ modelId }: { modelId: string }) => {
         title={layer === 'fn' ? t('fnLayer') : t('baseLayer')}
         right={
           <div className="flex items-center gap-2">
-            {model.features.fnLayer && <Segmented value={layer} onChange={(v) => { setLayer(v); setSel(null); }} options={[{ value: 'base', label: t('baseLayer') }, { value: 'fn', label: t('fnLayer') }]} />}
+            {model.features.fnLayer && <Segmented value={layer} onChange={(v) => { setLayer(v); setSel(null); showKnob(false); }} options={[{ value: 'base', label: t('baseLayer') }, { value: 'fn', label: t('fnLayer') }]} />}
             <button className="btn btn-sm" onClick={() => update(modelId, (p) => { if (p.keyboard) { if (layer === 'fn') p.keyboard.fnKeymap = {}; else p.keyboard.keymap = {}; } }, layer === 'fn' ? 'fnKeymap' : 'keymap')}><RotateCcw size={14} />{t('reset')}</button>
           </div>
         }
       >
-        <KeyboardView key={layer} modelId={modelId} layer={layer} keys={model.layout ?? []} colors={colors} labels={labels} selected={sel !== null ? new Set([sel]) : undefined} onKey={(c) => setSel(c)} />
-        <div className="text-xs text-muted mt-3">{t('pickKeys')}</div>
+        <KeyboardView key={layer} modelId={modelId} layer={layer} keys={model.layout ?? []} colors={colors} labels={labels} selected={sel !== null ? new Set([sel]) : undefined} onKey={(c) => { showKnob(false); setSel(c); }} onKnob={openKnob} knobSelected={knobSelected} />
+        <div className="flex items-center gap-3 mt-3">
+          {openKnob && <button className="btn btn-sm" aria-pressed={knobSelected} onClick={openKnob}>Колёсико</button>}
+          <span className="text-xs text-muted">{t('pickKeys')}</span>
+        </div>
       </Card>
-      <Card title={keyDef ? `${keyDef.name} → ${describeAction(map[keyDef.code], macros, t as never)}` : t('assign')}>
+      {knobSelected ? <KnobPanel macros={macros}/> : <Card title={keyDef ? `${keyDef.name} → ${describeAction(map[keyDef.code], macros, t as never)}` : t('assign')}>
         {keyDef ? (
           <ActionPicker key={`${layer}:${keyDef.code}`} value={map[keyDef.code]} onChange={setAction} macros={macros} kinds={['default', 'key', 'shortcut', 'mouse', 'media', 'macro', 'disable']} />
         ) : (
           <div className="text-sm text-muted">{t('pickKeys')}</div>
         )}
-      </Card>
+      </Card>}
     </div>
   );
 };

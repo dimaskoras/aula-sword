@@ -1,3 +1,4 @@
+import layout from '@shared/models/s75pro.layout.json';
 import { useRef } from 'react';
 import type { KeyDef } from '@shared/types';
 
@@ -8,6 +9,8 @@ import { Studio } from './Studio';
 export type RGB = [number, number, number];
 export interface Props {
   modelId: string;
+  onKnob?: () => void;
+  knobSelected?: boolean;
   barMode?: number;
   layer?: 'base' | 'fn';
   brush?: RGB;
@@ -29,7 +32,7 @@ export interface Props {
 /** Vector keyboard rendered from the vendor layout; coordinates are in the 800x300 image space. */
 export const KeyboardView = Studio;
 
-export const FlatBoard = ({ modelId, barMode, pressed, expanded, keys, colors = {}, selected, labels = {}, onKey, glow, dimUnpainted, photo }: Props) => {
+export const FlatBoard = ({ modelId, barMode, onKnob, knobSelected, pressed, expanded, keys, colors = {}, selected, labels = {}, onKey, glow, dimUnpainted, photo }: Props) => {
   const dragging = useRef(false);
 
   if (photo) {
@@ -77,6 +80,16 @@ export const FlatBoard = ({ modelId, barMode, pressed, expanded, keys, colors = 
             onMouseDown={(e) => { if (e.button !== 0) return; e.preventDefault(); dragging.current = true; onKey?.(k.code, false, e.ctrlKey); }}
             onMouseEnter={(e) => { if (dragging.current && e.buttons === 1) onKey?.(k.code, true, e.ctrlKey); }} />
         ))}
+        {modelId === 's75pro' && onKnob && <circle
+          cx={layout.knob[0]} cy={layout.knob[1]} r={layout.knob[2]}
+          role="button" aria-label="Колёсико" aria-pressed={!!knobSelected} tabIndex={0}
+          className="key cursor-pointer" fill={knobSelected ? '#60cdff66' : 'transparent'}
+          stroke={knobSelected ? '#60cdff' : 'transparent'} strokeWidth={2}
+          onClick={onKnob}
+          onKeyDown={event => {
+            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onKnob(); }
+          }}
+        />}
       </svg>
     );
   }

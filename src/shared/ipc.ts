@@ -1,3 +1,4 @@
+import type { KnobBindings } from './knob';
 // IPC contract between the renderer and the main process.
 import type { BatteryReport } from './batteryModel';
 import type { DeviceSettingsFile, DeviceStatus, LogEntry, Profile } from './types';
@@ -64,6 +65,7 @@ export const CH = {
 } as const;
 
 export interface AppPrefs {
+  knob?: KnobBindings;
   language: 'en' | 'tr' | 'ru' | 'zh' | 'uk' | 'vi' | 'pt' | 'es' | 'de' | 'fr';
   /** 'on' starts minimised at login; 'delayed' waits ~30 s so other startup apps settle first. */
   autostart: 'off' | 'on' | 'delayed';

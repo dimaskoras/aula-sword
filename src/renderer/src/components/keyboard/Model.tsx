@@ -68,6 +68,8 @@ export default function Model(props: SceneProps) {
     const strip = parts ? box(660, 108, 5, 3, 50, 3, 1, 0) : null;
     const display = new T.CanvasTexture(screen);
     display.colorSpace = T.SRGBColorSpace;
+    const dialParts: T.Mesh<T.CylinderGeometry, T.MeshStandardMaterial>[] = [];
+    const knobCode = -1;
     if (parts) {
       const [x, y, a, b] = parts.display;
       box(x + a / 2, y + b / 2, 6, a + 6, b + 6, 10, 4, 0x080a0c);
@@ -86,6 +88,8 @@ export default function Model(props: SceneProps) {
         );
         dial.rotation.x = Math.PI / 2;
         dial.position.set(u - cx, cy - v, z);
+        dial.userData.code = knobCode;
+        dialParts.push(dial);
         scene.add(dial);
       }
       box(u, v - r + 6, 27.5, 2, 7, 1, 0.5, 0x60cdff);
@@ -187,6 +191,9 @@ export default function Model(props: SceneProps) {
         ring.visible = !!(active || code === hover || state.selected?.has(code));
         ring.material.color.setHex(active || code === hover ? 0xffffff : 0x60cdff);
       }
+      for (const dial of dialParts) {
+        dial.material.emissive.setHex(state.onKnob && (state.knobSelected || hover === knobCode) ? 0x174d68 : 0);
+      }
       renderer.render(scene, camera);
       if (moving) invalidate();
     }
@@ -207,7 +214,7 @@ export default function Model(props: SceneProps) {
         new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2),
         camera,
       );
-      return ray.intersectObjects(objects, false)[0]?.object.userData.code as number | undefined;
+      return ray.intersectObjects(current.current.onKnob ? [...objects, ...dialParts] : objects, false)[0]?.object.userData.code as number | undefined;
     };
     let orbit = false,
       px = 0,
@@ -220,6 +227,10 @@ export default function Model(props: SceneProps) {
       px = e.clientX;
       py = e.clientY;
       painted = down;
+      if (down === knobCode) {
+        current.current.onKnob?.();
+        down = undefined;
+      }
       if (down !== undefined) current.current.onKey?.(down, false, e.ctrlKey);
       invalidate();
     };
@@ -232,7 +243,7 @@ export default function Model(props: SceneProps) {
         hover = undefined;
       } else {
         hover = pick(e);
-        if (down !== undefined && hover !== undefined && hover !== painted) {
+        if (down !== undefined && hover !== undefined && hover !== knobCode && hover !== painted) {
           current.current.onKey?.(hover, true, e.ctrlKey);
           painted = hover;
         }

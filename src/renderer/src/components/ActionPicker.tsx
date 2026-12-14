@@ -1,3 +1,4 @@
+import { Ban, Command, Keyboard, ListVideo, Mouse, Play, RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { KeyAction, Macro } from '@shared/types';
 import { MEDIA_ACTIONS, MODIFIERS, MOUSE_ACTIONS, SHORTCUTS, hidFromDomCode, hidName, isModifier, modifierBit, modsLabel } from '@shared/keycodes';
@@ -15,6 +16,7 @@ interface Props {
   kinds: Kind[];
   /** Mouse macro loop modes differ from keyboard ones. */
   macroModes?: string[];
+  showIcons?: boolean;
 }
 
 export function describeAction(a: KeyAction | undefined, macros: Macro[], t: (k: never) => string): string {
@@ -32,7 +34,9 @@ export function describeAction(a: KeyAction | undefined, macros: Macro[], t: (k:
   }
 }
 
-export const ActionPicker = ({ value, onChange, macros, kinds, macroModes }: Props) => {
+const icons = { default: RotateCcw, key: Keyboard, shortcut: Command, media: Play, mouse: Mouse, macro: ListVideo, disable: Ban };
+
+export const ActionPicker = ({ value, onChange, macros, kinds, macroModes, showIcons = false }: Props) => {
   const t = useT();
   const tn = useStore((s) => s.tn);
   const initial: Kind = value?.type === 'key' ? (SHORTCUTS.some((s) => s.code === value.code && s.mods === value.mods) ? 'shortcut' : 'key') : (value?.type ?? 'default');
@@ -77,9 +81,12 @@ export const ActionPicker = ({ value, onChange, macros, kinds, macroModes }: Pro
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-1.5">
-        {kinds.map((k) => (
-          <button key={k} className="chip" style={kind === k ? { color: 'var(--color-accent-2)', borderColor: 'var(--color-accent)' } : undefined} onClick={() => pick(k)}>{labels[k]}</button>
-        ))}
+        {kinds.map((k) => {
+          const Icon = icons[k as keyof typeof icons];
+          return <button key={k} className="chip" aria-pressed={kind === k}
+            style={kind === k ? { color: 'var(--color-accent-2)', borderColor: 'var(--color-accent)' } : undefined}
+            onClick={() => pick(k)}>{showIcons && Icon && <Icon size={13} aria-hidden="true"/>}{labels[k]}</button>;
+        })}
       </div>
 
       {kind === 'key' && (
