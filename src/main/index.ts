@@ -105,7 +105,7 @@ function checkBattery(statuses: DeviceStatus[]): void {
     const body = tx('batteryBody').replace('{pct}', String(s.battery));
     if (Notification.isSupported()) {
       const n = new Notification({ title, body, icon: iconPath(), urgency: level === 5 ? 'critical' : 'normal' });
-      n.on('click', () => { win?.show(); win?.focus(); });
+      n.on('click', showMainWindow);
       n.show();
     }
   }
@@ -133,7 +133,7 @@ function checkBatteryCare(): void {
     const body = tx('batteryCareBody');
     if (Notification.isSupported()) {
       const n = new Notification({ title, body, icon: iconPath() });
-      n.on('click', () => { win?.show(); win?.focus(); });
+      n.on('click', showMainWindow);
       n.show();
     }
     showOsd({ device: name, kind: 'battery', value: shown, note: body });
@@ -146,7 +146,7 @@ function restartApp(): void {
   showOsd({ device: 'Aula Sword', kind: 'restart', value: tx('restarting') });
   setTimeout(() => {
     const args = process.argv.slice(1).filter((a) => a !== '--hidden' && a !== '--delayed');
-    if (!win?.isVisible()) args.push('--hidden');
+    if (!mainWindow()?.isVisible()) args.push('--hidden');
     app.relaunch({ args });
     quitting = true;
     app.quit();
@@ -160,6 +160,29 @@ function applyRestartHotkey(p: AppPrefs): void {
 }
 
 let win: BrowserWindow | null = null;
+let windowFactoryReady = false;
+let windowReadyToShow = false;
+let revealRequested = false;
+
+function mainWindow(): BrowserWindow | null {
+  return win && !win.isDestroyed() && !win.webContents.isDestroyed() ? win : null;
+}
+
+function showMainWindow(): void {
+  if (quitting) return;
+  revealRequested = true;
+  if (!windowFactoryReady) return;
+  const target = mainWindow();
+  if (!target) {
+    createWindow();
+    return;
+  }
+  if (!windowReadyToShow) return;
+  revealRequested = false;
+  if (target.isMinimized()) target.restore();
+  target.show();
+  target.focus();
+}
 let tray: Tray | null = null;
 let flyout: BrowserWindow | null = null;
 let flyoutHideTimer: NodeJS.Timeout | null = null;
@@ -179,7 +202,10 @@ let bluetoothState: BluetoothState = {};
 const iconPath = (): string => join(__dirname, '../../resources/icon.png');
 
 function createWindow(): void {
-  win = new BrowserWindow({
+  if (mainWindow()) return;
+  if (win && !win.isDestroyed()) win.destroy();
+  windowReadyToShow = false;
+  const target = new BrowserWindow({
     width: 1360,
     height: 780,
     resizable: false,
@@ -200,21 +226,33 @@ function createWindow(): void {
     },
   });
 
-  win.on('ready-to-show', () => { if (!startHidden) win?.show(); });
-  (win as unknown as { on(ev: 'minimize', cb: (e: { preventDefault(): void }) => void): void }).on('minimize', (e) => {
-    if (prefs.minimizeToTrayOnMinimize) { e.preventDefault(); win?.hide(); }
+  win = target;
+  target.once('ready-to-show', () => {
+    if (mainWindow() !== target) return;
+    windowReadyToShow = true;
+    if (revealRequested) showMainWindow();
+    else if (!startHidden) target.show();
   });
-  win.on('close', (e) => {
-    if (!quitting && prefs.minimizeToTray) { e.preventDefault(); win?.hide(); }
+  (target as unknown as { on(ev: 'minimize', cb: (e: { preventDefault(): void }) => void): void }).on('minimize', (e) => {
+    if (prefs.minimizeToTrayOnMinimize) { e.preventDefault(); target.hide(); }
   });
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  target.on('close', (e) => {
+    if (!quitting && prefs.minimizeToTray) { e.preventDefault(); target.hide(); }
+  });
+  target.once('closed', () => {
+    if (win === target) {
+      win = null;
+      windowReadyToShow = false;
+    }
+  });
+  target.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
-  if (is.dev && process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
-  else void win.loadFile(join(__dirname, '../renderer/index.html'));
+  if (is.dev && process.env.ELECTRON_RENDERER_URL) void target.loadURL(process.env.ELECTRON_RENDERER_URL);
+  else void target.loadFile(join(__dirname, '../renderer/index.html'));
 }
 
 const trayMenu = (): Menu => Menu.buildFromTemplate([
-  { label: tx('trayOpen'), click: () => { win?.show(); win?.focus(); } },
+  { label: tx('trayOpen'), click: showMainWindow },
   { type: 'separator' },
   { label: tx('trayExit'), click: () => { quitting = true; app.quit(); } },
 ]);
@@ -301,7 +339,7 @@ function createTray(): void {
   tray.on('mouse-enter', () => showFlyout());
   tray.on('mouse-move', () => showFlyout());
   tray.on('mouse-leave', () => hideFlyoutSoon());
-  tray.on('click', () => { win?.show(); win?.focus(); });
+  tray.on('click', showMainWindow);
 }
 
 const applyOsdPrefs = (p: AppPrefs): void =>
@@ -338,9 +376,13 @@ function registerIpc(): void {
     applyAutostart(p);
     applyRestartHotkey(p);
   });
-  ipcMain.on(CH.APP_MINIMIZE, () => win?.minimize());
-  ipcMain.on(CH.APP_MAXIMIZE, () => (win?.isMaximized() ? win.unmaximize() : win?.maximize()));
-  ipcMain.on(CH.APP_CLOSE, () => win?.close());
+  ipcMain.on(CH.APP_MINIMIZE, () => mainWindow()?.minimize());
+  ipcMain.on(CH.APP_MAXIMIZE, () => {
+    const target = mainWindow();
+    if (target?.isMaximized()) target.unmaximize();
+    else target?.maximize();
+  });
+  ipcMain.on(CH.APP_CLOSE, () => mainWindow()?.close());
   ipcMain.handle(CH.APP_VERSION, () => app.getVersion());
   ipcMain.on(CH.APP_OPEN_EXTERNAL, () => { /* External links disabled in local edition. */ });
   ipcMain.handle(CH.APP_RESCAN, () => manager.rescan());
@@ -420,7 +462,7 @@ function registerIpc(): void {
     return { name: p, dataUrl: `data:${mime};base64,${readFileSync(p).toString('base64')}` };
   });
 
-  manager.on('devices', (d: DeviceStatus[]) => { refreshKnob(); win?.webContents.send(CH.DEVICES_EVENT, d); checkBattery(d); battery.record(d); scheduleCare(); });
+  manager.on('devices', (d: DeviceStatus[]) => { refreshKnob(); mainWindow()?.webContents.send(CH.DEVICES_EVENT, d); checkBattery(d); battery.record(d); scheduleCare(); });
   let careTimer: NodeJS.Timeout | null = null;
   const scheduleCare = (): void => { if (!careTimer) careTimer = setTimeout(() => { careTimer = null; checkBatteryCare(); }, 2000); };
   setInterval(checkBatteryCare, 30e3);
@@ -437,7 +479,7 @@ function registerIpc(): void {
     void readBluetoothBatteries().then((list) => {
       battery.recordBluetooth(list, manager.getStatuses());
       bluetoothState = Object.fromEntries(list.map((b) => [b.modelId, { connected: b.connected, pct: b.pct }]));
-      win?.webContents.send(CH.BLUETOOTH_EVENT, bluetoothState);
+      mainWindow()?.webContents.send(CH.BLUETOOTH_EVENT, bluetoothState);
       if (flyout && !flyout.isDestroyed()) flyout.webContents.send(CH.BLUETOOTH_EVENT, bluetoothState);
     });
   };
@@ -477,20 +519,26 @@ function registerIpc(): void {
   ipcMain.handle(CH.LIBRARY_DELETE, (_e, id: string) => library.remove(id));
   ipcMain.handle(CH.BATTERY_STATS, (_e, id: string, pack?: string) => battery.stats(id, manager.getStatuses().find((s) => s.modelId === id), pack));
   ipcMain.handle(CH.BATTERY_CLEAR, (_e, id: string) => battery.clear(id));
-  manager.on('log', (e) => win?.webContents.send(CH.LOG_EVENT, e));
-  const windowOnScreen = (): boolean => !!win && win.isVisible() && !win.isMinimized();
+  manager.on('log', (e) => mainWindow()?.webContents.send(CH.LOG_EVENT, e));
+  const windowOnScreen = (): boolean => {
+    const target = mainWindow();
+    return !!target && target.isVisible() && !target.isMinimized();
+  };
   manager.liveViewActive = windowOnScreen;
   manager.on('progress', (p: DeviceProgress) => {
-    win?.webContents.send(CH.DEVICE_PROGRESS, p);
+    mainWindow()?.webContents.send(CH.DEVICE_PROGRESS, p);
     if (p.task === 'screen') {
       const pct = Math.floor((p.done * 100) / p.total);
       const name = loadDeviceSettings(p.modelId).nickname || (MODELS.find((m) => m.id === p.modelId)?.name ?? p.modelId);
       showOsd({ device: name, kind: 'upload', value: prefs.language === 'tr' ? `%${pct}` : `${pct}%`, note: tx(pct >= 100 ? 'uploadDone' : 'uploading'), progress: pct });
     }
   });
-  manager.on('live-light', (l: LiveLight) => { if (windowOnScreen()) win!.webContents.send(CH.DEVICE_LIVE_LIGHT, l); });
+  manager.on('live-light', (l: LiveLight) => {
+    const target = mainWindow();
+    if (target?.isVisible() && !target.isMinimized()) target.webContents.send(CH.DEVICE_LIVE_LIGHT, l);
+  });
   manager.on('hw-event', (e: HwEvent) => {
-    win?.webContents.send(CH.DEVICE_HW_EVENT, e);
+    mainWindow()?.webContents.send(CH.DEVICE_HW_EVENT, e);
     if (!prefs.osd) return;
     const device = MODELS.find((m) => m.id === e.modelId)?.name ?? e.modelId;
     if (e.kind === 'light') {
@@ -510,31 +558,38 @@ function registerIpc(): void {
   });
 
   // CLI bridge: profile-changing commands run in the renderer, which owns the profiles.
-  let cliReady = false;
+  let cliOwner: BrowserWindow["webContents"] | undefined;
   let cliSeq = 0;
   const cliPending = new Map<number, (r: CliResult) => void>();
   const cliWaiting: (() => void)[] = [];
-  ipcMain.on(CH.CLI_READY, () => { cliReady = true; cliWaiting.splice(0).forEach((f) => f()); });
+  ipcMain.on(CH.CLI_READY, (event) => {
+    if (mainWindow()?.webContents !== event.sender) return;
+    cliOwner = event.sender;
+    cliWaiting.splice(0).forEach((f) => f());
+  });
   ipcMain.on(CH.CLI_REPLY, (_e, id: number, res: CliResult) => { cliPending.get(id)?.(res); cliPending.delete(id); });
   const forward = (req: CliRequest): Promise<CliResult> => new Promise((resolve) => {
     const send = (): void => {
       const id = ++cliSeq;
       const timer = setTimeout(() => { cliPending.delete(id); resolve({ ok: false, out: 'Aula Sword did not answer in time.' }); }, 15_000);
       cliPending.set(id, (r) => { clearTimeout(timer); resolve(r); });
-      win?.webContents.send(CH.CLI_REQUEST, id, req);
+      mainWindow()?.webContents.send(CH.CLI_REQUEST, id, req);
     };
-    if (cliReady) send(); else cliWaiting.push(send);
+    const target = mainWindow();
+    if (!target) { resolve({ ok: false, out: 'Open Aula Sword to control the device.' }); return; }
+    if (cliOwner === target.webContents) send();
+    else cliWaiting.push(send);
   });
   startCliServer({
     statuses: () => manager.getStatuses(),
     version: () => app.getVersion(),
-    showWindow: () => { win?.show(); win?.focus(); },
-    hideWindow: () => win?.hide(),
+    showWindow: showMainWindow,
+    hideWindow: () => mainWindow()?.hide(),
     forward,
   }, (msg) => manager.addLog('i', msg));
   ipcMain.on(CH.MEDIA_WATCH, (_e, on: boolean) => setMediaWatch(on, (state) => {
     manager.addLog('i', `media ${state}`);
-    win?.webContents.send(CH.MEDIA_PLAYBACK, state);
+    mainWindow()?.webContents.send(CH.MEDIA_PLAYBACK, state);
   }, (message) => manager.addLog('!', message)));
   ipcMain.on(CH.OSD_SHOW, (_e, p: OsdPayload) => { if (prefs.osd) showOsd(p); });
   ipcMain.on(CH.FLYOUT_SIZE, (_e, h: number) => {
@@ -560,7 +615,7 @@ if (!gotLock) {
     app.quit();
   });
 } else {
-  app.on('second-instance', () => { win?.show(); win?.focus(); });
+  app.on('second-instance', showMainWindow);
 
   app.whenReady().then(() => {
     electronApp.setAppUserModelId('io.github.dimaskoras.aulasword');
@@ -575,16 +630,17 @@ if (!gotLock) {
     session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => {
       void desktopCapturer.getSources({ types: ['screen'] }).then((s) => cb(s[0] ? { video: s[0], audio: 'loopback' } : {})).catch(() => cb({}));
     });
-    updater.setupUpdater(() => win, () => prefs, () => screenUploads === 0, (value) => { quitting = value; });
+    updater.setupUpdater(mainWindow, () => prefs, () => screenUploads === 0, (value) => { quitting = value; });
     startKnob(() => prefs, () => manager.getStatuses(), () => loadDeviceSettings('s75pro').macros,
       (message) => manager.addLog('!', message));
     registerIpc();
+    windowFactoryReady = true;
     createWindow();
     createTray();
     createOsd();
     stopDisplayPowerWatch = watchDisplayPower((state) => {
       manager.addLog('i', `display turned ${state}`);
-      win?.webContents.send(CH.DISPLAY_POWER, state);
+      mainWindow()?.webContents.send(CH.DISPLAY_POWER, state);
     }, (message) => manager.addLog('!', message));
     if (process.env.AULA_SCREENSHOTS && win) {
       const shotSleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -604,9 +660,12 @@ if (!gotLock) {
     // Delayed autostart: let other login programs settle before touching the HID devices.
     const delay = startDelayed ? 30_000 : 0;
     setTimeout(() => { manager.start(); }, delay);
-    app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+    app.on('activate', showMainWindow);
   });
 
   app.on('before-quit', () => { stopKnob(); quitting = true; globalShortcut.unregisterAll(); stopDisplayPowerWatch?.(); stopMediaWatch(); void manager.stop(); });
-  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+  app.on('window-all-closed', () => {
+    if (!quitting && prefs?.minimizeToTray && tray && !tray.isDestroyed()) return;
+    if (process.platform !== 'darwin') app.quit();
+  });
 }
