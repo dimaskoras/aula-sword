@@ -1,3 +1,4 @@
+import { GearPanel, useGear } from './GearPanel';
 import { ArrowRight, BatteryCharging, BatteryMedium, Bluetooth, Cable, Gauge, Lightbulb, Radio, Usb } from 'lucide-react';
 import { MODELS } from '@shared/models';
 import { USER_LIGHT_MODE } from '@shared/protocols/aula04';
@@ -16,6 +17,8 @@ export const Home = () => {
   const t = useT();
   const tn = useTn();
   const s = useStore();
+  const gear = useGear();
+  const extra = gear.map(d=>d.name).join("   ");
   // Bluetooth-only devices last
   const connected = [
     ...MODELS.filter((m) => s.devices.some((d) => d.modelId === m.id)),
@@ -34,12 +37,12 @@ export const Home = () => {
               ? connected.map((m) => {
                 const d = s.devices.find((x) => x.modelId === m.id);
                 return `${s.settings[m.id]?.nickname || m.name} · ${d ? (d.link === 'usb' ? t('usb') : t('wireless')) : t('bluetooth')}`;
-              }).join('   ')
-              : t('noDevices')}
+              }).concat(extra ? [extra] : []).join('   ')
+              : extra || t('noDevices')}
           </p>
         </div>
         <div className="text-right">
-          <div className="text-[40px] leading-none font-bold tabular-nums">{connected.length}</div>
+          <div className="text-[40px] leading-none font-bold tabular-nums">{connected.length + gear.length}</div>
           <div className="label">{t('connected')}</div>
         </div>
       </section>
@@ -49,7 +52,8 @@ export const Home = () => {
           <h2 className="h2">{t('devices')}</h2>
           <button className="btn btn-ghost btn-sm" onClick={() => void window.aula.rescan()}>{t('rescan')}</button>
         </div>
-        {connected.length === 0 ? (
+        {gear.map(d=><GearPanel key={d.id} d={d} />)}
+        {connected.length === 0 ? gear.length ? null : (
           <div className="panel p-10 text-center">
             <Usb className="mx-auto mb-3 opacity-50" size={36} />
             <div className="text-lg font-semibold">{t('noDevices')}</div>

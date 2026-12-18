@@ -1,4 +1,5 @@
 import './elevatedHelper'; // must stay first
+import { scanGear, controlGear, stopRK } from './gear';
 import { refreshKnob, startKnob, stopKnob } from './knob';
 import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, screen, session, shell, systemPreferences, Tray } from 'electron';
 import { MODELS } from '@shared/models';
@@ -346,6 +347,9 @@ const applyOsdPrefs = (p: AppPrefs): void =>
   configureOsd({ onTop: p.osdOnTop, allDisplays: p.osdAllDisplays, position: p.osdPosition, duration: p.osdDuration });
 
 function registerIpc(): void {
+  app.on('before-quit', () => void stopRK());
+  ipcMain.handle('gear:scan', scanGear);
+  ipcMain.handle('gear:control', (_event, id, action) => controlGear(id, action));
   ipcMain.handle(CH.DEVICES, () => manager.getStatuses());
   ipcMain.handle(CH.DEVICE_CALL, async (_e, key: string, method: string, args: unknown[]) => {
     if (method !== 'uploadScreen') return manager.call(key, method, args);

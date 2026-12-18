@@ -127,6 +127,8 @@ export interface UpdateState {
 export const DEFAULT_PREFS: AppPrefs = { language: 'ru', autostart: 'off', minimizeToTray: true, minimizeToTrayOnMinimize: false, theme: 'dark', accent: 'sky', knownDevices: [], userName: '', onboarded: false, batteryAlerts: true, batteryThreshold: 20, blockVendorSoftware: true, updateChannel: 'stable', updateInterval: 'daily', autoDownload: true, batteryStats: false, batteryCare: true, osd: true, osdOnTop: true, osdAllDisplays: false, osdPosition: 'bottom-center', osdDuration: 'normal', restartHotkey: true };
 
 export interface AulaApi {
+  scanGear(): Promise<import('./gear').Gear[]>;
+  controlGear(id: string, action: import('./gear').GearAction): Promise<number | boolean | void>;
   getDevices(): Promise<DeviceStatus[]>;
   onDevices(cb: (d: DeviceStatus[]) => void): () => void;
   call<T = unknown>(deviceKey: string, method: string, ...args: unknown[]): Promise<T>;

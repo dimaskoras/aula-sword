@@ -4,6 +4,8 @@ import type { DeviceStatus, LogEntry } from '@shared/types';
 import type { BluetoothState, CliRequest, CliResult, DeviceProgress, DevNavigate, DisplayPowerState, HwEvent, LiveLight, MediaPlaybackState, OsdPayload, UpdateState } from '@shared/ipc';
 
 const api: AulaApi = {
+  scanGear: () => ipcRenderer.invoke('gear:scan'),
+  controlGear: (id, action) => ipcRenderer.invoke('gear:control', id, action),
   getDevices: () => ipcRenderer.invoke(CH.DEVICES),
   onDevices: (cb) => {
     const h = (_e: unknown, d: DeviceStatus[]): void => cb(d);

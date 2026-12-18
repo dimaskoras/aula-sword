@@ -1,6 +1,6 @@
 # Aula Sword
 
-Windows utility for supported AULA keyboards and mice. Based on AULA Toolkit 0.3.0 by Livvaa. Distributed under GPL-3.0-or-later. Product photography belongs to AULA. This is an independent project.
+Windows utility for supported AULA, Logitech, AJAZZ and Royal Kludge peripherals. Based on AULA Toolkit 0.3.0 by Livvaa. Distributed under GPL-3.0-or-later. Product photography belongs to its respective owners. This is an independent project.
 
 [Download the Windows installer](https://github.com/dimaskoras/aula-sword/releases/latest)
 
@@ -25,3 +25,7 @@ The single installer includes x64, x86 and ARM64 builds and creates an Aula Swor
 Increment the stable package version before pushing a new release to main. The release workflow checks types and tests before packaging NSIS. Installed clients read the latest stable release metadata, verify SHA-512 on download and install on exit or on request. The installer is unsigned.
 
 Protocol research credits include open-aula, OpenMouse, IncottHIDApp and AulaSofwareLinux. See LICENSE.
+
+## 1.1.0
+
+[Logitech, AJAZZ и Royal Kludge — модели, настройка, ограничения и исходники адаптеров](docs/peripherals.md)

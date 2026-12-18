@@ -10,6 +10,8 @@ files:
   - package.json
   - resources/icon.png
 extraResources:
+  - from: resources/peripherals
+    to: peripherals
   - from: resources/knob-watch.ps1
     to: knob-watch.ps1
   - from: resources/KnobBridge.cs
