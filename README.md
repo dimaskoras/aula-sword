@@ -29,3 +29,7 @@ Protocol research credits include open-aula, OpenMouse, IncottHIDApp and AulaSof
 ## 1.1.0
 
 [Logitech, AJAZZ и Royal Kludge — модели, настройка, ограничения и исходники адаптеров](docs/peripherals.md)
+
+## 1.1.1
+
+[Страницы устройств, Logitech G435 и G403 HERO, настройки RK и AJAZZ](docs/peripherals.md)

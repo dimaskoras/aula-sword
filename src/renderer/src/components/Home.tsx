@@ -1,4 +1,5 @@
-import { GearPanel, useGear } from './GearPanel';
+import type { Gear } from '@shared/gear';
+import { GearLink } from './GearPanel';
 import { ArrowRight, BatteryCharging, BatteryMedium, Bluetooth, Cable, Gauge, Lightbulb, Radio, Usb } from 'lucide-react';
 import { MODELS } from '@shared/models';
 import { USER_LIGHT_MODE } from '@shared/protocols/aula04';
@@ -13,11 +14,11 @@ const greetKey = (): 'greetNight' | 'greetMorning' | 'greetDay' | 'greetEvening'
   return h < 6 ? 'greetNight' : h < 12 ? 'greetMorning' : h < 18 ? 'greetDay' : 'greetEvening';
 };
 
-export const Home = () => {
+export const Home = ({gear=[]}:{gear?:Gear[]}) => {
   const t = useT();
   const tn = useTn();
   const s = useStore();
-  const gear = useGear();
+
   const extra = gear.map(d=>d.name).join("   ");
   // Bluetooth-only devices last
   const connected = [
@@ -52,7 +53,7 @@ export const Home = () => {
           <h2 className="h2">{t('devices')}</h2>
           <button className="btn btn-ghost btn-sm" onClick={() => void window.aula.rescan()}>{t('rescan')}</button>
         </div>
-        {gear.map(d=><GearPanel key={d.id} d={d} />)}
+        {gear.map(d=><GearLink key={d.id} d={d} />)}
         {connected.length === 0 ? gear.length ? null : (
           <div className="panel p-10 text-center">
             <Usb className="mx-auto mb-3 opacity-50" size={36} />

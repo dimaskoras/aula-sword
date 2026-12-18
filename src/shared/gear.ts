@@ -5,12 +5,34 @@ export interface Gear {
   link: 'USB' | 'LIGHTSPEED' | 'Bluetooth' | '2.4 GHz';
   driver: 'g403' | 'rk84' | 'aj' | 'g435' | 'hc' | 'bt';
   battery?: number | null;
+  measured?: string;
   pid: number;
 }
+export type MouseProfile = {
+  stages: number[];
+  buttons: number[];
+  rate: number;
+  main: number;
+  shift: number;
+  crc: number;
+  current: number;
+  interval: number;
+  mask: number;
+};
+export type MixRow = { pid: number; name: string; level: number };
+export type GearResult = number | boolean | string | void | MouseProfile | MixRow[];
 export type GearAction =
+  | { type: 'profile'; save?: MouseProfile; restore?: boolean }
+  | { type: 'dpi' | 'rate' | 'micLevel'; value: number }
+  | { type: 'mix'; pid: number; value: number }
+  | { type: 'rkColors'; colors: Record<number, string>; brightness: number; speed: number; sleep: number }
+  | { type: 'rkKeys'; keys: Record<number, number> }
+  | { type: 'rkEffect'; effect: number; color: string; speed: number; brightness: number; sleep: number }
+  | { type: 'ajDpi'; slot: number; stages: number[]; active: number }
+  | { type: 'ajKey'; slot: number; key: number; usage: number; mods: number }
   | { type: 'battery' }
   | { type: 'rgb'; color: string; mode: 'off' | 'static' | 'cycle' | 'breathe' | 'device'; zone: number }
-  | { type: 'eq' | 'export'; gains: number[] }
+  | { type: 'eq' | 'export' | 'apo'; gains: number[] }
   | { type: 'volume' | 'mute'; value: number }
   | { type: 'sound' | 'mic' }
   | { type: 'lights' | 'sidetone'; value: number };

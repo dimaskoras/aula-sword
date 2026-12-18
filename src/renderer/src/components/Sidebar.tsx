@@ -1,9 +1,11 @@
 import { BatteryCharging, BatteryMedium, Bluetooth, Cable, Home as HomeIcon, Radio } from 'lucide-react';
+import { GearLink } from './GearPanel';
+import type { Gear } from '@shared/gear';
 import { MODELS } from '@shared/models';
 import { imageFor } from '../assets';
 import { useStore, useT } from '../store';
 
-export const Sidebar = () => {
+export const Sidebar = ({gear=[]}:{gear?:Gear[]}) => {
   const t = useT();
   const devices = useStore((s) => s.devices);
   const selected = useStore((s) => s.selectedModel);
@@ -60,7 +62,8 @@ export const Sidebar = () => {
       </button>
       <div className="label px-2 pt-3">{t('devices')}</div>
       {connected.map((m) => <Item key={m.id} id={m.id} name={m.name} brand={m.brand} online />)}
-      {!connected.length && !offline.some((m) => bluetooth[m.id]?.connected) && <div className="text-xs text-muted px-2 py-2">{t('noDevices')}</div>}
+      {gear.map(d=><GearLink key={d.id} d={d} small />)}
+      {!gear.length && !connected.length && !offline.some((m) => bluetooth[m.id]?.connected) && <div className="text-xs text-muted px-2 py-2">{t('noDevices')}</div>}
       {[...offline].sort((a, b) => Number(!!bluetooth[b.id]?.connected) - Number(!!bluetooth[a.id]?.connected)).map((m) => <Item key={m.id} id={m.id} name={m.name} brand={m.brand} online={false} />)}
       <div className="flex-1" />
       <div className="text-[10px] text-muted px-2 pb-1">{t('deviceImageCredit')}</div>

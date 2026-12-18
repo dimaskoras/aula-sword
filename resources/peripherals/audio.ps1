@@ -1,4 +1,4 @@
-param([ValidateSet('Render','Capture')]$Flow, [int]$Value=-1)
+param([ValidateSet('Render','Capture')]$Flow, [int]$Value=-1, [int]$AppId=-1, [int]$Gain=0)
 $ErrorActionPreference='Stop'
 # Resolve an active G435 endpoint only. Never fall back to the system default.
 $root="HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\$Flow"
@@ -32,7 +32,49 @@ interface Volume {
  void SetMute([MarshalAs(UnmanagedType.Bool)] bool state, ref Guid context);
  void GetMute([MarshalAs(UnmanagedType.Bool)] out bool state);
 }
+[ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F")]
+interface Manager {
+ void GetAudioSessionControl(); void GetSimpleAudioVolume(); void GetSessionEnumerator(out Sessions list);
+}
+[ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8")]
+interface Sessions {
+ void GetCount(out int n);
+ void GetSession(int i,[MarshalAs(UnmanagedType.IUnknown)]out object session);
+}
+[ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D")]
+interface Session {
+ void GetState(out int state); void GetDisplayName(); void SetDisplayName(); void GetIconPath(); void SetIconPath();
+ void GetGroupingParam(); void SetGroupingParam(); void Register(); void Unregister();
+ void GetSessionIdentifier(); void GetSessionInstanceIdentifier(); void GetProcessId(out int pid);
+}
+[ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8")]
+interface SimpleVolume {
+ void SetMasterVolume(float level,ref Guid context); void GetMasterVolume(out float level);
+}
+public class MixRow {public int pid; public string name; public int level;}
 public class Audio {
+ public static MixRow[] Mix(string id,int app,int value) {
+   Endpoint ep; ((Devices)new Enumerator()).GetDevice(id,out ep);
+   Guid iid=typeof(Manager).GUID, ctx=Guid.Empty;
+   object obj; ep.Activate(ref iid,23,IntPtr.Zero,out obj);
+   Sessions list; ((Manager)obj).GetSessionEnumerator(out list);
+   int n; list.GetCount(out n);
+   var rows=new System.Collections.Generic.Dictionary<int,MixRow>();
+   for(int i=0;i<n;i++) {
+     object session; list.GetSession(i,out session);
+     int pid,state; ((Session)session).GetState(out state);
+     if(state==2)continue;
+     ((Session)session).GetProcessId(out pid);
+     if(pid<=0)continue;
+     string name;
+     try {name=System.Diagnostics.Process.GetProcessById(pid).ProcessName;}catch{continue;}
+     var v=(SimpleVolume)session;
+     if(app==pid && value>=0 && value<=100)v.SetMasterVolume(value/100f,ref ctx);
+     float level;v.GetMasterVolume(out level);
+     rows[pid]=new MixRow{pid=pid,name=name,level=(int)Math.Round(level*100)};
+   }
+   return new System.Collections.Generic.List<MixRow>(rows.Values).ToArray();
+ }
  public static int Apply(string id, bool mic, int value) {
    Endpoint ep; ((Devices)new Enumerator()).GetDevice(id,out ep);
    Guid iid=typeof(Volume).GUID, ctx=Guid.Empty;
@@ -47,4 +89,10 @@ public class Audio {
  }
 }
 "@
-[Audio]::Apply($prefix+$found[0].PSChildName,($Flow -eq 'Capture'),$Value)
+$id=$prefix+$found[0].PSChildName
+if ($AppId -ge 0) {
+  [Console]::OutputEncoding=[Text.Encoding]::UTF8
+  ConvertTo-Json -InputObject @([Audio]::Mix($id,$AppId,$Value)) -Compress
+} else {
+  [Audio]::Apply($id,($Flow -eq 'Capture' -and !$Gain),$Value)
+}

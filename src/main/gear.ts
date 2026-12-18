@@ -1,10 +1,13 @@
 import { app, dialog, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import HID, { type Device } from 'node-hid';
 import { bands, hasLights, headsets, nativeEq, type Gear, type GearAction } from '../shared/gear';
+import { rkModels } from '../shared/rk';
+import { rkPackets, ajSetting } from './hid/extraGear';
+import { hero } from './hid/hero';
 import { HidPort } from './hid/transport';
 import { ajFrame, g403, parseColor, rkFrames } from './hid/gearLighting';
 
@@ -36,13 +39,11 @@ export function identify(d: Device): Found | undefined {
   }
   if (
     v === 0x258a &&
-    pid === 0xc8 &&
-    p === 0xff00 &&
-    u === 1 &&
-    /col05/i.test(d.path ?? '') &&
-    /RK /i.test(d.product ?? '')
+    rkModels[pid] &&
+    (p === 0xff00 || (p === 1 && u === 128)) &&
+    /RK |Royal Kludge|RK[0-9]/i.test(d.product ?? '')
   )
-    return make('Royal Kludge RK84N', 'rk84', 'rk84');
+    return make('Royal Kludge ' + rkModels[pid], 'rk84', rkModels[pid].toLowerCase().replace(/n$/, ''));
   if (p !== 0xffff || u !== 2) return;
   if (
     v === 0x3151 &&
@@ -57,12 +58,47 @@ export function identify(d: Device): Found | undefined {
     return make('AJAZZ AJ139 / AJ159 / AJ179', 'aj', 'aj159', pid === 0x5c2f ? '2.4 GHz' : 'USB');
 }
 
+let checkedRK = { key: '', paths: new Set<string>() };
+async function rkInterfaces(devices: Device[]) {
+  const paths = devices
+    .filter((d) => d.path && identify(d)?.driver === 'rk84')
+    .map((d) => d.path!)
+    .sort();
+  const key = JSON.stringify(paths);
+  if (!paths.length) {
+    checkedRK = { key: '', paths: new Set() };
+    return checkedRK.paths;
+  }
+  if (checkedRK.key === key) return checkedRK.paths;
+  const supported = new Set<string>();
+  try {
+    const result = await run(join(process.env.SystemRoot!, 'System32/WindowsPowerShell/v1.0/powershell.exe'), [
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      join(toolsDir(), 'rk-channel.ps1'),
+      Buffer.from(key).toString('base64'),
+    ]);
+    for (const i of JSON.parse(result)) if (paths[i]) supported.add(paths[i]);
+  } catch {
+    /* Only the documented RK84N fallback below is usable without a descriptor. */
+  }
+  for (const path of paths)
+    if (/pid_00c8.*col05/i.test(path) && ![...supported].some((s) => /pid_00c8/i.test(s))) supported.add(path);
+  checkedRK = { key, paths: supported };
+  return supported;
+}
+
 async function usb() {
   const list = new Map<string, Found>();
   const ambiguous = new Set<string>();
-  for (const d of await HID.devicesAsync()) {
+  const devices = await HID.devicesAsync();
+  const channels = await rkInterfaces(devices);
+  for (const d of devices) {
     const found = identify(d);
-    if (!found || !d.path) continue;
+    if (!found || !d.path || (found.driver === 'rk84' && !channels.has(d.path))) continue;
     if (list.has(found.id) && found.driver !== 'hc') ambiguous.add(found.id);
     list.set(found.id, found);
   }
@@ -207,11 +243,46 @@ export async function controlGear(id: string, a: GearAction) {
     const found = devices.get(id);
     const d = found ?? bluetooth.find((item) => item.id === id);
     if (!d) throw Error('Disconnected');
+    if (found && d.driver === 'g403' && (a.type === 'profile' || a.type === 'dpi' || a.type === 'rate')) {
+      const port = await HidPort.open(found.device);
+      try {
+        return await hero(port, a, join(app.getPath('userData'), 'backups', 'G403'));
+      } finally {
+        await port.close();
+      }
+    }
+    if (found && d.driver === 'rk84' && (a.type === 'rkKeys' || a.type === 'rkEffect' || a.type === 'rkColors')) {
+      const frames = rkPackets(d.pid, a);
+      await stopRK();
+      const p = await HidPort.open(found.device);
+      try {
+        for (const frame of frames) await p.sendFeatureRaw(frame);
+      } finally {
+        await p.close();
+      }
+      return;
+    }
+    if (found && d.driver === 'aj' && (a.type === 'ajKey' || a.type === 'ajDpi')) {
+      const frame = ajSetting(a);
+      const p = await HidPort.open(found.device);
+      try {
+        await p.write(5, frame.subarray(1));
+      } finally {
+        await p.close();
+      }
+      return;
+    }
+    if (a.type === 'rgb' && d.driver === 'rk84' && d.pid !== 0xc8) throw Error('Use RK effects');
     if (a.type === 'rgb' && found && ['g403', 'rk84', 'aj'].includes(d.driver)) return await lighting(found, a);
     if (!['hc', 'g435', 'bt'].includes(d.driver)) throw Error('Unsupported');
-    if (d.photo === 'g435' && (a.type === 'volume' || a.type === 'mute')) {
+    if (
+      d.photo === 'g435' &&
+      (a.type === 'volume' || a.type === 'mute' || a.type === 'micLevel' || a.type === 'mix')
+    ) {
       if (!Number.isInteger(a.value) || a.value < -1 || a.value > (a.type === 'mute' ? 1 : 100))
         throw Error('Value');
+      if (a.type === 'mix' && (!Number.isSafeInteger(a.pid) || a.pid < 0 || a.pid > 2147483647))
+        throw Error('PID');
       const raw = await run(join(process.env.SystemRoot!, 'System32/WindowsPowerShell/v1.0/powershell.exe'), [
         '-NoProfile',
         '-NonInteractive',
@@ -219,9 +290,12 @@ export async function controlGear(id: string, a: GearAction) {
         'Bypass',
         '-File',
         join(toolsDir(), 'audio.ps1'),
-        a.type === 'mute' ? 'Capture' : 'Render',
+        a.type === 'mute' || a.type === 'micLevel' ? 'Capture' : 'Render',
         String(a.value),
+        String(a.type === 'mix' ? a.pid : -1),
+        String(a.type === 'micLevel' ? 1 : 0),
       ]);
+      if (a.type === 'mix') return JSON.parse(raw) as import('../shared/gear').MixRow[];
       if (!/^\d+$/.test(raw.trim())) throw Error('Audio');
       return Number(raw);
     }
@@ -230,6 +304,14 @@ export async function controlGear(id: string, a: GearAction) {
         a.type === 'mic' ? 'ms-settings:sound-defaultinputproperties' : 'ms-settings:sound',
       );
       return;
+    }
+    if (a.type === 'apo') {
+      const curveText = curve(a.gains);
+      const dir = join(app.getPath('userData'), 'equalizers');
+      await mkdir(dir, { recursive: true });
+      const file = join(dir, d.photo + '.txt');
+      await writeFile(file, curveText, 'utf8');
+      return file;
     }
     if (a.type === 'export') {
       const contents = curve(a.gains);

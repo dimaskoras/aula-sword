@@ -37,7 +37,7 @@ export function rkFrames(rgb: number[]) {
 }
 
 // HID++ 2.0 COLOR_LED_EFFECTS. Match replies to the feature, function and software ID.
-export async function g403(port: Pick<HidPort, 'write' | 'nextInput'>, light?: Light) {
+export function hidpp(port: Pick<HidPort, 'write' | 'nextInput'>) {
   async function request(index: number, fn: number, ...params: number[]) {
     const data = Buffer.alloc(19);
     data.set([255, index, fn | 7, ...params]);
@@ -52,6 +52,10 @@ export async function g403(port: Pick<HidPort, 'write' | 'nextInput'>, light?: L
     }
     throw Error('HID++ timeout');
   }
+  return request;
+}
+export async function g403(port: Pick<HidPort, 'write' | 'nextInput'>, light?: Light) {
+  const request = hidpp(port);
   const [idx] = await request(0, 0, 128, 112);
   if (!idx || (await request(idx, 0))[0] !== 2) throw Error('Unsupported lighting');
   if (light?.mode === 'device') {

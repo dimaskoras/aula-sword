@@ -128,7 +128,7 @@ export const DEFAULT_PREFS: AppPrefs = { language: 'ru', autostart: 'off', minim
 
 export interface AulaApi {
   scanGear(): Promise<import('./gear').Gear[]>;
-  controlGear(id: string, action: import('./gear').GearAction): Promise<number | boolean | void>;
+  controlGear(id: string, action: import('./gear').GearAction): Promise<import('./gear').GearResult>;
   getDevices(): Promise<DeviceStatus[]>;
   onDevices(cb: (d: DeviceStatus[]) => void): () => void;
   call<T = unknown>(deviceKey: string, method: string, ...args: unknown[]): Promise<T>;

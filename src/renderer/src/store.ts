@@ -23,7 +23,8 @@ interface State {
   liveLight: Record<string, { colors: Record<number, [number, number, number]>; at: number }>;
   /** Bluetooth links from Windows, per model. */
   bluetooth: BluetoothState;
-  page: 'home' | 'device' | 'settings';
+  selectedGear?: string;
+  page: 'home' | 'device' | 'settings' | 'gear';
   ready: boolean;
   /** Model currently going through the first-connection setup, if any. */
   setupModel: string | null;
@@ -36,7 +37,7 @@ interface State {
   displayName(modelId: string): string;
   init(): Promise<void>;
   select(modelId: string): void;
-  setPage(p: 'home' | 'device' | 'settings'): void;
+  setPage(p: 'home' | 'device' | 'settings' | 'gear'): void;
   t(key: TKey): string;
   /** Translates a device-level name (effect, action, option). */
   tn(name: string): string;

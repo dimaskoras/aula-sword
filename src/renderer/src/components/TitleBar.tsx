@@ -14,7 +14,7 @@ export const TitleBar = () => {
       <div className="flex-1" />
       <div className="no-drag flex items-center gap-1">
         <button className="btn btn-ghost btn-icon" title={t('rescan')} onClick={() => void window.aula.rescan()}><RefreshCw size={16} /></button>
-        <button className="btn btn-ghost btn-icon" title={t('settings')} onClick={() => setPage(page === 'settings' ? 'device' : 'settings')} style={page === 'settings' ? { color: 'var(--color-accent-2)' } : undefined}><Settings size={16} /></button>
+        <button className="btn btn-ghost btn-icon" title={t('settings')} onClick={() => setPage(page === 'settings' ? 'home' : 'settings')} style={page === 'settings' ? { color: 'var(--color-accent-2)' } : undefined}><Settings size={16} /></button>
         <span className="w-2" />
         <button className="btn btn-ghost btn-icon" title={t('minimize')} onClick={() => window.aula.minimize()}><Minus size={16} /></button>
         <button className="btn btn-ghost btn-icon hover:text-white" title={t('close')} onClick={() => window.aula.close()} style={{ ['--hover' as string]: 'var(--color-danger)' }}><X size={16} /></button>

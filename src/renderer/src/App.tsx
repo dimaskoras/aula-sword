@@ -1,5 +1,6 @@
 import {showModelScreen} from './components/keyboard/firstScreen';
 import { useEffect, useRef } from 'react';
+import { GearPanel, useGear } from './components/GearPanel';
 import { TitleBar } from './components/TitleBar';
 import { Sidebar } from './components/Sidebar';
 import { DevicePage } from './components/DevicePage';
@@ -15,6 +16,9 @@ import { registerBridges } from './bridges';
 
 export default function App() {
   const init = useStore((s) => s.init);
+  const gear=useGear();
+  const selectedGear=useStore(s=>s.selectedGear);
+  const current=gear.find(d=>d.id===selectedGear);
   const page = useStore((s) => s.page);
   const toasts = useStore((s) => s.toasts);
   const devices = useStore((s) => s.devices);
@@ -50,9 +54,9 @@ export default function App() {
       {ready && onboarded && setupModel && <DeviceSetup modelId={setupModel} />}
       <div className="flex-1 flex min-h-0 relative">
         <VendorWarning />
-        <Sidebar />
+        <Sidebar gear={gear} />
         <main className="flex-1 min-w-0 overflow-y-auto">
-          {page === 'settings' ? <AppSettings /> : page === 'home' ? <Home /> : <DevicePage />}
+          {page === 'settings' ? <AppSettings /> : page === 'gear' && current ? <GearPanel key={current.id} d={current} /> : page === 'device' ? <DevicePage /> : <Home gear={gear} />}
         </main>
       </div>
       <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2">

@@ -28,17 +28,15 @@ it('keeps G435 polling manual, distinguishes settings and routes G403 RGB separa
     ),
   );
   expect(el.querySelectorAll('img[src]').length).toBe(2);
-  for (const id of ['G435', 'G403'])
-    await act(async () => el.querySelector<HTMLButtonElement>('button[aria-label*="' + id + '"]')!.click());
-  expect(el.querySelectorAll('details input[type=range]').length).toBe(10);
-  expect(el.innerHTML).not.toContain('�');
-  expect(controlGear).not.toHaveBeenCalled();
   const click = async (label: string) =>
     act(async () =>
       Array.from(el.querySelectorAll('button'))
         .find((b) => b.textContent === label)!
         .click(),
     );
+  await click('Эквалайзер');
+  expect(el.querySelectorAll('section input[type=range]').length).toBe(10);
+  expect(controlGear).not.toHaveBeenCalled();
   vi.stubGlobal('confirm', () => false);
   await click('Проверить заряд');
   expect(el.innerHTML).not.toContain('�');
@@ -46,6 +44,7 @@ it('keeps G435 polling manual, distinguishes settings and routes G403 RGB separa
   vi.stubGlobal('confirm', () => true);
   await click('Проверить заряд');
   expect(el.textContent).toContain('73%');
+  await click('Подсветка');
   await click('Дыхание');
   expect(controlGear).toHaveBeenLastCalledWith('m', expect.objectContaining({ mode: 'breathe', zone: -1 }));
   await act(async () => root.unmount());
