@@ -432,7 +432,7 @@ export async function controlGear(id: string, a: GearAction) {
     if (a.type === 'openRgb' || (a.type === 'rgb' && d.driver === 'generic')) {
       if (d.driver !== 'generic' || (a.type === 'rgb' && !['static', 'off'].includes(a.mode))) throw Error('Unsupported');
       if (found && [...devices.values()].filter(x => x.vid === d.vid && x.pid === d.pid).length !== 1) throw Error('Ambiguous device');
-      return openRgb(d, a.type === 'openRgb' ? undefined : a.mode === 'off' ? '#000000' : a.color);
+      return openRgb(d, a.type === 'rgb' ? (a.mode === 'off' ? '#000000' : a.color) : undefined);
     }
     if (a.type === 'supportPage') {
       const url = supportPage(d.name);

@@ -1,4 +1,4 @@
-import { Client, type Device } from 'openrgb-sdk';
+import { Client, type Device } from 'openrgb-sdk/dist/index.js';
 import type { Gear } from '../shared/gear';
 import { parseColor } from './hid/gearLighting';
 
