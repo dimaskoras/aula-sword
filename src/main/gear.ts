@@ -69,6 +69,10 @@ export function identify(d: Device): Found | undefined {
     device: d,
   });
   if (/\b(?:virtual|unified|unifying|composite|i2c|touchpad|receiver|dongle)\b/i.test(d.product ?? '') || /(?:hidi2c|virtual|root#)/i.test(d.path ?? '')) return;
+  // G HUB emulates a G813 without USB descriptors. Keep real composite
+  // keyboards and reject this standalone virtual collection even if PnP fails.
+  if (v === 0x046d && pid === 0xc232 && !d.product && !d.manufacturer &&
+      !d.serialNumber && d.interface === -1 && !/&mi_[0-9a-f]{2}/i.test(d.path ?? '')) return;
   const keyboard = aulaKeyboard(d.product, d.manufacturer);
   if (keyboard && p === 1 && u === 6 && !(keyboard.photo === 'aula-f75max' && modelForIds(v, pid)?.protocol === 'aula04')) {
     const item = make(keyboard.name, 'generic', keyboard.photo);
@@ -177,7 +181,13 @@ async function physicalContainers(devices: Device[]): Promise<Map<string, string
     $rows = foreach ($path in $paths) {
       $parts = $path.Split('#'); if ($parts.Length -lt 3) { continue }
       $id = 'HID\\' + $parts[1] + '\\' + $parts[2]
-      $container = (Get-PnpDeviceProperty -InstanceId $id -KeyName DEVPKEY_Device_ContainerId -ErrorAction SilentlyContinue).Data
+      $props = Get-PnpDeviceProperty -InstanceId $id -KeyName DEVPKEY_Device_Parent,DEVPKEY_Device_ContainerId -ErrorAction SilentlyContinue
+      $parent = ($props | Where-Object KeyName -eq 'DEVPKEY_Device_Parent').Data
+      if ($parent -like 'LGHUBDEVICE\\*') {
+        [PSCustomObject]@{ path=$path; container='virtual:lghub' }
+        continue
+      }
+      $container = ($props | Where-Object KeyName -eq 'DEVPKEY_Device_ContainerId').Data
       if ($container -and $container -ne [Guid]::Empty) { [PSCustomObject]@{ path=$path; container=[string]$container } }
     }
     ConvertTo-Json -InputObject @($rows) -Compress
@@ -202,6 +212,7 @@ async function usb() {
     const found = identify(d);
     if (!found || !d.path || (found.driver === 'rk84' && !channels.has(d.path))) continue;
     const key = containers.get(d.path) ?? physicalKey(d);
+    if (key === 'virtual:lghub') continue;
     const previous = groups.get(key);
     if (!previous || (previous.driver === 'generic' && found.driver !== 'generic')) groups.set(key, found);
   }
