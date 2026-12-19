@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { FN_VK, keysFor, rkLabel, targets } from '@shared/rk';
 import type { Gear, GearAction } from '@shared/gear';
 import { keyNames } from './HeroProfile';
+import { PeripheralColorPicker } from './PeripheralUI';
+import { Slider } from './ui';
 
 export function ExtraSettings({
   d,
@@ -146,53 +148,13 @@ export function ExtraSettings({
           </>
         ) : (
           <>
-            <label>
-              {t('Эффект', 'Effect')}{' '}
-              <select className="input" value={effect} onChange={(e) => mode(+e.target.value)}>
-                {[
-                  'Neon stream',
-                  'Ripple',
-                  'Windmill',
-                  'Sine',
-                  'Rainbow',
-                  'Stars',
-                  'Layer',
-                  'Rich',
-                  'Marquee',
-                  'Storm',
-                  'Serpentine',
-                  'Snake',
-                  'Diagonal',
-                  '',
-                  'Ambilight',
-                  'Streamer',
-                  'Static',
-                  'Breathing',
-                  'Neon',
-                  'Shadow',
-                  'Flash',
-                ].map(
-                  (v, i) =>
-                    v && (
-                      <option key={i} value={i + 1}>
-                        {v}
-                      </option>
-                    ),
-                )}
-              </select>
-            </label>
-            <label>
-              {t('Цвет', 'Color')} <input type="color" value={color} onChange={(e) => tint(e.target.value)} />
-            </label>
-            <label>
-              {t('Скорость', 'Speed')}{' '}
-              <input type="range" min={1} max={5} value={speed} onChange={(e) => pace(+e.target.value)} /> {speed}
-            </label>
-            <label>
-              {t('Яркость', 'Brightness')}{' '}
-              <input type="range" min={1} max={5} value={brightness} onChange={(e) => bright(+e.target.value)} />{' '}
-              {brightness}
-            </label>
+            <div className="flex flex-wrap gap-2">
+              {['Neon stream','Ripple','Windmill','Sine','Rainbow','Stars','Layer','Rich','Marquee','Storm','Serpentine','Snake','Diagonal','','Ambilight','Streamer','Static','Breathing','Neon','Shadow','Flash'].map((name, i) => name &&
+                <button type="button" className={'chip ' + (effect === i+1 ? 'chip-accent' : '')} key={i} aria-pressed={effect === i+1} onClick={() => mode(i+1)}>{name}</button>)}
+            </div>
+            <PeripheralColorPicker value={color} onChange={tint} label={t('Цвет','Color')} />
+            <Slider label={t('Скорость','Speed')} min={1} max={5} value={speed} onChange={pace} />
+            <Slider label={t('Яркость','Brightness')} min={1} max={5} value={brightness} onChange={bright} />
             <label>
               {t('Сон, мин', 'Sleep, min')}{' '}
               <select className="input w-24" value={sleep} onChange={(e) => delay(+e.target.value)}>

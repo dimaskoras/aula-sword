@@ -66,16 +66,19 @@ export function identify(d: Device): Found | undefined {
     device: d,
   });
   if (modelForIds(v, pid)) return;
+  if (/\b(?:virtual|unified|unifying|composite|i2c|touchpad|receiver|dongle)\b/i.test(d.product ?? '') || /(?:hidi2c|virtual|root#)/i.test(d.path ?? '')) return;
   const entry = [...catalog.models, ...additionalModels].find((m) => m.vid === v && m.pid === pid);
-  if (entry?.driver === 'yjx' && p === 0xff01)
-    return make(entry.name, 'yjx', 'aj139', v === 0xa8a5 ? '2.4 GHz' : 'USB');
+  if (entry?.driver === 'yjx')
+    return p === entry.usagePage ? make(entry.name, 'yjx', 'aj139', v === 0xa8a5 ? '2.4 GHz' : 'USB') : undefined;
   if (entry?.driver === 'g435') return make(entry.name, 'g435', entry.photo ?? 'g435', 'LIGHTSPEED');
   if (entry?.driver === 'g403')
     return p === entry.usagePage && u === entry.usage
       ? make(entry.name, 'g403', entry.photo ?? 'g403')
       : undefined;
-  if (entry?.driver === 'generic')
+  if (entry?.driver === 'generic') {
+    if (p !== 1 || (entry.kind === 'mouse' ? u !== 2 : entry.kind === 'keyboard' ? u !== 6 : entry.kind !== 'headset')) return;
     return { ...make(entry.name, 'generic', entry.photo ?? ''), kind: entry.kind as Gear['kind'] };
+  }
   if (entry?.driver === 'hc') return { ...make(entry.name, 'hc', '', 'USB'), capabilities: entry.capabilities };
   if (v === 0x046d) {
     if (pid === 0xc08f) return p === 0xff00 && u === 2 ? make('Logitech G403 HERO', 'g403', 'g403') : undefined;
@@ -91,7 +94,7 @@ export function identify(d: Device): Found | undefined {
     /RK |Royal Kludge|RK[0-9]/i.test(d.product ?? '')
   )
     return make('Royal Kludge ' + rkModels[pid], 'rk84', rkModels[pid].toLowerCase().replace(/n$/, ''));
-  if (p !== 0xffff || u !== 2) return genericDevice(d);
+  if (p !== 0xffff || u !== 2) return;
   if (
     v === 0x3151 &&
     [0x5007, 0x4026, 0x4027, 0x5008].includes(pid) &&
@@ -103,42 +106,16 @@ export function identify(d: Device): Found | undefined {
     return make('AJAZZ AJ199', 'aj', 'aj199', pid === 0xf500 ? 'USB' : '2.4 GHz');
   if (v === 0x248a && [0x5c2e, 0x5d2e, 0x5e2e, 0x5c2f].includes(pid) && /AJAZZ|AJ1[357]9/i.test(d.product ?? ''))
     return make('AJAZZ AJ139 / AJ159 / AJ179', 'aj', 'aj159', pid === 0x5c2f ? '2.4 GHz' : 'USB');
-  return genericDevice(d);
+  return undefined;
 }
 
-function genericDevice(d: Device): Found | undefined {
-  const { vendorId: vid, productId: pid, usagePage: p, usage: u } = d;
-  const name = d.product?.trim() || '';
-  const display = [d.manufacturer, name].filter(Boolean).join(' ');
-  const brand =
-    catalog.brands.find((b) => display.toLowerCase().includes(b.toLowerCase())) ??
-    (catalog.vendorNames as Record<string, string>)[vid];
-  const kind = /headset|headphone|arctis|cloud wireless|earbuds/i.test(name)
-    ? 'headset'
-    : /keyboard/i.test(name)
-      ? 'keyboard'
-      : /mouse/i.test(name)
-        ? 'mouse'
-        : p === 1 && u === 2
-          ? 'mouse'
-          : p === 1 && u === 6
-            ? 'keyboard'
-            : undefined;
-  if (!kind && !brand) return;
-  if (!kind) return; // Avoid unrelated branded docks and monitors.
-  const label = brand && name && !name.toLowerCase().includes(brand.toLowerCase()) ? brand + ' ' + name : name;
-  return {
-    id: [vid, pid].join('-'),
-    vid,
-    pid,
-    driver: 'generic',
-    kind,
-    brand,
-    name: brand ? label || brand : 'Unknown device' + (name ? ' · ' + name : ''),
-    photo: '',
-    link: 'USB',
-    device: d,
-  };
+// Windows HID collection paths share the physical parent instance, even when MI/COL differ.
+function physicalKey(d: Device): string {
+  const serial = d.serialNumber?.trim();
+  if (serial) return `${d.vendorId}:${d.productId}:${serial}`;
+  const path = d.path?.toLowerCase().split('#') ?? [];
+  const instance = path[2]?.replace(/&[0-9a-f]{4}$/i, '');
+  return `${d.vendorId}:${d.productId}:${instance ?? d.path ?? ''}`;
 }
 
 let checkedRK = { key: '', paths: new Set<string>() };
@@ -174,32 +151,54 @@ async function rkInterfaces(devices: Device[]) {
   return supported;
 }
 
-async function usb() {
-  const list = new Map<string, Found>();
-  const ambiguous = new Set<string>();
-  const devices = await HID.devicesAsync();
-  const channels = await rkInterfaces(devices);
-  for (const d of devices) {
-    const found = identify(d);
-    if (!found || !d.path || (found.driver === 'rk84' && !channels.has(d.path))) continue;
-    const previous = list.get(found.id);
-    if (previous) {
-      if (found.driver === 'generic' && previous.driver !== 'generic') continue;
-      if (found.driver !== 'generic' && previous.driver === 'generic') {
-        list.set(found.id, found);
-        continue;
-      }
-      if (['hc', 'g435', 'generic'].includes(found.driver)) {
-        if (found.driver === 'generic' && previous.kind === 'mouse' && found.kind === 'keyboard') continue;
-      } else ambiguous.add(found.id);
+let containerCache = { signature: '', list: new Map<string, string>() };
+async function physicalContainers(devices: Device[]): Promise<Map<string, string>> {
+  const paths = devices.flatMap((d) => d.path ? [d.path] : []).sort();
+  const signature = JSON.stringify(paths);
+  if (process.platform !== 'win32' || !paths.length) return new Map();
+  if (signature === containerCache.signature) return containerCache.list;
+  const query = `
+    $paths = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(signature).toString('base64')}')) | ConvertFrom-Json
+    $rows = foreach ($path in $paths) {
+      $parts = $path.Split('#'); if ($parts.Length -lt 3) { continue }
+      $id = 'HID\\' + $parts[1] + '\\' + $parts[2]
+      $container = (Get-PnpDeviceProperty -InstanceId $id -KeyName DEVPKEY_Device_ContainerId -ErrorAction SilentlyContinue).Data
+      if ($container -and $container -ne [Guid]::Empty) { [PSCustomObject]@{ path=$path; container=[string]$container } }
     }
-    list.set(found.id, found);
-  }
-  for (const id of ambiguous) list.delete(id);
+    ConvertTo-Json -InputObject @($rows) -Compress
+  `;
+  const list = new Map<string, string>();
+  try {
+    const result = await run(join(process.env.SystemRoot!, 'System32/WindowsPowerShell/v1.0/powershell.exe'), [
+      '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(query, 'utf16le').toString('base64'),
+    ]);
+    for (const row of JSON.parse(result) as { path: string; container: string }[]) list.set(row.path, row.container);
+  } catch { return list; }
+  containerCache = { signature, list };
   return list;
 }
+
+async function usb() {
+  const groups = new Map<string, Found>();
+  const devices = await HID.devicesAsync();
+  const candidates = devices.filter((d) => identify(d));
+  const [channels, containers] = await Promise.all([rkInterfaces(candidates), physicalContainers(candidates)]);
+  for (const d of candidates) {
+    const found = identify(d);
+    if (!found || !d.path || (found.driver === 'rk84' && !channels.has(d.path))) continue;
+    const key = containers.get(d.path) ?? physicalKey(d);
+    const previous = groups.get(key);
+    if (!previous || (previous.driver === 'generic' && found.driver !== 'generic')) groups.set(key, found);
+  }
+  const list = new Map<string, Found>();
+  for (const [key, found] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
+    if (list.has(found.id)) found.id += '-' + Buffer.from(key).toString('base64url');
+    list.set(found.id, found);
+  }
+  return list;
+}
+
 let bluetooth: Gear[] = [];
-let nextBT = 0;
 export async function scanGear(): Promise<Gear[]> {
   if (process.env.AULA_SIM_ONLY)
     return process.env.AULA_GEAR_PREVIEW
@@ -224,10 +223,9 @@ export async function scanGear(): Promise<Gear[]> {
       : [];
   await loadAdditionalModels();
   const devices = [...(await usb()).values()].map(({ device, ...gear }) => gear);
-  if (process.platform === 'win32' && Date.now() >= nextBT) {
-    nextBT = Date.now() + 30000;
+  if (process.platform === 'win32') {
     try {
-      void run(join(process.env.SystemRoot!, 'System32/WindowsPowerShell/v1.0/powershell.exe'), [
+      await run(join(process.env.SystemRoot!, 'System32/WindowsPowerShell/v1.0/powershell.exe'), [
         '-NoProfile',
         '-NonInteractive',
         '-ExecutionPolicy',
@@ -237,25 +235,15 @@ export async function scanGear(): Promise<Gear[]> {
       ])
         .then((raw) => {
           const rows: { name: string; battery: number | null; link: Gear['link'] }[] = JSON.parse(raw);
-          bluetooth = rows.map(({ name, battery, link }, i) => {
-            const logitech = /^Logitech G/i.test(name);
-            const kind = /mouse/i.test(name)
-              ? 'mouse'
-              : /keyboard/i.test(name)
-                ? 'keyboard'
-                : logitech || /headset|headphone|arctis|buds/i.test(name)
-                  ? 'headset'
-                  : 'other';
-            return {
-              id: 'bt-' + name + i,
-              name,
-              photo: logitech ? photo(name.replace(/^Logitech /i, '')) : '',
-              link,
-              driver: logitech ? 'bt' : 'generic',
-              kind,
-              pid: 0,
-              battery,
-            };
+          const known = [...catalog.models, ...additionalModels];
+          bluetooth = rows.flatMap(({ name, battery, link }, i): Gear[] => {
+            const entry = known.find((m) => m.name.toLowerCase() === name.toLowerCase());
+            const headset = Object.entries(headsets).find(([, model]) => `Logitech ${model}`.toLowerCase() === name.toLowerCase());
+            if (!entry && !headset) return [];
+            const kind = entry?.kind ?? 'headset';
+            if (kind !== 'mouse' && kind !== 'keyboard' && kind !== 'headset') return [];
+            return [{ id: 'bt-' + name + i, name, photo: entry?.photo ?? (headset ? photo(headset[1]) : ''),
+              link, driver: kind === 'headset' ? 'bt' : 'generic', kind, pid: entry?.pid ?? Number(headset?.[0]), battery }];
           });
         })
         .catch(() => {
@@ -268,9 +256,20 @@ export async function scanGear(): Promise<Gear[]> {
   return [
     ...devices,
     ...bluetooth.filter(
-      (d) => !(d.photo === 'g435' && d.link === 'Windows audio' && devices.some((x) => x.driver === 'g435')),
+      (d) => !devices.some((x) => x.name === d.name),
     ),
   ];
+}
+export async function exportUnknownDevices(): Promise<boolean> {
+  await loadAdditionalModels();
+  const interfaces = (await HID.devicesAsync()).filter((d) => !modelForIds(d.vendorId, d.productId) && ![...catalog.models, ...additionalModels].some((m) => m.vid === d.vendorId && m.pid === d.productId) && !identify(d))
+    .map(({ vendorId, productId, manufacturer, product, usagePage, usage, interface: iface, release }) => ({
+      vendorId, productId, manufacturer, product, usagePage, usage, interface: iface, release,
+    }));
+  const result = await dialog.showSaveDialog({ defaultPath: 'Sword-unknown-devices.json' });
+  if (result.canceled || !result.filePath) return false;
+  await writeFile(result.filePath, JSON.stringify({ interfaces }, null, 2));
+  return true;
 }
 export function batteryValue(raw: string, g435 = false) {
   const m = g435

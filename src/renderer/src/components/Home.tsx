@@ -111,7 +111,7 @@ function GearCard({ d }: { d: Gear }) {
       lock(false);
     }
   };
-  const name = d.name.replace('Unknown device', ru ? 'Неизвестное устройство' : 'Unknown device');
+  const name = d.nickname || d.name;
   return (
     <article className="panel p-4 flex flex-col gap-3 min-h-[305px]">
       <div className="h-28 flex justify-center items-center">

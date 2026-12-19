@@ -1,6 +1,7 @@
 export interface Gear {
   id: string;
   name: string;
+  nickname?: string;
   photo: string;
   link: 'USB' | 'LIGHTSPEED' | 'Bluetooth' | '2.4 GHz' | 'Windows audio';
   driver: 'g403' | 'rk84' | 'aj' | 'yjx' | 'g435' | 'hc' | 'bt' | 'generic';

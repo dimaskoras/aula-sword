@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronUp, ChevronDown, Minus, Plus } from 'lucide-react';
+import { RgbPicker, type RGB } from './RgbPicker';
 
 export function StepperField({
   value,
@@ -100,10 +101,10 @@ export function StepperField({
         }}
       />
       {large && arrow(1)}
-      <div className="flex flex-col gap-0.5">
+      {!large && <div className="flex flex-col gap-0.5 shrink-0">
         {arrow(1, true)}
         {arrow(-1, true)}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -151,7 +152,7 @@ export function StageCard({
 }) {
   return (
     <div
-      className="panel p-3 flex flex-col gap-2"
+      className="panel p-3 flex flex-col gap-2 min-w-0"
       style={active ? { borderColor: 'var(--color-accent)' } : undefined}
     >
       <div className="flex items-center justify-between">
@@ -159,7 +160,7 @@ export function StageCard({
           {number}
           {active ? ' ●' : ''}
         </button>
-        <input type="checkbox" aria-label={'DPI ' + number} checked={enabled} onChange={onToggle} />
+        <button type="button" className="switch" role="switch" aria-label={'DPI ' + number} aria-checked={enabled} data-on={enabled} onClick={onToggle} />
       </div>
       {enabled ? children : <span className="text-sm text-muted">—</span>}
     </div>
@@ -200,44 +201,9 @@ export function PeripheralColorPicker({
   onChange: (v: string) => void;
   label: string;
 }) {
-  const [hex, setHex] = useState(value);
-  useEffect(() => setHex(value), [value]);
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex gap-3 items-center">
-        <label className="flex gap-2 items-center">
-          {label}
-          <input type="color" value={value} onChange={(e) => onChange(e.target.value)} />
-        </label>
-        <input
-          aria-label="HEX"
-          className="input w-28"
-          value={hex}
-          onChange={(e) => {
-            setHex(e.target.value);
-            if (/^#[0-9a-f]{6}$/i.test(e.target.value)) onChange(e.target.value);
-          }}
-          onBlur={() => setHex(value)}
-        />
-      </div>
-      <div className="flex gap-2 flex-wrap">
-        {['#28a8ff', '#ffffff', '#ff384a', '#3adc75', '#a074ff', '#ffbf47', '#00e6d3'].map((v) => (
-          <button
-            key={v}
-            title={v}
-            aria-pressed={value === v}
-            onClick={() => onChange(v)}
-            className="rounded-full w-7 h-7"
-            style={{
-              background: v,
-              outline: value === v ? '2px solid var(--color-accent)' : undefined,
-              outlineOffset: 2,
-            }}
-          />
-        ))}
-      </div>
-    </div>
-  );
+  const color = /^#[0-9a-f]{6}$/i.test(value) ? Number.parseInt(value.slice(1), 16) : 0;
+  const rgb: RGB = [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+  return <RgbPicker label={label} value={rgb} onChange={(v) => onChange('#' + v.map(n => n.toString(16).padStart(2, '0')).join(''))} />;
 }
 export function StickyApplyBar({
   dirty,
@@ -255,7 +221,7 @@ export function StickyApplyBar({
   disabled?: boolean;
 }) {
   return (
-    <div className="sticky bottom-2 z-10 panel p-3 flex flex-wrap items-center gap-3 shadow-lg">
+    <div className="panel p-3 flex flex-wrap items-center gap-3 mt-2">
       <span className="text-sm mr-auto" style={{ color: dirty ? 'var(--color-muted)' : 'var(--color-ok)' }}>
         {dirty ? (ru ? 'Не сохранено' : 'Unsaved') : ru ? 'Сохранено' : 'Saved'}
       </span>

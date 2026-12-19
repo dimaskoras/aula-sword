@@ -39,7 +39,7 @@ export function GearLink({ d, small = false }: { d: Gear; small?: boolean }) {
       <span className="flex-1 min-w-0">
         <span className="block text-xs text-muted">{d.name.split(' ')[0]}</span>
         <span className={'block font-semibold truncate ' + (small ? '' : 'text-lg')}>
-          {d.name.slice(d.name.indexOf(' ') + 1)}
+          {d.nickname || d.name.slice(d.name.indexOf(' ') + 1)}
         </span>
         <span className="block text-xs mt-1" style={{ color: 'var(--color-ok)' }}>
           {d.link}

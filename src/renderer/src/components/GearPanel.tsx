@@ -9,8 +9,7 @@ import {
   SlidersHorizontal,
   Keyboard,
   Volume2,
-  AudioLines,
-  Mic,
+  ListVideo, Wrench, Copy, Download, Pencil, Plus, Trash2, Upload, RotateCcw, AlertTriangle,
 } from 'lucide-react';
 import { bands, hasLights, nativeEq, type Gear, type GearAction } from '@shared/gear';
 import { useStore } from '../store';
@@ -21,13 +20,12 @@ import { HeroProfile } from './HeroProfile';
 import { YjxSettings } from './YjxSettings';
 import type { YjxMouseConfig } from '@shared/yjx';
 import {
-  DeviceHeader,
-  EffectCard,
   PeripheralColorPicker,
   PeripheralSegmented,
   StickyApplyBar,
 } from './PeripheralUI';
 import { ExtraSettings } from './ExtraSettings';
+import { Card, Dropdown } from './ui';
 import type { MouseProfile, MixRow } from '@shared/gear';
 export function useGear() {
   const [list, set] = useState<Gear[]>([]);
@@ -43,6 +41,7 @@ export function useGear() {
           set((prev) =>
             rows.map((d) => {
               const old = prev.find((x) => x.id === d.id);
+              d = { ...d, nickname: localStorage.getItem('gear-v1-' + d.id + '-nickname') || undefined };
               return old?.measured && d.driver !== 'bt'
                 ? { ...d, battery: old.battery, measured: old.measured }
                 : d;
@@ -83,8 +82,17 @@ export function GearPanel({ d }: { d: Gear }) {
   const [mix, setMix] = useState<MixRow[] | null>(null);
   const [gain, setGain] = useState<number | null>(null);
   const [preset, choose] = useState(0);
-  const profiles = [t('Основной', 'Default'), t('Игры', 'Gaming'), t('Музыка', 'Music')];
   const storage = 'gear-v1-' + d.id + '-';
+  const [profiles, setProfiles] = useState<{id: number; name: string}[]>(() => {
+    try { const saved = JSON.parse(localStorage.getItem(storage + 'profiles') ?? 'null'); if (Array.isArray(saved) && saved.length) return saved; } catch { /* use initial profiles */ }
+    return [t('Основной', 'Default'), t('Игры', 'Gaming'), t('Музыка', 'Music')].map((name, id) => ({ id, name }));
+  });
+  const [renaming, setRenaming] = useState(false);
+  const [profileName, setProfileName] = useState('');
+  const [nickname, setNickname] = useState(() => localStorage.getItem(storage + 'nickname') ?? '');
+  const [soundTab, setSoundTab] = useState('sound');
+  const [rkTab, setRkTab] = useState('effects');
+  const kind = d.kind ?? (d.driver === 'rk84' ? 'keyboard' : ['g403', 'aj', 'yjx'].includes(d.driver) ? 'mouse' : 'headset');
   const [busy, lock] = useState(false);
   const [msg, note] = useState('');
   const [battery, level] = useState<number | null>(d.battery ?? null);
@@ -136,8 +144,9 @@ export function GearPanel({ d }: { d: Gear }) {
         setYjx(result);
         if (a.config) note(t('Записано и проверено чтением', 'Written and verified'));
       } else if (a.type === 'profile' && result && typeof result === 'object' && 'stages' in result) {
-        setMouse(result);
         setSavedMouse(result);
+        const draft = readDraft(preset).mouse;
+        setMouse(a.save || a.restore || !draft ? result : { ...draft, crc: result.crc, mask: result.mask });
         if (a.save)
           localStorage.setItem(storage + preset, JSON.stringify({ ...readDraft(preset), mouse: result }));
         if (a.save || a.restore) note(t('Профиль записан и проверен чтением.', 'Profile written and verified.'));
@@ -224,41 +233,32 @@ export function GearPanel({ d }: { d: Gear }) {
     if (lightTimer.current) clearTimeout(lightTimer.current);
     lightTimer.current = setTimeout(() => void act({ type: 'rgb', mode, color: nextColor, zone: nextZone }), 250);
   };
+  const lightingSupported = ['g403', 'aj', 'rk84'].includes(d.driver) || (d.driver === 'hc' && (hasLights(d.pid) || d.capabilities?.includes('lights')));
+  const reason = t('Для этой модели нет подтверждённого протокола', 'No verified protocol for this model');
   const tabs = [
-    ['overview', t('Обзор', 'Overview'), LayoutDashboard, true],
-    ['sound', t('Звук', 'Sound'), Volume2, audio],
-    ['mixer', t('Микшер', 'Mixer'), SlidersHorizontal, d.photo === 'g435'],
-    ['mic', t('Микрофон', 'Microphone'), Mic, d.photo === 'g435'],
-    ['eq', t('Эквалайзер', 'Equalizer'), AudioLines, audio],
-    ['dpi', 'DPI', Gauge, d.driver === 'g403' || d.driver === 'aj' || d.driver === 'yjx'],
-    [
-      'buttons',
-      t('Кнопки', 'Buttons'),
-      MousePointer2,
-      d.driver === 'g403' || d.driver === 'aj' || d.photo === 'g435',
-    ],
-    ['keys', t('Клавиши', 'Keys'), Keyboard, d.driver === 'rk84'],
-    [
-      'lighting',
-      t('Подсветка', 'Lighting'),
-      Lightbulb,
-      !audio && !generic && d.driver !== 'yjx' && (d.driver !== 'rk84' || d.pid === 0xc8),
-    ],
-    ['effects', t('Эффекты', 'Effects'), Lightbulb, d.driver === 'rk84'],
-    ['perkey', t('Цвета клавиш', 'Key colors'), Lightbulb, d.driver === 'rk84'],
+    ['overview', t('Обзор','Overview'), LayoutDashboard, true, true],
+    ['dpi', 'DPI', Gauge, kind === 'mouse', ['g403','aj','yjx'].includes(d.driver)],
+    ['buttons', t('Кнопки','Buttons'), MousePointer2, kind === 'mouse', ['g403','aj'].includes(d.driver)],
+    ['sound', t('Звук','Sound'), Volume2, kind === 'headset', audio],
+    ['lighting', t('Подсветка','Lighting'), Lightbulb, true, lightingSupported],
+    ['keys', t('Клавиши','Keys'), Keyboard, kind === 'keyboard', d.driver === 'rk84'],
+    ['macros', t('Макросы','Macros'), ListVideo, kind !== 'headset', false],
+    ['config', t('Конфигурация','Configuration'), SlidersHorizontal, true, true],
+    ['device', t('Устройство','Device'), Wrench, true, true],
   ] as const;
   const navigate = (id: string) => {
-    go(id);
-    note('');
-    if (d.driver === 'g403' && !mouse && (id === 'dpi' || id === 'buttons')) void act({ type: 'profile' });
-    if (id === 'dpi' && d.driver === 'yjx' && !yjx) void act({ type: 'yjx' });
-    if (id === 'mixer') void act({ type: 'mix', pid: 0, value: -1 });
-    if (id === 'sound' && d.photo === 'g435') void act({ type: 'volume', value: -1 });
-    if (id === 'mic') void act({ type: 'micLevel', value: -1 });
+    go(id); note('');
+    if (d.driver === 'g403' && !mouse && ['dpi','buttons'].includes(id)) void act({ type:'profile' });
+    if (['dpi','config'].includes(id) && d.driver === 'yjx' && !yjx) void act({type:'yjx'});
+    if (id === 'sound' && d.photo === 'g435') void act({type:'volume',value:-1});
   };
-  useEffect(() => {
-    load(0);
-  }, [d.id]);
+  const navigateSound = (id: string) => {
+    setSoundTab(id);
+    if (id === 'mixer') void act({type:'mix',pid:0,value:-1});
+    if (id === 'mic') void act({type:'micLevel',value:-1});
+    if (id === 'sound' && d.photo === 'g435') void act({type:'volume',value:-1});
+  };
+  useEffect(() => { load(profiles[0].id); }, [d.id]);
   const savedFields = { gains, color, zone, lightMode, ...(mouse ? { mouse } : {}) };
   const readDraft = (i: number) => {
     try {
@@ -299,34 +299,59 @@ export function GearPanel({ d }: { d: Gear }) {
     const saved = readDraft(i);
     setLocalDirty(false);
     adjust(
-      saved.gains ?? [bands.map(() => 0), [0, 0, -1, -1, 0, 1, 3, 2, 1, 0], [1, 2, 2, 0, -1, 0, 1, 1, 2, 0]][i],
+      saved.gains ?? ([bands.map(() => 0), [0, 0, -1, -1, 0, 1, 3, 2, 1, 0], [1, 2, 2, 0, -1, 0, 1, 1, 2, 0]][i] ?? bands.map(() => 0)),
     );
-    tint(saved.color ?? ['#28a8ff', '#ff6933', '#7b66ff'][i]);
+    tint(saved.color ?? (['#28a8ff', '#ff6933', '#7b66ff'][i] ?? '#28a8ff'));
     select(saved.zone ?? -1);
     setLightMode(saved.lightMode ?? 'static');
-    if (saved.mouse && savedMouse) setMouse({ ...saved.mouse, crc: savedMouse.crc, mask: savedMouse.mask });
+    if (savedMouse) setMouse(saved.mouse ? { ...saved.mouse, crc: savedMouse.crc, mask: savedMouse.mask } : savedMouse);
+  };
+  const updateProfiles = (next: typeof profiles) => { setProfiles(next); localStorage.setItem(storage + 'profiles', JSON.stringify(next)); };
+  const addProfile = (name: string, draft: object = {}) => {
+    const id = Date.now(); localStorage.setItem(storage + id, JSON.stringify(draft)); updateProfiles([...profiles,{id,name}]); load(id);
+  };
+  const activeProfile = profiles.find((p) => p.id === preset) ?? profiles[0];
+  const importProfile = async () => {
+    const imported = await window.sword.importJson(); if (!imported) return;
+    const data = imported.data as unknown as {device?: string; name?: string; draft?: typeof savedFields};
+    const draft = data.draft;
+    if (data.device !== d.name || !draft || !Array.isArray(draft.gains) || draft.gains.length !== bands.length || !draft.gains.every(v => Number.isInteger(v) && Math.abs(v)<=6) || !/^#[0-9a-f]{6}$/i.test(draft.color) || ![-1,0,1].includes(draft.zone) || !['off','static','cycle','breathe'].includes(draft.lightMode)) { note(t('Несовместимый профиль','Incompatible profile')); return; }
+    if (draft.mouse && (!Array.isArray(draft.mouse.stages) || draft.mouse.stages.length !== 5 ||
+      !draft.mouse.stages.every(v => Number.isInteger(v) && (v === 0 || (v >= 100 && v <= 25600 && v % 50 === 0))) ||
+      !Array.isArray(draft.mouse.buttons) || draft.mouse.buttons.length !== 6 || !draft.mouse.buttons.every(v => Number.isInteger(v) && v >= 0 && v <= 0xffffffff) ||
+      ![draft.mouse.main, draft.mouse.shift].every(v => Number.isInteger(v) && v >= 0 && v < draft.mouse!.stages.filter(Boolean).length) ||
+      ![1, 2, 4, 8].includes(draft.mouse.rate) || ![1, 2, 4, 8].includes(draft.mouse.interval) ||
+      !Number.isInteger(draft.mouse.current) || draft.mouse.current < 100 || draft.mouse.current > 25600)) {
+      note(t('Несовместимый профиль мыши', 'Incompatible mouse profile')); return;
+    }
+    addProfile(data.name || t('Импорт','Import'), draft);
   };
   return (
-    <div className="peripheral-view p-5 flex flex-col gap-4 fade-in">
-      <DeviceHeader
-        title={d.name.replace('Unknown device', t('Неизвестное устройство', 'Unknown device'))}
-        photo={tab === 'overview' ? undefined : photo}
-        profiles={profiles}
-        profile={preset}
-        select={load}
-      >
-        {d.driver === 'g403' &&
-          tab === 'overview' &&
-          button(t('Прочитать из мыши', 'Read from mouse'), { type: 'profile' })}
-      </DeviceHeader>
+    <div className="peripheral-view p-5 flex flex-col gap-4 fade-in min-w-0 pb-8">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="label">{t('Профиль','Profile')}</span>
+        {renaming ? <input autoFocus className="input w-48" value={profileName} onChange={e => setProfileName(e.target.value)} onBlur={() => {
+          const name = profileName.trim();
+          if (name) updateProfiles(profiles.map(p => p.id === preset ? {...p, name} : p));
+          setRenaming(false);
+        }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setRenaming(false); }} /> : <Dropdown value={preset} options={profiles.map(p => ({value:p.id,label:p.name}))} onChange={load} minWidth={200}/>}
+        <button className="btn btn-ghost btn-icon" title={t('Переименовать','Rename')} onClick={() => {setProfileName(activeProfile.name); setRenaming(true);}}><Pencil size={15}/></button>
+        <button className="btn btn-ghost btn-icon" title={t('Добавить','Add')} onClick={() => addProfile(t('Профиль','Profile')+' '+(profiles.length+1))}><Plus size={15}/></button>
+        <button className="btn btn-ghost btn-icon" title={t('Копия','Duplicate')} onClick={() => addProfile(activeProfile.name+t(' — копия',' — copy'),{...readDraft(preset),...savedFields})}><Copy size={15}/></button>
+        <button className="btn btn-ghost btn-icon" title={t('Удалить','Delete')} disabled={profiles.length<=1} onClick={() => {if(!window.confirm(t('Удалить профиль?','Delete profile?')))return;const next=profiles.filter(p=>p.id!==preset);localStorage.removeItem(storage+preset);updateProfiles(next);load(next[0].id);}}><Trash2 size={15}/></button>
+        <span className="w-px h-5 mx-1" style={{background:'var(--color-line)'}}/>
+        <button className="btn btn-ghost btn-sm" onClick={()=>void window.sword.exportJson(`${d.name}-${activeProfile.name}`,{device:d.name,name:activeProfile.name,draft:savedFields})}><Download size={14}/>{t('Экспорт','Export')}</button>
+        <button className="btn btn-ghost btn-sm" onClick={()=>void importProfile()}><Upload size={14}/>{t('Импорт','Import')}</button>
+      </div>
       <nav className="flex items-center flex-wrap" style={{ borderBottom: '1px solid var(--color-line)' }}>
         {tabs.map(
-          ([id, label, Icon, show]) =>
+          ([id, label, Icon, show, supported]) =>
             show && (
               <button
                 key={id}
-                disabled={busy}
-                className="tab"
+                disabled={busy || !supported}
+                title={supported ? undefined : reason}
+                className={"tab " + (supported ? "" : "opacity-50")}
                 data-active={id === tab}
                 aria-pressed={id === tab}
                 onClick={() => navigate(id)}
@@ -337,7 +362,8 @@ export function GearPanel({ d }: { d: Gear }) {
             ),
         )}
       </nav>
-      <article className="panel p-5 mb-4">
+      <article className="flex flex-col gap-4 min-w-0 mb-4">
+        {tab === 'overview' && <Card title={nickname || d.name}>
         <div className="flex items-center gap-5 flex-wrap">
           {tab === 'overview' &&
             (photo ? (
@@ -371,6 +397,7 @@ export function GearPanel({ d }: { d: Gear }) {
           </div>
           {batterySupported && button(t('Проверить заряд', 'Check battery'), { type: 'battery' }, true)}
         </div>
+        </Card>}
         {d.driver === 'g435' && tab === 'overview' && (
           <p className="text-sm text-muted mt-2">
             {t(
@@ -391,7 +418,6 @@ export function GearPanel({ d }: { d: Gear }) {
             </div>
             <div className="flex gap-2 flex-wrap">
               {button(t('Настройки Windows', 'Windows settings'), { type: 'windows' })}
-              {button(t('Экспорт VID/PID/дампа', 'Export VID/PID/dump'), { type: 'diagnostic' })}
             </div>
             {(generic || d.driver === 'yjx') && (
               <div className="text-sm text-muted">
@@ -450,16 +476,28 @@ export function GearPanel({ d }: { d: Gear }) {
         {tab !== 'overview' && (
           <fieldset
             disabled={busy}
-            className="mt-4 pt-4 flex flex-col gap-4 min-w-0"
-            style={{ borderTop: '1px solid var(--color-line)' }}
+            className="flex flex-col gap-4 min-w-0"
           >
-            {d.driver === 'yjx' && tab === 'dpi' && <YjxSettings value={yjx} set={setYjx} act={act} ru={ru} />}
+            {tab === 'sound' && <PeripheralSegmented label={t('Звук','Sound')} value={soundTab} onChange={navigateSound} options={[{value:'sound',label:t('Звук и sidetone','Sound and sidetone')},{value:'eq',label:t('Эквалайзер','Equalizer')},...(d.photo==='g435'?[{value:'mic',label:t('Микрофон','Microphone')},{value:'mixer',label:t('Микшер','Mixer')}]:[])]}/>}
+            {tab === 'sound' && (d.driver !== 'hc' || (d.capabilities && !d.capabilities.includes('sidetone'))) && <button className="btn btn-sm self-start" disabled title={reason}>Sidetone</button>}
+            {tab === 'sound' && d.photo !== 'g435' && button(t('Микрофон Windows','Windows microphone'),{type:'mic'})}
+            {tab === 'config' && <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+              <Card title={t('Подключение','Connection')}><p className="text-sm text-muted mb-3">{d.link}</p>{button(t('Настройки Windows','Windows settings'),{type:'windows'})}</Card>
+              <Card title={t('Профиль','Profile')}><p className="text-sm text-muted mb-3">{activeProfile.name}</p><button className="btn" onClick={saveDraft}>{t('Сохранить профиль на ПК','Save profile locally')}</button></Card>
+            </div>}
+            {tab === 'device' && <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+              <Card title={t('Имя устройства','Device name')}><input className="input w-full" value={nickname} placeholder={d.name} maxLength={24} onChange={e=>{setNickname(e.target.value);localStorage.setItem(storage+'nickname',e.target.value);window.dispatchEvent(new Event('gear:rescan'));}}/></Card>
+              <Card title={t('Сброс настроек','Reset settings')}><p className="text-sm text-muted mb-3">{t('Сброс локального профиля.','Reset local profile.')}</p><button className="btn" onClick={()=>{if(window.confirm(t('Сбросить профиль?','Reset profile?'))){localStorage.removeItem(storage+preset);load(preset);}}}><RotateCcw size={14}/>{t('Сбросить','Reset')}</button></Card>
+              <Card title={t('Сброс к заводским','Factory reset')}><p className="text-sm text-muted mb-3">{reason}</p><button className="btn" disabled><AlertTriangle size={14}/>{t('Сброс к заводским','Factory reset')}</button></Card>
+              <Card title={t('Удалить устройство','Remove device')}><p className="text-sm text-muted mb-3">{t('Отключите устройство, чтобы убрать его из списка.','Disconnect the device to remove it from the list.')}</p><button className="btn" disabled><Trash2 size={14}/>{t('Удалить устройство','Remove device')}</button></Card>
+            </div>}
+            {d.driver === 'yjx' && ['dpi','config'].includes(tab) && <YjxSettings value={yjx} set={setYjx} act={act} ru={ru} />}
             {d.driver === 'g403' && ['buttons', 'dpi'].includes(tab) && (
               <HeroProfile p={mouse} baseline={savedMouse} set={setMouse} tab={tab} act={act} ru={ru} />
             )}
-            {d.photo === 'g435' && tab === 'buttons' && <HeadsetButtons ru={ru} />}
-            {tab === 'mixer' && <SessionMixer rows={mix} act={act} ru={ru} />}
-            {tab === 'mic' && (
+            {d.photo === 'g435' && tab === 'config' && <Card title={t('Кнопки гарнитуры','Headset buttons')}><HeadsetButtons ru={ru}/></Card>}
+            {tab === 'sound' && soundTab === 'mixer' && <SessionMixer rows={mix} act={act} ru={ru} />}
+            {tab === 'sound' && soundTab === 'mic' && (
               <div className="flex items-center gap-4 flex-wrap">
                 {gain === null ? (
                   button(t('Считать уровень', 'Read input level'), { type: 'micLevel', value: -1 })
@@ -495,96 +533,30 @@ export function GearPanel({ d }: { d: Gear }) {
                 </p>
               </div>
             )}
-            {(d.driver === 'rk84' || d.driver === 'aj') && (
-              <div hidden={tab === 'lighting'}>
+            {(d.driver === 'rk84' || d.driver === 'aj') && ['keys','buttons','dpi'].includes(tab) && (
+              <Card>
                 <ExtraSettings d={d} tab={tab} act={act} ru={ru} />
-              </div>
+              </Card>
             )}
-            {tab === 'lighting' && (
-              <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
-                <section className="flex flex-col gap-4">
-                  {d.driver !== 'g403' && (
-                    <label className="text-sm">
-                      <input
-                        type="checkbox"
-                        checked={confirmed}
-                        onChange={(e) => confirmModel(e.target.checked)}
-                      />{' '}
-                      {t(
-                        'Подтверждаю модель для экспериментальной записи',
-                        'Confirm model for experimental writes',
-                      )}
-                    </label>
-                  )}
-                  {d.driver === 'g403' && (
-                    <PeripheralSegmented
-                      label={t('Зона', 'Zone')}
-                      value={zone}
-                      options={[
-                        { value: -1, label: t('Все зоны', 'All zones') },
-                        { value: 0, label: t('Колесо', 'Wheel') },
-                        { value: 1, label: t('Логотип', 'Logo') },
-                      ]}
-                      onChange={(v) => {
-                        select(v);
-                        queueLight(lightMode, color, v);
-                      }}
-                    />
-                  )}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {(['static', 'cycle', 'breathe', 'off'] as const)
-                      .filter((m) => d.driver === 'g403' || m === 'static' || m === 'off')
-                      .map((m) => (
-                        <EffectCard
-                          key={m}
-                          active={lightMode === m}
-                          icon={<Lightbulb size={24} />}
-                          label={
-                            m === 'static'
-                              ? t('Статика', 'Static')
-                              : m === 'cycle'
-                                ? t('Цикл', 'Cycle')
-                                : m === 'breathe'
-                                  ? t('Дыхание', 'Breathe')
-                                  : t('Выкл', 'Off')
-                          }
-                          onClick={() => {
-                            setLightMode(m);
-                            queueLight(m, color, zone);
-                          }}
-                        />
-                      ))}
-                  </div>
-                  <PeripheralColorPicker
-                    label={t('Цвет', 'Color')}
-                    value={color}
-                    onChange={(v) => {
-                      tint(v);
-                      queueLight(lightMode === 'off' ? 'static' : lightMode, v, zone);
-                    }}
-                  />
-                  {d.driver !== 'aj' &&
-                    button(t('Вернуть управление устройству', 'Use device lighting'), {
-                      type: 'rgb',
-                      mode: 'device',
-                      color,
-                      zone,
-                    })}
-                </section>
-                <div
-                  className="panel flex justify-center items-center min-h-44 p-5"
-                  style={{
-                    background:
-                      'radial-gradient(ellipse at center,' +
-                      (lightMode === 'off' ? 'transparent' : color + '35') +
-                      ',transparent 70%)',
-                  }}
-                >
-                  {photo && <img src={photo} alt="" className="max-h-56 w-full object-contain" />}
-                </div>
-              </div>
-            )}
-            {tab === 'sound' && (
+            {tab === 'lighting' && <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+              <Card title={t('Подсветка устройства','Device lighting')}>
+                <div className="flex items-center justify-center min-h-44 p-4">{photo?<img src={photo} alt={d.name} className="max-h-56 w-full object-contain"/>:<Keyboard size={84} className="text-muted"/>}</div>
+                {d.driver==='rk84'?<PeripheralSegmented label={t('Режим','Mode')} value={rkTab} onChange={setRkTab} options={[{value:'effects',label:t('Эффекты','Effects')},{value:'perkey',label:t('Цвета клавиш','Key colors')}]}/>:d.driver!=='hc'&&<div className="flex flex-wrap gap-2 mt-4">
+                  {(['static','cycle','breathe','off'] as const).map(m=>{const supported=d.driver==='g403'||m==='static'||m==='off';return <button className={'btn btn-sm '+(lightMode===m?'btn-primary':'')} key={m} disabled={!supported} title={supported?undefined:reason} aria-pressed={lightMode===m} onClick={()=>{setLightMode(m);queueLight(m,color,zone);}}>{m==='static'?t('Статика','Static'):m==='cycle'?t('Цикл','Cycle'):m==='breathe'?t('Дыхание','Breathe'):t('Выкл','Off')}</button>;})}
+                </div>}
+              </Card>
+              <Card title={t('Настройки эффекта','Effect settings')}><div className="flex flex-col gap-4 min-w-0">
+                {d.driver==='rk84'?<ExtraSettings d={d} tab={rkTab} act={act} ru={ru}/>:d.driver==='hc'?<div className="flex flex-wrap gap-2">{button(t('Включить RGB','RGB on'),{type:'lights',value:1})}{button(t('Выключить RGB','RGB off'),{type:'lights',value:0})}</div>:<>
+                  {d.driver!=='g403'&&<label className="flex items-center justify-between gap-2 text-sm">{t('Подтверждаю модель для экспериментальной записи','Confirm model for experimental writes')}<button type="button" className="switch" role="switch" aria-checked={confirmed} data-on={confirmed} onClick={()=>confirmModel(!confirmed)}/></label>}
+                  {d.driver==='g403'&&<PeripheralSegmented label={t('Зона','Zone')} value={zone} options={[{value:-1,label:t('Все зоны','All zones')},{value:0,label:t('Колесо','Wheel')},{value:1,label:t('Логотип','Logo')}]} onChange={v=>{select(v);queueLight(lightMode,color,v);}}/>}
+                  <PeripheralColorPicker label={t('Цвет','Color')} value={color} onChange={v=>{tint(v);queueLight(lightMode==='off'?'static':lightMode,v,zone);}}/>
+                  <label className="text-sm text-muted opacity-60" title={reason}>{t('Яркость','Brightness')}<input type="range" disabled aria-label={t('Яркость','Brightness')}/></label>
+                  <label className="text-sm text-muted opacity-60" title={reason}>{t('Скорость','Speed')}<input type="range" disabled aria-label={t('Скорость','Speed')}/></label>
+                  <p className="text-xs text-muted">{reason}</p>{d.driver==='g403'&&button(t('Вернуть управление устройству','Use device lighting'),{type:'rgb',mode:'device',color,zone})}
+                </>}
+              </div></Card>
+            </div>}
+            {tab === 'sound' && soundTab === 'sound' && (
               <>
                 <div className="flex flex-wrap gap-2 items-center">
                   {d.photo === 'g435' && (
@@ -649,7 +621,7 @@ export function GearPanel({ d }: { d: Gear }) {
                 )}
               </>
             )}
-            {tab === 'eq' && (
+            {tab === 'sound' && soundTab === 'eq' && (
               <section>
                 <h2 className="h2 mb-4">
                   {t('Эквалайзер', 'Equalizer')} · {nativeEq(d.pid) ? 'Logitech' : 'Equalizer APO'}
@@ -705,7 +677,7 @@ export function GearPanel({ d }: { d: Gear }) {
             )}
           </fieldset>
         )}
-        {['lighting', 'eq'].includes(tab) && (
+        {((tab === 'lighting' && ['g403', 'aj'].includes(d.driver)) || (tab === 'sound' && soundTab === 'eq')) && (
           <StickyApplyBar
             device={tab === 'lighting' && d.driver === 'g403'}
             dirty={localDirty}

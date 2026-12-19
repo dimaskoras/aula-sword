@@ -5,6 +5,7 @@ import type { BluetoothState, CliRequest, CliResult, DeviceProgress, DevNavigate
 
 const api: SwordApi = {
   scanGear: () => ipcRenderer.invoke('gear:scan'),
+  exportUnknownDevices: () => ipcRenderer.invoke('gear:unknown-dump'),
   controlGear: (id, action) => ipcRenderer.invoke('gear:control', id, action),
   getDevices: () => ipcRenderer.invoke(CH.DEVICES),
   onDevices: (cb) => {

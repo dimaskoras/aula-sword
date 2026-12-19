@@ -82,6 +82,9 @@ export const AppSettings = () => {
           </div>
         )}
       </Card>
+      <Card title={prefs.language === 'ru' ? 'Диагностика устройств' : 'Device diagnostics'}>
+        <button className="btn" onClick={() => void window.sword.exportUnknownDevices().then((ok) => { if (ok) toast(t('saved'), 'ok'); })}>{prefs.language === 'ru' ? 'Экспорт дампа неизвестных устройств' : 'Export unknown device dump'}</button>
+      </Card>
       <Card title={t('resetSettings')}>
         <p className="text-sm text-muted mb-3">{t('resetSettingsHint')}</p>
         <button className="btn btn-danger" onClick={() => { if (confirm(t('resetSettingsConfirm'))) void window.sword.fullReset(); }}><RotateCcw size={14} />{t('resetSettings')}</button>

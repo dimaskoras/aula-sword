@@ -127,6 +127,7 @@ export interface UpdateState {
 export const DEFAULT_PREFS: AppPrefs = { language: 'ru', autostart: 'off', minimizeToTray: true, minimizeToTrayOnMinimize: false, theme: 'dark', accent: 'sky', knownDevices: [], userName: '', onboarded: false, batteryAlerts: true, batteryThreshold: 20, blockVendorSoftware: true, updateChannel: 'stable', updateInterval: 'daily', autoDownload: true, batteryStats: false, batteryCare: true, osd: true, osdOnTop: true, osdAllDisplays: false, osdPosition: 'bottom-center', osdDuration: 'normal', restartHotkey: true };
 
 export interface SwordApi {
+  exportUnknownDevices(): Promise<boolean>;
   scanGear(): Promise<import('./gear').Gear[]>;
   controlGear(id: string, action: import('./gear').GearAction): Promise<import('./gear').GearResult>;
   getDevices(): Promise<DeviceStatus[]>;

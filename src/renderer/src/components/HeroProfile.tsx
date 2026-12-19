@@ -139,9 +139,10 @@ export function HeroProfile({
     }
   };
   const points = [100, 400, 800, 1600, 3200, 6400, 12800, 25600];
+  const scale = (value: number) => Math.log(Math.max(range.min, value) / range.min) / Math.log(range.max / range.min);
   const shiftEnabled = p.buttons.includes(0x90070000);
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 min-w-0 pb-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="h2">
           {tab === 'dpi' ? t('Чувствительность', 'Sensitivity') : t('Назначения кнопок', 'Button assignments')}
@@ -150,12 +151,12 @@ export function HeroProfile({
       </header>
       {tab === 'dpi' ? (
         <>
-          <div className="panel p-4 flex flex-wrap items-center gap-5">
-            <div>
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <div className="panel p-4 min-w-0">
               <p className="text-sm text-muted">DPI</p>
               <StepperField large label="DPI" value={p.current} {...range} onChange={liveDpi} />
             </div>
-            <div className="flex flex-col gap-2">
+            <div className="panel p-4 flex flex-col gap-2 min-w-0">
               <p className="text-sm text-muted">{t('Частота опроса', 'Polling rate')}</p>
               <PeripheralSegmented
                 label="Hz"
@@ -179,7 +180,7 @@ export function HeroProfile({
               </button>
             </div>
           </div>
-          <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))' }}>
+          <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,160px),1fr))' }}>
             {p.stages.map((n, i) => (
               <StageCard
                 key={i}
@@ -205,7 +206,8 @@ export function HeroProfile({
               type="range"
               min={0}
               max={1000}
-              value={Math.round((1000 * Math.log(p.stages[active] / 100)) / Math.log(256))}
+              value={scale(p.stages[active]) * 1000}
+              step="any"
               onChange={(e) =>
                 setStage(
                   active,
@@ -217,11 +219,11 @@ export function HeroProfile({
               }
               className="w-full"
             />
-            <div className="flex flex-wrap justify-between gap-2">
-              {points.slice(1).map((n) => (
-                <button className="btn btn-sm" key={n} onClick={() => setStage(active, n)}>
-                  {n}
-                </button>
+            <div className="relative h-12 mx-[9px]">
+              {points.slice(1).map((n, i) => (
+                <button type="button" className="absolute text-xs text-muted tabular-nums hover:text-accent-2" key={n}
+                  style={{ left: `${scale(n) * 100}%`, top: i % 2 ? 24 : 4, transform: 'translateX(-50%)' }}
+                  onClick={() => setStage(active, n)}>{n}</button>
               ))}
             </div>
             <button
@@ -239,26 +241,12 @@ export function HeroProfile({
             <p className="text-sm text-muted">
               {t('На время удержания назначенной кнопки', 'While holding the assigned button')}
             </p>
-            <label>
-              <input
-                type="checkbox"
-                checked={shiftEnabled}
-                onChange={(e) =>
-                  set({
-                    ...p,
-                    buttons: p.buttons.map((n, i) =>
-                      i === 5 && e.target.checked
-                        ? 0x90070000
-                        : !e.target.checked && n === 0x90070000
-                          ? defaults[i]
-                          : n,
-                    ),
-                  })
-                }
-              />{' '}
-              {t('Включить на DPI-кнопке', 'Enable on DPI button')}
-            </label>
-            <div className="flex items-center gap-3 mt-2">
+            <div className="flex items-center justify-between gap-3 py-2">
+              <span className="text-sm">{t('Включить на DPI-кнопке', 'Enable on DPI button')}</span>
+              <button type="button" className="switch" role="switch" aria-label="DPI Shift" data-on={shiftEnabled} aria-checked={shiftEnabled}
+                onClick={() => set({ ...p, buttons: p.buttons.map((n, i) => i === 5 && !shiftEnabled ? 0x90070000 : shiftEnabled && n === 0x90070000 ? defaults[i] : n) })} />
+            </div>
+            <div className="flex flex-wrap items-center gap-3 mt-2">
               <select className="input" value={p.shift} onChange={(e) => set({ ...p, shift: +e.target.value })}>
                 {p.stages.slice(0, total).map((_, i) => (
                   <option key={i} value={i}>
