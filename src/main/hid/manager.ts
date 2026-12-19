@@ -1,6 +1,6 @@
 // Device manager: enumerates HID devices, attaches a driver per model, polls status, keeps a packet log.
 import { createHash } from 'node:crypto';
-import type { AulaLink } from '@shared/ipc';
+import { execFile } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -45,6 +45,7 @@ export class DeviceManager extends EventEmitter {
     }
     this.emitDevices();
     if (process.env.AULA_SIM_ONLY) return; // screenshots / demos: simulated devices only
+    void this.loadWiredModels();
     void this.scan(true);
     this.scanTimer = setInterval(() => void this.scan(false), SCAN_MS);
     this.statusTimer = setInterval(() => void this.refreshAll(), STATUS_MS);
@@ -96,7 +97,33 @@ export class DeviceManager extends EventEmitter {
   async rescan(): Promise<void> { this.lastSignature = ''; this.failedSignatures.clear(); await this.scan(true); }
 
   bindings: () => Record<string, string> = () => ({});
-  links: AulaLink[] = [];
+  private wiredModels = new Set<string>();
+  private previousCable?: { id: string; disconnected?: number };
+  private transitions = new Map<string, { id: string; until: number }>();
+  private receiverKeys = new Map<string, string>();
+
+  // Only use names Windows read from USB, never guessed profiles.
+  private async loadWiredModels(): Promise<void> {
+    if (process.platform !== 'win32') return;
+    const script = String.raw`
+      $ids = @(Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Enum\USB\VID_0C45&PID_800A' -ErrorAction SilentlyContinue |
+        ForEach-Object { 'USB\VID_0C45&PID_800A\' + $_.PSChildName })
+      if ($ids.Count) {
+        (Get-PnpDeviceProperty -InstanceId $ids -KeyName DEVPKEY_Device_BusReportedDeviceDesc -ErrorAction SilentlyContinue).Data |
+          Sort-Object -Unique
+      }
+    `;
+    const output = await new Promise<string>(resolve => {
+      execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],
+        { windowsHide: true, timeout: 10000, encoding: 'utf8' }, (error, stdout) => resolve(error ? '' : stdout));
+    });
+    const candidates = MODELS.filter(m => m.protocol === 'aula04');
+    for (const product of output.split(/\r?\n/)) {
+      const match = resolveModel(candidates, product, () => undefined);
+      if (match) this.wiredModels.add(match.id);
+    }
+    if (this.wiredModels.size) await this.rescan();
+  }
 
   private groups(devices: Device[]): Map<string, { model: DeviceModel; devices: Device[] }> {
     // Identify each command collection before assigning sibling HID interfaces.
@@ -105,7 +132,7 @@ export class DeviceManager extends EventEmitter {
       (d.vendorId === 0x05ac && d.productId === 0x024f && d.usagePage === 0xff59) ||
       (d.vendorId === 0x0c45 && d.productId === 0x800a && d.usagePage === 0xff13)
     ));
-    const links: AulaLink[] = commands.map(d => {
+    const links = commands.map(d => {
       const product = d.product ?? '';
       const candidates = MODELS.filter(m => m.protocol === 'aula04');
       const sameIds = (other: Device) => other.vendorId === d.vendorId && other.productId === d.productId;
@@ -115,7 +142,16 @@ export class DeviceManager extends EventEmitter {
       const key = createHash('sha256').update([d.path, d.serialNumber, product, detected].join('|')).digest('hex');
       return { key, product, wireless: d.vendorId === 0x05ac, detected };
     });
-    this.links = links.filter(link => link.detected ? link.wireless : !/[a-z][ _-]*[0-9]{2}/i.test(link.product));
+    const wired = links.filter(link => !link.wireless);
+    const receivers = links.filter(link => link.wireless);
+    for (const link of wired) if (link.detected) this.wiredModels.add(link.detected);
+    if (wired.length) {
+      this.previousCable = wired.length === 1 && wired[0].detected ? { id: wired[0].detected } : undefined;
+    } else if (this.previousCable) {
+      this.previousCable.disconnected ??= Date.now();
+      if (Date.now() - this.previousCable.disconnected > 60000) this.previousCable = undefined;
+    }
+    this.receiverKeys.clear();
     const bindings = this.bindings();
     const out = new Map<string, { model: DeviceModel; devices: Device[] }>();
     for (const d of devices) {
@@ -129,14 +165,27 @@ export class DeviceManager extends EventEmitter {
         const command = siblings.includes(d) ? d : siblings.length === 1 ? siblings[0] : undefined;
         if (command) {
           const link = links[commands.indexOf(command)];
-          // A receiver can carry a misleading product string. Only an explicit
-          // choice for that receiver may override it, never another profile.
-          const manual = this.links.includes(link) && candidates.find(m => m.id === bindings[link.key]);
-          // When two keyboards share the VID/PID, never borrow a sibling from the other one.
-          if (manual) model = manual;
-          else if (link.detected) model = candidates.find(m => m.id === link.detected);
-          else if (link.wireless) continue;
-        } else if (siblings.length > 1 && siblings.some(x => bindings[links[commands.indexOf(x)].key])) continue;
+          if (link.detected) {
+            model = candidates.find(m => m.id === link.detected);
+          } else if (link.wireless) {
+            if (d !== command || /[a-z][ _-]*[0-9]{2}/i.test(link.product)) continue;
+            // A cable-to-radio switch can disambiguate multiple owned models.
+            // Attach still requires the live battery response on FF59.
+            const single = receivers.length === 1 && !wired.length;
+            if (single && this.previousCable) {
+              this.transitions.set(link.key, { id: this.previousCable.id, until: Date.now() + 60000 });
+              this.previousCable = undefined;
+            }
+            const unique = single && this.wiredModels.size === 1 ? [...this.wiredModels][0] : undefined;
+            const pending = this.transitions.get(link.key);
+            const switched = pending && pending.until > Date.now() ? pending.id : undefined;
+            if (switched && d.path) this.receiverKeys.set(d.path, link.key);
+            const id = switched ?? bindings[link.key] ?? unique;
+            model = candidates.find(m => m.id === id);
+          } else if (!model) {
+            model = candidates.find(m => m.id === bindings[link.key]);
+          }
+        } else if (siblings.length > 1 && !model) continue;
       }
       if (!model) continue;
       const g = out.get(model.id) ?? { model, devices: [] };
@@ -195,6 +244,10 @@ export class DeviceManager extends EventEmitter {
         this.drivers.set(drv.key, drv);
         this.statuses.set(drv.key, { key: drv.key, modelId: drv.model.id, link: drv.link, productName: drv.productName, battery: null, charging: false });
         this.emitDevices();
+        if (drv.link === '2.4g') {
+          const key = this.receiverKeys.get(drv.paths?.[0] ?? '');
+          if (key && this.transitions.delete(key)) this.emit('receiver-paired', key, modelId);
+        }
         this.emit('attached', drv.key);
         void this.refresh(drv.key);
       }

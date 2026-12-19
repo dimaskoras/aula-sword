@@ -364,10 +364,8 @@ function registerIpc(): void {
   ipcMain.handle(CH.APP_PREFS_LOAD, () => prefs);
   ipcMain.handle(CH.APP_PREFS_SAVE, (_e, p: AppPrefs) => {
     const blockChanged = !!p.blockVendorSoftware !== !!prefs.blockVendorSoftware;
-    const rebind = JSON.stringify(p.aulaBindings) !== JSON.stringify(prefs.aulaBindings);
-    prefs = { ...p };
+    prefs = { ...p, aulaBindings: prefs.aulaBindings };
     savePrefs(prefs);
-    if (rebind) void manager.rescan();
     applyOsdPrefs(p);
     refreshKnob();
     updater.applyPrefs();
@@ -386,7 +384,6 @@ function registerIpc(): void {
   ipcMain.on(CH.APP_CLOSE, () => mainWindow()?.close());
   ipcMain.handle(CH.APP_VERSION, () => app.getVersion());
   ipcMain.on(CH.APP_OPEN_EXTERNAL, () => { /* External links disabled in local edition. */ });
-  ipcMain.handle(CH.AULA_LINKS, () => manager.links);
   ipcMain.handle(CH.APP_RESCAN, () => manager.rescan());
   ipcMain.handle(CH.VENDOR_STATUS, () => vendor.vendorStatus());
   ipcMain.handle(CH.VENDOR_KILL, () => vendor.killVendorApps(true));
@@ -468,6 +465,11 @@ function registerIpc(): void {
   let careTimer: NodeJS.Timeout | null = null;
   const scheduleCare = (): void => { if (!careTimer) careTimer = setTimeout(() => { careTimer = null; checkBatteryCare(); }, 2000); };
   setInterval(checkBatteryCare, 30e3);
+  manager.on('receiver-paired', (key: string, model: string) => {
+    if (prefs.aulaBindings?.[key] === model) return;
+    prefs = { ...prefs, aulaBindings: { ...prefs.aulaBindings, [key]: model } };
+    savePrefs(prefs);
+  });
   manager.on('attached', () => { void applyVendorBlock(); });
   // Bluetooth state comes from Windows, poll it every minute
   const pollBluetooth = (): void => {

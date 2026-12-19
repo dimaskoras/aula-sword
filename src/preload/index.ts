@@ -33,7 +33,6 @@ const api: SwordApi = {
   exportJson: (name, data) => ipcRenderer.invoke(CH.APP_EXPORT_JSON, name, data),
   importJson: () => ipcRenderer.invoke(CH.APP_IMPORT_JSON),
   pickImage: () => ipcRenderer.invoke(CH.APP_PICK_IMAGE),
-  aulaLinks: () => ipcRenderer.invoke(CH.AULA_LINKS),
   rescan: () => ipcRenderer.invoke(CH.APP_RESCAN),
   openFolder: (kind) => ipcRenderer.invoke(CH.APP_OPEN_FOLDER, kind),
   buildInfo: () => ipcRenderer.invoke(CH.APP_BUILD_INFO),

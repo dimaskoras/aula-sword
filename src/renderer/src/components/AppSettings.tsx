@@ -1,4 +1,3 @@
-import { AulaBinding } from './AulaBinding';
 import { useEffect, useState } from 'react';
 import { Bell, ChevronDown, Copy, RotateCcw, Save, TerminalSquare } from 'lucide-react';
 import { LogPanel } from './LogPanel';
@@ -38,7 +37,6 @@ export const AppSettings = () => {
       </div>
       {tab === 'about' ? <About /> : tab === 'updates' ? <UpdatesPanel /> : tab === 'software' ? <SoftwarePanel /> : <>
       <Card title={t('general')}>
-        <AulaBinding />
         <div className="py-2 flex items-center justify-between">
           <span className="text-sm">{t('language')}</span>
           <Dropdown value={prefs.language} options={LANGUAGES.map((l) => ({ value: l.code, label: l.label }))} onChange={(v) => void setPrefs({ language: v })} />
