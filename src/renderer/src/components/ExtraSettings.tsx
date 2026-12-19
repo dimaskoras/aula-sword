@@ -200,12 +200,9 @@ export function ExtraSettings({
               ))}
             </select>
           </label>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             {['Ctrl', 'Shift', 'Alt', 'Win'].map((k, i) => (
-              <label key={k}>
-                <input type="checkbox" checked={!!(mods & (1 << i))} onChange={() => setMods(mods ^ (1 << i))} />{' '}
-                {k}
-              </label>
+              <button type="button" key={k} className={'btn btn-sm ' + (mods & (1 << i) ? 'btn-primary' : '')} aria-pressed={!!(mods & (1 << i))} onClick={() => setMods(mods ^ (1 << i))}>{k}</button>
             ))}
             <select className="input" aria-label="Key" value={usage} onChange={(e) => use(+e.target.value)}>
               {Object.entries(keyNames).map(([v, n]) => (

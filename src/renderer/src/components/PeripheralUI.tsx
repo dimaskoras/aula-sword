@@ -83,7 +83,7 @@ export function StepperField({
       <input
         aria-label={label}
         inputMode="numeric"
-        className={'input text-center tabular-nums min-w-0 ' + (large ? 'text-4xl font-semibold w-40' : 'w-20')}
+        className={'input text-center tabular-nums min-w-0 ' + (large ? 'gear-dpi-value font-semibold max-w-40 w-full' : 'flex-1 w-20 max-w-28')}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => {

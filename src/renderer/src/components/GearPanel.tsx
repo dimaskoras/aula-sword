@@ -363,115 +363,43 @@ export function GearPanel({ d }: { d: Gear }) {
         )}
       </nav>
       <article className="flex flex-col gap-4 min-w-0 mb-4">
-        {tab === 'overview' && <Card title={nickname || d.name}>
-        <div className="flex items-center gap-5 flex-wrap">
-          {tab === 'overview' &&
-            (photo ? (
-              <img
-                src={photo}
-                alt=""
-                draggable={false}
-                className={tab === 'overview' ? 'w-2/5 h-56 object-contain' : 'w-20 h-16 object-contain'}
-              />
-            ) : d.kind === 'mouse' ? (
-              <Mouse size={56} />
-            ) : d.kind === 'keyboard' ? (
-              <Keyboard size={56} />
-            ) : (
-              <Headphones size={56} />
-            ))}
-          <div className="flex-1 min-w-40">
-            <div className="text-sm text-muted">
-              {d.link}
-              {d.driver === 'g435' ? ' · ' + d.pid.toString(16).padStart(4, '0').toUpperCase() : ''}
-            </div>
-            {hasBattery && (
-              <div className="mt-1 tabular-nums" aria-live="polite">
-                {pct != null
-                  ? (d.driver === 'g435' ? '≈ ' : '') + pct + '% ' + time
-                  : d.driver === 'bt'
-                    ? t('Windows не сообщает заряд', 'Battery unavailable in Windows')
-                    : t('Заряд не проверен', 'Battery not checked')}
-              </div>
-            )}
-          </div>
-          {batterySupported && button(t('Проверить заряд', 'Check battery'), { type: 'battery' }, true)}
-        </div>
-        </Card>}
-        {d.driver === 'g435' && tab === 'overview' && (
-          <p className="text-sm text-muted mt-2">
-            {t(
-              'Оценка по напряжению. При проверке звук и микрофон могут прерваться на секунду.',
-              'Estimated from voltage. Checking can briefly interrupt playback and microphone audio.',
-            )}
-          </p>
-        )}
         {tab === 'overview' && (
-          <div className="flex flex-col gap-3 mt-4">
-            <div className="text-sm text-muted">
-              {d.vid !== undefined
-                ? 'VID ' +
-                  d.vid.toString(16).padStart(4, '0').toUpperCase() +
-                  ' · PID ' +
-                  d.pid.toString(16).padStart(4, '0').toUpperCase()
-                : d.link}
-            </div>
-            <div className="flex gap-2 flex-wrap">
-              {button(t('Настройки Windows', 'Windows settings'), { type: 'windows' })}
-            </div>
-            {(generic || d.driver === 'yjx') && (
-              <div className="text-sm text-muted">
-                <p>
-                  {generic
-                    ? t(
-                        'Для этой ревизии нет подтверждённого драйвера Sword.',
-                        'No verified Sword driver for this revision.',
-                      )
-                    : t(
-                        'Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.',
-                        'YJX supports reading and writing DPI, sleep and scroll settings.',
-                      )}
-                </p>
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {(d.kind === 'mouse'
-                    ? ['RGB', 'DPI / polling', t('Кнопки и макросы', 'Buttons and macros')]
-                    : d.kind === 'keyboard'
-                      ? ['RGB', t('Бинды и макросы', 'Bindings and macros')]
-                      : [t('Подсветка', 'Lighting'), t('Аппаратный EQ', 'Hardware EQ'), 'Sidetone']
-                  )
-                    .filter((v) => d.driver !== 'yjx' || v !== 'DPI / polling')
-                    .map((v) => (
-                      <button
-                        key={v}
-                        disabled
-                        title={t('Нет подтверждённого протокола', 'Protocol unavailable')}
-                        className="btn btn-sm opacity-50"
-                      >
-                        {v}
-                      </button>
-                    ))}
-                </div>
+          <div className="gear-overview-grid grid grid-cols-1 gap-5">
+            <Card title={nickname || d.name} className="min-w-0 flex flex-col">
+              <div className="flex-1 flex items-center justify-center min-h-52">
+                {photo ? <img src={photo} alt={d.name} draggable={false} className="w-full max-w-96 h-56 object-contain" /> :
+                  kind === 'mouse' ? <Mouse size={64} className="text-muted" /> :
+                  kind === 'keyboard' ? <Keyboard size={64} className="text-muted" /> : <Headphones size={64} className="text-muted" />}
               </div>
-            )}
+            </Card>
+            <Card title={t('Информация об устройстве', 'Device information')} className="min-w-0">
+              <dl className="grid grid-cols-2 gap-3 text-sm">
+                <dt className="text-muted">{t('Подключение', 'Connection')}</dt>
+                <dd><span className="chip chip-ok">{d.link}</span></dd>
+                {d.vid !== undefined && <>
+                  <dt className="text-muted">VID / PID</dt>
+                  <dd className="tabular-nums">{d.vid.toString(16).padStart(4, '0').toUpperCase()} / {d.pid.toString(16).padStart(4, '0').toUpperCase()}</dd>
+                </>}
+                {hasBattery && <>
+                  <dt className="text-muted">{t('Заряд', 'Battery')}</dt>
+                  <dd className="tabular-nums" aria-live="polite">{pct != null ? (d.driver === 'g435' ? '≈ ' : '') + pct + '% ' + time : d.driver === 'bt' ? t('Windows не сообщает заряд', 'Battery unavailable in Windows') : t('Заряд не проверен', 'Battery not checked')}</dd>
+                </>}
+                {mouse && <>
+                  <dt className="text-muted">DPI</dt><dd className="tabular-nums">{mouse.current}</dd>
+                  <dt className="text-muted">{t('Частота опроса', 'Polling rate')}</dt><dd className="tabular-nums">{1000 / mouse.interval} Hz</dd>
+                  <dt className="text-muted">{t('Ступени DPI', 'DPI stages')}</dt><dd className="tabular-nums break-words">{mouse.stages.filter(Boolean).join(' / ')}</dd>
+                </>}
+              </dl>
+              <div className="flex flex-wrap gap-2 mt-4">
+                {button(t('Настройки Windows', 'Windows settings'), { type: 'windows' })}
+                {batterySupported && button(t('Проверить заряд', 'Check battery'), { type: 'battery' }, true)}
+                {d.driver === 'g403' && button(t('Считать профиль мыши', 'Read mouse profile'), { type: 'profile' })}
+              </div>
+              {d.driver === 'g435' && <p className="text-xs text-muted mt-3">{t('Оценка по напряжению. При проверке звук и микрофон могут прерваться на секунду.', 'Estimated from voltage. Checking can briefly interrupt playback and microphone audio.')}</p>}
+              {(generic || d.driver === 'yjx') && <p className="text-sm text-muted mt-3">{generic ? t('Для этой ревизии нет подтверждённого драйвера Sword.', 'No verified Sword driver for this revision.') : t('Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.', 'YJX supports reading and writing DPI, sleep and scroll settings.')}</p>}
+              {['aj', 'rk84'].includes(d.driver) && <p className="text-sm text-muted mt-3">{t('Экспериментальная поддержка. Параметры на вкладках — начальные значения редактора. Программа не считывает их из памяти устройства.', 'Experimental. The editor starts with defaults, not values read from the device.')}</p>}
+            </Card>
           </div>
-        )}
-        {tab === 'overview' && d.driver === 'g403' && (
-          <div className="flex items-center flex-wrap gap-3 mt-4">
-            {button(t('Считать профиль мыши', 'Read mouse profile'), { type: 'profile' })}
-            {mouse && (
-              <span className="tabular-nums">
-                {mouse.current} DPI · {1000 / mouse.interval} Hz · {mouse.stages.filter(Boolean).join(' / ')} DPI
-              </span>
-            )}
-          </div>
-        )}
-        {tab === 'overview' && ['aj', 'rk84'].includes(d.driver) && (
-          <p className="text-sm text-muted">
-            {t(
-              'Экспериментальная поддержка. Параметры на вкладках — начальные значения редактора. Программа не считывает их из памяти устройства.',
-              'Experimental. The editor starts with defaults, not values read from the device.',
-            )}
-          </p>
         )}
         {tab !== 'overview' && (
           <fieldset
@@ -538,21 +466,21 @@ export function GearPanel({ d }: { d: Gear }) {
                 <ExtraSettings d={d} tab={tab} act={act} ru={ru} />
               </Card>
             )}
-            {tab === 'lighting' && <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-              <Card title={t('Подсветка устройства','Device lighting')}>
-                <div className="flex items-center justify-center min-h-44 p-4">{photo?<img src={photo} alt={d.name} className="max-h-56 w-full object-contain"/>:<Keyboard size={84} className="text-muted"/>}</div>
+            {tab === 'lighting' && <div className="gear-lighting-grid grid grid-cols-1 gap-5">
+              <Card title={t('Подсветка устройства','Device lighting')} className="flex flex-col min-w-0">
+                <div className="flex-1 flex items-center justify-center min-h-52 p-2">{photo?<img src={photo} alt={d.name} className="max-h-64 w-full object-contain"/>:<Keyboard size={84} className="text-muted"/>}</div>
                 {d.driver==='rk84'?<PeripheralSegmented label={t('Режим','Mode')} value={rkTab} onChange={setRkTab} options={[{value:'effects',label:t('Эффекты','Effects')},{value:'perkey',label:t('Цвета клавиш','Key colors')}]}/>:d.driver!=='hc'&&<div className="flex flex-wrap gap-2 mt-4">
-                  {(['static','cycle','breathe','off'] as const).map(m=>{const supported=d.driver==='g403'||m==='static'||m==='off';return <button className={'btn btn-sm '+(lightMode===m?'btn-primary':'')} key={m} disabled={!supported} title={supported?undefined:reason} aria-pressed={lightMode===m} onClick={()=>{setLightMode(m);queueLight(m,color,zone);}}>{m==='static'?t('Статика','Static'):m==='cycle'?t('Цикл','Cycle'):m==='breathe'?t('Дыхание','Breathe'):t('Выкл','Off')}</button>;})}
+                  {(['static','cycle','breathe','off'] as const).map(m=>{const supported=d.driver==='g403'||m==='static'||m==='off';return <button className={'gear-effect-chip chip '+(lightMode===m?'chip-accent':'')} key={m} disabled={!supported} title={supported?undefined:reason} aria-pressed={lightMode===m} onClick={()=>{setLightMode(m);queueLight(m,color,zone);}}>{m==='static'?t('Статика','Static'):m==='cycle'?t('Цикл','Cycle'):m==='breathe'?t('Дыхание','Breathe'):t('Выкл','Off')}</button>;})}
                 </div>}
               </Card>
-              <Card title={t('Настройки эффекта','Effect settings')}><div className="flex flex-col gap-4 min-w-0">
+              <Card title={t('Настройки эффекта','Effect settings')} className="min-w-0"><div className="flex flex-col gap-4 min-w-0">
                 {d.driver==='rk84'?<ExtraSettings d={d} tab={rkTab} act={act} ru={ru}/>:d.driver==='hc'?<div className="flex flex-wrap gap-2">{button(t('Включить RGB','RGB on'),{type:'lights',value:1})}{button(t('Выключить RGB','RGB off'),{type:'lights',value:0})}</div>:<>
                   {d.driver!=='g403'&&<label className="flex items-center justify-between gap-2 text-sm">{t('Подтверждаю модель для экспериментальной записи','Confirm model for experimental writes')}<button type="button" className="switch" role="switch" aria-checked={confirmed} data-on={confirmed} onClick={()=>confirmModel(!confirmed)}/></label>}
                   {d.driver==='g403'&&<PeripheralSegmented label={t('Зона','Zone')} value={zone} options={[{value:-1,label:t('Все зоны','All zones')},{value:0,label:t('Колесо','Wheel')},{value:1,label:t('Логотип','Logo')}]} onChange={v=>{select(v);queueLight(lightMode,color,v);}}/>}
                   <PeripheralColorPicker label={t('Цвет','Color')} value={color} onChange={v=>{tint(v);queueLight(lightMode==='off'?'static':lightMode,v,zone);}}/>
                   <label className="text-sm text-muted opacity-60" title={reason}>{t('Яркость','Brightness')}<input type="range" disabled aria-label={t('Яркость','Brightness')}/></label>
                   <label className="text-sm text-muted opacity-60" title={reason}>{t('Скорость','Speed')}<input type="range" disabled aria-label={t('Скорость','Speed')}/></label>
-                  <p className="text-xs text-muted">{reason}</p>{d.driver==='g403'&&button(t('Вернуть управление устройству','Use device lighting'),{type:'rgb',mode:'device',color,zone})}
+                  <p className="text-xs text-muted">{t('Настройка яркости и скорости недоступна для этой модели.','Brightness and speed controls are unavailable for this model.')}</p>{d.driver==='g403'&&button(t('Вернуть управление устройству','Use device lighting'),{type:'rgb',mode:'device',color,zone})}
                 </>}
               </div></Card>
             </div>}

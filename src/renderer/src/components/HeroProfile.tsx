@@ -142,7 +142,7 @@ export function HeroProfile({
   const scale = (value: number) => Math.log(Math.max(range.min, value) / range.min) / Math.log(range.max / range.min);
   const shiftEnabled = p.buttons.includes(0x90070000);
   return (
-    <div className="flex flex-col gap-5 min-w-0 pb-4">
+    <div className="flex flex-col gap-4 min-w-0 pb-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="h2">
           {tab === 'dpi' ? t('Чувствительность', 'Sensitivity') : t('Назначения кнопок', 'Button assignments')}
@@ -151,8 +151,8 @@ export function HeroProfile({
       </header>
       {tab === 'dpi' ? (
         <>
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            <div className="panel p-4 min-w-0">
+          <div className="gear-dpi-top grid grid-cols-1 gap-4">
+            <div className="panel p-4 min-w-0 flex flex-col gap-2">
               <p className="text-sm text-muted">DPI</p>
               <StepperField large label="DPI" value={p.current} {...range} onChange={liveDpi} />
             </div>
@@ -169,7 +169,7 @@ export function HeroProfile({
               />
             </div>
           </div>
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap justify-between items-center gap-2">
             <h3 className="font-semibold">{t('Ступени DPI', 'DPI stages')}</h3>
             <div className="flex gap-2">
               <button className="btn btn-sm" disabled={total >= 5} onClick={add}>
@@ -180,7 +180,7 @@ export function HeroProfile({
               </button>
             </div>
           </div>
-          <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,160px),1fr))' }}>
+          <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,148px),1fr))' }}>
             {p.stages.map((n, i) => (
               <StageCard
                 key={i}
@@ -194,13 +194,15 @@ export function HeroProfile({
               </StageCard>
             ))}
           </div>
-          <div className="panel p-4">
-            <div className="flex justify-between">
+          <div className="gear-dpi-details grid grid-cols-1 gap-4">
+          <div className="panel p-4 min-w-0 flex flex-col gap-3">
+            <div className="flex justify-between gap-2">
               <span>
                 {t('Ступень', 'Stage')} {active + 1}
               </span>
               <strong>{p.stages[active]} DPI</strong>
             </div>
+            <div className="gear-dpi-scale">
             <input
               aria-label="DPI scale"
               type="range"
@@ -219,15 +221,15 @@ export function HeroProfile({
               }
               className="w-full"
             />
-            <div className="relative h-12 mx-[9px]">
-              {points.slice(1).map((n, i) => (
-                <button type="button" className="absolute text-xs text-muted tabular-nums hover:text-accent-2" key={n}
-                  style={{ left: `${scale(n) * 100}%`, top: i % 2 ? 24 : 4, transform: 'translateX(-50%)' }}
-                  onClick={() => setStage(active, n)}>{n}</button>
+            <div className="gear-dpi-ticks">
+              {points.slice(1).map((n) => (
+                <button type="button" className="gear-dpi-tick text-muted tabular-nums" key={n}
+                  style={{ left: `${scale(n) * 100}%` }} onClick={() => setStage(active, n)}>{n}</button>
               ))}
             </div>
+            </div>
             <button
-              className="btn btn-sm mt-4"
+              className="btn btn-sm self-start"
               onClick={() => {
                 set({ ...p, main: active, current: p.stages[active] });
                 live({ type: 'dpi', value: p.stages[active] });
@@ -236,7 +238,7 @@ export function HeroProfile({
               {t('Сделать основной', 'Set default')}
             </button>
           </div>
-          <div className="panel p-4">
+          <div className="panel p-4 min-w-0 flex flex-col gap-2">
             <h3 className="font-semibold">DPI Shift</h3>
             <p className="text-sm text-muted">
               {t('На время удержания назначенной кнопки', 'While holding the assigned button')}
@@ -262,51 +264,39 @@ export function HeroProfile({
               />
             </div>
           </div>
+          </div>
         </>
       ) : (
         <>
-          <div className="grid md:grid-cols-[1fr_1fr] gap-5">
-            <div className="panel p-4 relative h-60 w-full flex justify-center">
-              <img
-                src={new URL('../assets/gear/g403.png', import.meta.url).href}
-                alt=""
-                className="h-full object-contain"
-              />
-              {[
-                [34, 16],
-                [66, 16],
-                [50, 32],
-                [17, 45],
-                [17, 65],
-                [50, 57],
-              ].map(([x, y], i) => (
-                <button
-                  key={i}
-                  aria-label={names[i]}
-                  className={'absolute btn btn-sm ' + (button === i ? 'btn-primary' : '')}
-                  style={{ left: x + '%', top: y + '%', transform: 'translate(-50%,-50%)' }}
-                  onClick={() => choose(i)}
-                >
-                  {i + 1}
-                </button>
-              ))}
+          <div className="gear-buttons-grid grid grid-cols-1 gap-5">
+            <div className="panel p-4 flex items-center justify-center min-w-0">
+              <div className="gear-mouse-map relative w-full max-w-[360px]">
+                <img src={new URL('../assets/gear/g403.png', import.meta.url).href} alt="Logitech G403 HERO" draggable={false} className="block w-full h-full object-contain" />
+                {[
+                  [201, 100], [287, 100], [246, 122], [172, 238], [172, 171], [246, 179],
+                ].map(([x, y], i) => (
+                  <button type="button" key={i} aria-label={names[i]} aria-pressed={button === i}
+                    className={'gear-mouse-marker btn ' + (button === i ? 'btn-primary' : '')}
+                    style={{ left: `${x / 480 * 100}%`, top: `${y / 415 * 100}%` }} onClick={() => choose(i)}>{i + 1}</button>
+                ))}
+              </div>
             </div>
             <div className="flex flex-col gap-2">
               {names.map((n, i) => (
                 <button
                   key={n}
-                  className={'btn justify-between ' + (i === button ? 'btn-primary' : '')}
+                  className={'gear-binding-row btn ' + (i === button ? 'btn-primary' : '')}
                   onClick={() => choose(i)}
                 >
                   <span>
                     {i + 1} · {n}
                   </span>
-                  <strong>{describe(p.buttons[i])}</strong>
+                  <strong className="text-right break-words min-w-0">{describe(p.buttons[i])}</strong>
                 </button>
               ))}
             </div>
           </div>
-          <label>
+          <label className="flex flex-wrap items-center gap-3">
             {t('Действие', 'Action')} · {names[button]}{' '}
             <select className="input" value={p.buttons[button]} onChange={(e) => bind(+e.target.value)}>
               {!actions[p.buttons[button]] && (
@@ -321,10 +311,7 @@ export function HeroProfile({
           </label>
           <div className="flex gap-3 flex-wrap items-center">
             {['Ctrl', 'Shift', 'Alt', 'Win'].map((m, i) => (
-              <label key={m}>
-                <input type="checkbox" checked={!!(mods & (1 << i))} onChange={() => modify(mods ^ (1 << i))} />{' '}
-                {m}
-              </label>
+              <button type="button" key={m} className={'btn btn-sm ' + (mods & (1 << i) ? 'btn-primary' : '')} aria-pressed={!!(mods & (1 << i))} onClick={() => modify(mods ^ (1 << i))}>{m}</button>
             ))}
             <select className="input" aria-label="Key" value={key} onChange={(e) => pick(+e.target.value)}>
               {Object.entries(keyNames).map(([n, k]) => (
