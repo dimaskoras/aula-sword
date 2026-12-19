@@ -1,5 +1,21 @@
 @import 'tailwindcss';
 
+@font-face {
+  font-family: 'Montserrat';
+  src: url('./assets/fonts/Montserrat-Variable.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Montserrat';
+  src: url('./assets/fonts/Montserrat-Italic-Variable.ttf') format('truetype');
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @theme {
   --color-bg: #191919;
   --color-bg-2: #202020;
@@ -14,7 +30,7 @@
   --color-ok: #3ddc84;
   --color-warn: #60CDFF;
   --color-danger: #ff4d4f;
-  --font-sans: 'Segoe UI Variable', 'Segoe UI', Inter, system-ui, sans-serif;
+  --font-sans: 'Montserrat', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
 }
 
