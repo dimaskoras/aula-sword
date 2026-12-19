@@ -49,7 +49,7 @@ export class Aula04Driver implements Driver {
     const ports: Ports = { screenCandidates: [] };
 
     // USB: the collection that owns the 64-byte feature report (report id 0).
-    const usb = devices.filter((d) => match(d, 'usb'));
+    const usb = devices.filter((d) => match(d, 'usb') && (model.id !== 'f75max' || d.usagePage === 0xff13 || d.usagePage === 0xff68));
     if (usb.length) {
       const pref = usb.slice().sort((a, b) => score(a, match(a, 'usb')!.iface) - score(b, match(b, 'usb')!.iface));
       for (const d of pref) {
@@ -61,7 +61,7 @@ export class Aula04Driver implements Driver {
 
     // 2.4 GHz dongle: 32-byte output/input reports on the vendor collection (MI_03 on the S75 Pro dongle).
     if (!ports.main) {
-      const dongles = devices.filter((d) => match(d, 'dongle'));
+      const dongles = devices.filter((d) => match(d, 'dongle') && (model.id !== 'f75max' || d.usagePage === 0xff59));
       const pref = dongles.slice().sort((a, b) => score(a, match(a, 'dongle')!.iface) - score(b, match(b, 'dongle')!.iface));
       for (const d of pref) {
         let port: HidPort | null = null;
@@ -266,6 +266,11 @@ export class Aula04Driver implements Driver {
     this.effects?.setMode(l.mode);
     return this.port.exclusive(async () => {
       const p = P.lightPayload(l);
+      if (this.model.id === 'f75max') {
+        if (l.mode === 0) p.fill(0);
+        p.fill(0, 62);
+        p.set([0xaa, 0x55], 14);
+      }
       if (this.link === '2.4g') { await this.radio(P.dongleShort(P.DONGLE_CMD.LIGHT, p)); return; }
       await this.usbWrite(P.OP.LIGHT, p);
     });
@@ -292,6 +297,11 @@ export class Aula04Driver implements Driver {
       const keys = this.model.layout as KeyDef[];
       const p = P.lightPayload({ mode: P.USER_LIGHT_MODE, colorful: false, brightness, speed: 0 });
       const block = P.userLightBlock(keys, colors);
+      if (this.model.id === 'f75max') {
+        p.fill(0, 62);
+        p.set([0xaa, 0x55], 14);
+        for (const index of [...keys.map(k => k.light), 97, 98]) block[index * 4] = index;
+      }
       if (this.link === '2.4g') {
         await this.radio(P.dongleShort(P.DONGLE_CMD.LIGHT, p));
         await this.radioMany(P.dongleBlock(P.DONGLE_CMD.USER_LIGHT, block));
@@ -394,13 +404,17 @@ export class Aula04Driver implements Driver {
         const { data, chunks } = P.screenImage(frames.map((f) => ({ ...f, pixels: toU8(f.pixels) })), this.model.screen);
         // Restore the pre-weather Toolkit upload path. This report was previously
         // sent once when opening the upload handle. Keep it out of inspectScreen.
-        if (!this.screenUploadPrepared) {
+        if (this.model.id === 'f75max') {
+          data.fill(0, frames.length + 1, this.model.screen.headLength);
+          data.fill(0, this.model.screen.headLength + frames.length * 128 * 128 * 2);
+        } else if (!this.screenUploadPrepared) {
           await screen.write(0, new Uint8Array(this.model.screen.chunk).fill(0xff));
           this.screenUploadPrepared = true;
           this.ctx.log('i', 'screen legacy upload preparation sent before BEGIN');
         }
         await this.cmd(P.OP.BEGIN);
         await this.cmd(P.OP.SCREEN, slot, chunks);
+        if (this.model.id === 'f75max') await screen.nextInput(300);
         let pct = -1;
         for (let i = 0; i < chunks; i++) {
           const now = Math.floor((i * 100) / chunks);
@@ -432,11 +446,11 @@ export class Aula04Driver implements Driver {
 
   private async openScreenPort(): Promise<HidPort> {
     if (this.ports.screen?.opened) return this.ports.screen;
-    if (this.link !== 'usb' || this.model.id !== 's75pro') throw new Error('NOT_SUPPORTED: проверка экранчика доступна для S75 Pro по USB.');
+    if (this.link !== 'usb' || !['s75pro', 'f75max'].includes(this.model.id)) throw new Error('NOT_SUPPORTED: нужен USB-интерфейс экрана.');
     // The screen collection can enumerate after the configuration collection.
     // Do not rely on the attach-time snapshot when opening it later.
     const usbIds = this.model.usb.filter((id) => id.role === 'usb');
-    const available = listDevices().filter((d) => usbIds.some((id) => id.vendorId === d.vendorId && id.productId === d.productId));
+    const available = listDevices().filter((d) => (!d.product || new RegExp(this.model.productMatch!, 'i').test(d.product)) && usbIds.some((id) => id.vendorId === d.vendorId && id.productId === d.productId));
     const device = selectS75Screen(available);
     try {
       this.ports.screen = await HidPort.open(device);

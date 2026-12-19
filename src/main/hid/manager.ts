@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { app } from 'electron';
 import type { Device } from 'node-hid';
-import { MODELS } from '@shared/models';
+import { MODELS, resolveModel } from '@shared/models';
 import type { DeviceModel, DeviceStatus, LogEntry } from '@shared/types';
 import { listDevices } from './transport';
 import type { Driver } from './drivers/types';
@@ -96,15 +96,15 @@ export class DeviceManager extends EventEmitter {
    * Picks between models with the same USB ids (S75 Pro, L99) when the product name does not say,
    * as on the 2.4 GHz dongle ("2.4G Dongle"): the app chooses the one the user has set up.
    */
-  pickShared: (candidates: DeviceModel[]) => DeviceModel = (c) => c[0];
+  pickShared: (candidates: DeviceModel[]) => DeviceModel | undefined = () => undefined;
 
   private groups(devices: Device[]): Map<string, { model: DeviceModel; devices: Device[] }> {
     const out = new Map<string, { model: DeviceModel; devices: Device[] }>();
     for (const d of devices) {
       const candidates = MODELS.filter((model) => model.usb.some((u) => u.vendorId === d.vendorId && u.productId === d.productId));
       if (!candidates.length) continue;
-      const named = candidates.filter((model) => model.productMatch && new RegExp(model.productMatch, 'i').test(d.product ?? ''));
-      const model = named.length === 1 ? named[0] : candidates.length === 1 ? candidates[0] : this.pickShared(candidates);
+      const model = resolveModel(candidates, d.product ?? '', d.vendorId === 0x05ac && d.productId === 0x024f ? this.pickShared : () => undefined);
+      if (!model) continue;
       const g = out.get(model.id) ?? { model, devices: [] };
       g.devices.push(d);
       out.set(model.id, g);
@@ -117,7 +117,7 @@ export class DeviceManager extends EventEmitter {
     this.scanning = true;
     try {
       const devices = listDevices();
-      const signature = devices.map((d) => d.path).sort().join('|');
+      const signature = devices.map((d) => d.path + ':' + d.product).sort().join('|');
       if (!force && signature === this.lastSignature) return;
       this.lastSignature = signature;
       const groups = this.groups(devices);
@@ -128,7 +128,7 @@ export class DeviceManager extends EventEmitter {
         if (key.endsWith(':sim')) continue; // simulated devices have no USB port
         const g = groups.get(drv.model.id);
         const own = drv.paths ?? [];
-        const stillThere = own.length ? own.every((p) => devices.some((x) => x.path === p)) : !!g;
+        const stillThere = own.length ? own.every((p) => g?.devices.some((x) => x.path === p)) : !!g;
         if (!stillThere) {
           await drv.close();
           this.drivers.delete(key);

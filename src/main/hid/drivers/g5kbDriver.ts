@@ -33,7 +33,11 @@ export class G5kbDriver implements Driver {
         port = await HidPort.open(d);
         const drv = new G5kbDriver(model, port, ctx);
         const pw = await drv.read(P.CMD.INFO, 1, 6).catch(() => null);
-        if (!pw) { await port.close(); continue; }
+        // BYCOMBO4 shares 258A:010C across multiple keyboards.
+        if (!pw || pw[0] !== 3 || pw.slice(1, 5).some(byte => byte !== 0) || ![0xcd, 0xe1].includes(pw[5])) {
+          await port.close();
+          continue;
+        }
         drv.password = hex(pw);
         ctx.log('i', `${model.name} attached over USB (id ${drv.password})`);
         return drv;

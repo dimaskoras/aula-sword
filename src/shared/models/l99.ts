@@ -12,7 +12,7 @@ export const L99: DeviceModel = {
   ...S75PRO,
   id: 'l99',
   name: 'L99',
-  productMatch: 'L99',
+  productMatch: 'L[ _-]*99(?![A-Z0-9])',
   usb: S75PRO.usb.filter((u) => !(u.vendorId === 0x0c45 && u.productId === 0xfefe)),
   image: 'l99-top',
   gallery: ['l99-top'],

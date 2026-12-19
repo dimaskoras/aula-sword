@@ -60,3 +60,26 @@ it('preserves the pre-weather GIF priming and full transfer sequence even if a p
   expect(output).toHaveBeenCalledTimes(33);
   await driver!.close();
 });
+
+it('keeps the F75 Max square display separate from an attached S75 Pro', async () => {
+  const { F75MAX } = await import('../src/shared/models/f75max');
+  const product = 'AULA F75Max';
+  const output = vi.fn(async (_id: number, _bytes: Uint8Array) => undefined);
+  const opened: string[] = [];
+  mocks.feature.mockResolvedValue(true);
+  mocks.devices.mockReturnValue([{ ...screen, product: 'AULA-S75Pro' }, { ...screen, product, path: 'max-mi_02' }]);
+  mocks.open.mockImplementation(async info => {
+    opened.push(info.path);
+    return { info, path: info.path, opened: true, exclusive: (fn: () => Promise<void>) => fn(),
+      sendFeature: async () => undefined, getFeature: async () => Buffer.alloc(65),
+      write: output, flushInput: () => undefined, nextInput: async () => null, close: async () => undefined };
+  });
+  const driver = await Aula04Driver.attach({ ...F75MAX, features: { ...F75MAX.features, perkey: false } },
+    [{ ...main, product }], { log: vi.fn(), onStatus: () => undefined });
+  await driver!.uploadScreen([{ pixels: new Uint8Array(32768).fill(7), delayMs: 100 }]);
+  expect(opened).toEqual(['mi_03', 'max-mi_02']);
+  expect(output).toHaveBeenCalledTimes(9);
+  expect([...output.mock.calls[0][1].slice(0, 3)]).toEqual([1, 50, 0]);
+  expect(output.mock.calls[0][1][256]).toBe(7);
+  await driver!.close();
+});

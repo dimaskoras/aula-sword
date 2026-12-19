@@ -75,12 +75,12 @@ async function applyVendorBlock(): Promise<void> {
 }
 manager.watchPaused = () => vendorRunning;
 // Same USB ids, no telling name (the dongle): the one last connected over USB, where the name says
-// which it is; else the one set up, the S75 Pro if both or none.
+// which it is; else the one set up, leave ambiguous receivers unassigned.
 manager.pickShared = (c) => {
   const last = c.find((m) => m.id === prefs?.lastSharedModel);
   if (last) return last;
   const known = c.filter((m) => prefs?.knownDevices?.includes(m.id));
-  return known.length === 1 ? known[0] : c[0];
+  return known.length === 1 ? known[0] : undefined;
 };
 
 async function setVendorExes(enable: boolean): Promise<'unchanged' | 'done' | 'declined'> {
