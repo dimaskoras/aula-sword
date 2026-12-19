@@ -39,7 +39,7 @@ export const Overview = ({ modelId }: { modelId: string }) => {
               {dev?.live?.sensor && <span className="chip">{t('sensor')} {dev.live.sensor}</span>}
               {dev?.live?.receiver8k && <span className="chip">8K {t('receiver')}</span>}
               {dev?.note === 'asleep' && <span className="chip chip-warn"><Moon size={13} />{t('asleep')}</span>}
-              {online && <button className="btn btn-ghost btn-sm" onClick={() => void window.aula.rescan()}><RefreshCw size={13} />{t('refresh')}</button>}
+              {online && <button className="btn btn-ghost btn-sm" onClick={() => void window.sword.rescan()}><RefreshCw size={13} />{t('refresh')}</button>}
             </div>
           </div>
           {!keyboard && <div className="w-[300px] shrink-0 relative flex items-center justify-center p-3">

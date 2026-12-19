@@ -1,9 +1,9 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { CH, type AulaApi } from '@shared/ipc';
+import { CH, type SwordApi } from '@shared/ipc';
 import type { DeviceStatus, LogEntry } from '@shared/types';
 import type { BluetoothState, CliRequest, CliResult, DeviceProgress, DevNavigate, DisplayPowerState, HwEvent, LiveLight, MediaPlaybackState, OsdPayload, UpdateState } from '@shared/ipc';
 
-const api: AulaApi = {
+const api: SwordApi = {
   scanGear: () => ipcRenderer.invoke('gear:scan'),
   controlGear: (id, action) => ipcRenderer.invoke('gear:control', id, action),
   getDevices: () => ipcRenderer.invoke(CH.DEVICES),
@@ -118,4 +118,4 @@ const api: AulaApi = {
   },
 };
 
-contextBridge.exposeInMainWorld('aula', api);
+contextBridge.exposeInMainWorld('sword', api);

@@ -23,7 +23,7 @@ async function run(modelId: string, loop: Loop, source: Source): Promise<void> {
     if (!dev || dev.link !== 'usb') { await sleep(500); continue; }
     const frame = source(t0);
     try {
-      const taken = await window.aula.call<boolean>(dev.key, 'setLiveLight', frame);
+      const taken = await window.sword.call<boolean>(dev.key, 'setLiveLight', frame);
       fails = 0;
       if (taken) useStore.setState((s) => ({ liveLight: { ...s.liveLight, [modelId]: { colors: frame, at: Date.now() } } }));
     } catch {
@@ -75,7 +75,7 @@ async function keyFrames(modelId: string, a: KeyAnimation): Promise<KeyFrames | 
   const id = `${modelId}|${a.libraryId}|${a.mode}|${a.brightness}`;
   const hit = gifCache.get(id);
   if (hit) return hit;
-  const dataUrl = await window.aula.libraryGet(a.libraryId);
+  const dataUrl = await window.sword.libraryGet(a.libraryId);
   if (!dataUrl) return null;
   const decoded = await decodeImage(dataUrl);
   const keys = keysOf(modelId);

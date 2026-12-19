@@ -2,8 +2,12 @@ export interface Gear {
   id: string;
   name: string;
   photo: string;
-  link: 'USB' | 'LIGHTSPEED' | 'Bluetooth' | '2.4 GHz';
-  driver: 'g403' | 'rk84' | 'aj' | 'g435' | 'hc' | 'bt';
+  link: 'USB' | 'LIGHTSPEED' | 'Bluetooth' | '2.4 GHz' | 'Windows audio';
+  driver: 'g403' | 'rk84' | 'aj' | 'yjx' | 'g435' | 'hc' | 'bt' | 'generic';
+  vid?: number;
+  kind?: 'mouse' | 'keyboard' | 'headset' | 'other';
+  brand?: string;
+  capabilities?: string[];
   battery?: number | null;
   measured?: string;
   pid: number;
@@ -20,8 +24,17 @@ export type MouseProfile = {
   mask: number;
 };
 export type MixRow = { pid: number; name: string; level: number };
-export type GearResult = number | boolean | string | void | MouseProfile | MixRow[];
+export type GearResult =
+  | number
+  | boolean
+  | string
+  | void
+  | MouseProfile
+  | MixRow[]
+  | import('./yjx').YjxMouseConfig;
 export type GearAction =
+  | { type: 'diagnostic' | 'windows' }
+  | { type: 'yjx'; config?: import('./yjx').YjxMouseConfig }
   | { type: 'profile'; save?: MouseProfile; restore?: boolean }
   | { type: 'dpi' | 'rate' | 'micLevel'; value: number }
   | { type: 'mix'; pid: number; value: number }
@@ -31,7 +44,13 @@ export type GearAction =
   | { type: 'ajDpi'; slot: number; stages: number[]; active: number }
   | { type: 'ajKey'; slot: number; key: number; usage: number; mods: number }
   | { type: 'battery' }
-  | { type: 'rgb'; color: string; mode: 'off' | 'static' | 'cycle' | 'breathe' | 'device'; zone: number }
+  | {
+      type: 'rgb';
+      color: string;
+      mode: 'off' | 'static' | 'cycle' | 'breathe' | 'device';
+      zone: number;
+      persist?: boolean;
+    }
   | { type: 'eq' | 'export' | 'apo'; gains: number[] }
   | { type: 'volume' | 'mute'; value: number }
   | { type: 'sound' | 'mic' }

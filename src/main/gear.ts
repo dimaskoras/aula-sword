@@ -1,10 +1,13 @@
 import { app, dialog, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import HID, { type Device } from 'node-hid';
 import { bands, hasLights, headsets, nativeEq, type Gear, type GearAction } from '../shared/gear';
+import catalog from '../shared/deviceCatalog.json';
+import { modelForIds } from '../shared/models';
+import { yjx } from './hid/yjx';
 import { rkModels } from '../shared/rk';
 import { rkPackets, ajSetting } from './hid/extraGear';
 import { hero } from './hid/hero';
@@ -18,6 +21,29 @@ const run = async (file: string, args: string[]) =>
   (await exec(file, args, { windowsHide: true, timeout: 20000 })).stdout;
 const photo = (name: string) => (name.startsWith('G PRO') ? 'pro' + name.replace(/\D/g, '') : name.toLowerCase());
 type Found = Gear & { device: Device };
+type CatalogEntry = (typeof catalog.models)[number];
+let additionalModels: CatalogEntry[] = [];
+async function loadAdditionalModels() {
+  try {
+    const rows = JSON.parse(await readFile(join(app.getPath('userData'), 'devices.json'), 'utf8'));
+    if (!Array.isArray(rows)) throw Error('catalog');
+    additionalModels = rows.filter(
+      (m) =>
+        Number.isInteger(m.vid) &&
+        m.vid > 0 &&
+        m.vid <= 65535 &&
+        Number.isInteger(m.pid) &&
+        m.pid >= 0 &&
+        m.pid <= 65535 &&
+        typeof m.name === 'string' &&
+        ['generic', 'hc', 'g435', 'g403', 'yjx'].includes(m.driver) &&
+        ['keyboard', 'mouse', 'headset', 'other'].includes(m.kind) &&
+        (!m.capabilities || Array.isArray(m.capabilities)),
+    );
+  } catch {
+    additionalModels = [];
+  }
+}
 
 export function identify(d: Device): Found | undefined {
   const { vendorId: v, productId: pid, usagePage: p, usage: u } = d;
@@ -28,13 +54,34 @@ export function identify(d: Device): Found | undefined {
     driver,
     link,
     pid,
+    vid: v,
+    kind:
+      driver === 'rk84'
+        ? 'keyboard'
+        : ['g403', 'aj', 'yjx'].includes(driver)
+          ? 'mouse'
+          : ['g435', 'hc', 'bt'].includes(driver)
+            ? 'headset'
+            : 'other',
     device: d,
   });
+  if (modelForIds(v, pid)) return;
+  const entry = [...catalog.models, ...additionalModels].find((m) => m.vid === v && m.pid === pid);
+  if (entry?.driver === 'yjx' && p === 0xff01)
+    return make(entry.name, 'yjx', 'aj139', v === 0xa8a5 ? '2.4 GHz' : 'USB');
+  if (entry?.driver === 'g435') return make(entry.name, 'g435', entry.photo ?? 'g435', 'LIGHTSPEED');
+  if (entry?.driver === 'g403')
+    return p === entry.usagePage && u === entry.usage
+      ? make(entry.name, 'g403', entry.photo ?? 'g403')
+      : undefined;
+  if (entry?.driver === 'generic')
+    return { ...make(entry.name, 'generic', entry.photo ?? ''), kind: entry.kind as Gear['kind'] };
+  if (entry?.driver === 'hc') return { ...make(entry.name, 'hc', '', 'USB'), capabilities: entry.capabilities };
   if (v === 0x046d) {
-    if (pid === 0xc08f && p === 0xff00 && u === 2) return make('Logitech G403 HERO', 'g403', 'g403');
+    if (pid === 0xc08f) return p === 0xff00 && u === 2 ? make('Logitech G403 HERO', 'g403', 'g403') : undefined;
     const name = headsets[pid];
     if (name === 'G435') {
-      if (p === (pid === 0x0acb ? 0xffc0 : 0xff00)) return make('Logitech G435', 'g435', 'g435', 'LIGHTSPEED');
+      return make('Logitech G435', 'g435', 'g435', 'LIGHTSPEED');
     } else if (name) return make('Logitech ' + name, 'hc', photo(name), 'USB');
   }
   if (
@@ -44,7 +91,7 @@ export function identify(d: Device): Found | undefined {
     /RK |Royal Kludge|RK[0-9]/i.test(d.product ?? '')
   )
     return make('Royal Kludge ' + rkModels[pid], 'rk84', rkModels[pid].toLowerCase().replace(/n$/, ''));
-  if (p !== 0xffff || u !== 2) return;
+  if (p !== 0xffff || u !== 2) return genericDevice(d);
   if (
     v === 0x3151 &&
     [0x5007, 0x4026, 0x4027, 0x5008].includes(pid) &&
@@ -56,6 +103,42 @@ export function identify(d: Device): Found | undefined {
     return make('AJAZZ AJ199', 'aj', 'aj199', pid === 0xf500 ? 'USB' : '2.4 GHz');
   if (v === 0x248a && [0x5c2e, 0x5d2e, 0x5e2e, 0x5c2f].includes(pid) && /AJAZZ|AJ1[357]9/i.test(d.product ?? ''))
     return make('AJAZZ AJ139 / AJ159 / AJ179', 'aj', 'aj159', pid === 0x5c2f ? '2.4 GHz' : 'USB');
+  return genericDevice(d);
+}
+
+function genericDevice(d: Device): Found | undefined {
+  const { vendorId: vid, productId: pid, usagePage: p, usage: u } = d;
+  const name = d.product?.trim() || '';
+  const display = [d.manufacturer, name].filter(Boolean).join(' ');
+  const brand =
+    catalog.brands.find((b) => display.toLowerCase().includes(b.toLowerCase())) ??
+    (catalog.vendorNames as Record<string, string>)[vid];
+  const kind = /headset|headphone|arctis|cloud wireless|earbuds/i.test(name)
+    ? 'headset'
+    : /keyboard/i.test(name)
+      ? 'keyboard'
+      : /mouse/i.test(name)
+        ? 'mouse'
+        : p === 1 && u === 2
+          ? 'mouse'
+          : p === 1 && u === 6
+            ? 'keyboard'
+            : undefined;
+  if (!kind && !brand) return;
+  if (!kind) return; // Avoid unrelated branded docks and monitors.
+  const label = brand && name && !name.toLowerCase().includes(brand.toLowerCase()) ? brand + ' ' + name : name;
+  return {
+    id: [vid, pid].join('-'),
+    vid,
+    pid,
+    driver: 'generic',
+    kind,
+    brand,
+    name: brand ? label || brand : 'Unknown device' + (name ? ' · ' + name : ''),
+    photo: '',
+    link: 'USB',
+    device: d,
+  };
 }
 
 let checkedRK = { key: '', paths: new Set<string>() };
@@ -99,7 +182,17 @@ async function usb() {
   for (const d of devices) {
     const found = identify(d);
     if (!found || !d.path || (found.driver === 'rk84' && !channels.has(d.path))) continue;
-    if (list.has(found.id) && found.driver !== 'hc') ambiguous.add(found.id);
+    const previous = list.get(found.id);
+    if (previous) {
+      if (found.driver === 'generic' && previous.driver !== 'generic') continue;
+      if (found.driver !== 'generic' && previous.driver === 'generic') {
+        list.set(found.id, found);
+        continue;
+      }
+      if (['hc', 'g435', 'generic'].includes(found.driver)) {
+        if (found.driver === 'generic' && previous.kind === 'mouse' && found.kind === 'keyboard') continue;
+      } else ambiguous.add(found.id);
+    }
     list.set(found.id, found);
   }
   for (const id of ambiguous) list.delete(id);
@@ -129,6 +222,7 @@ export async function scanGear(): Promise<Gear[]> {
           },
         ]
       : [];
+  await loadAdditionalModels();
   const devices = [...(await usb()).values()].map(({ device, ...gear }) => gear);
   if (process.platform === 'win32' && Date.now() >= nextBT) {
     nextBT = Date.now() + 30000;
@@ -142,16 +236,27 @@ export async function scanGear(): Promise<Gear[]> {
         join(toolsDir(), 'bluetooth.ps1'),
       ])
         .then((raw) => {
-          const rows: { name: string; battery: number | null }[] = JSON.parse(raw);
-          bluetooth = rows.map(({ name, battery }, i) => ({
-            id: 'bt-' + name + i,
-            name: 'Logitech ' + name,
-            photo: photo(name),
-            link: 'Bluetooth',
-            driver: 'bt',
-            pid: 0,
-            battery,
-          }));
+          const rows: { name: string; battery: number | null; link: Gear['link'] }[] = JSON.parse(raw);
+          bluetooth = rows.map(({ name, battery, link }, i) => {
+            const logitech = /^Logitech G/i.test(name);
+            const kind = /mouse/i.test(name)
+              ? 'mouse'
+              : /keyboard/i.test(name)
+                ? 'keyboard'
+                : logitech || /headset|headphone|arctis|buds/i.test(name)
+                  ? 'headset'
+                  : 'other';
+            return {
+              id: 'bt-' + name + i,
+              name,
+              photo: logitech ? photo(name.replace(/^Logitech /i, '')) : '',
+              link,
+              driver: logitech ? 'bt' : 'generic',
+              kind,
+              pid: 0,
+              battery,
+            };
+          });
         })
         .catch(() => {
           bluetooth = [];
@@ -160,7 +265,12 @@ export async function scanGear(): Promise<Gear[]> {
       bluetooth = [];
     }
   }
-  return [...devices, ...bluetooth];
+  return [
+    ...devices,
+    ...bluetooth.filter(
+      (d) => !(d.photo === 'g435' && d.link === 'Windows audio' && devices.some((x) => x.driver === 'g435')),
+    ),
+  ];
 }
 export function batteryValue(raw: string, g435 = false) {
   const m = g435
@@ -273,8 +383,49 @@ export async function controlGear(id: string, a: GearAction) {
       return;
     }
     if (a.type === 'rgb' && d.driver === 'rk84' && d.pid !== 0xc8) throw Error('Use RK effects');
+    if (a.type === 'diagnostic') {
+      const interfaces = (await HID.devicesAsync())
+        .filter((x) => x.vendorId === d.vid && x.productId === d.pid)
+        .map(({ vendorId, productId, manufacturer, product, usagePage, usage, interface: iface, release }) => ({
+          vendorId,
+          productId,
+          manufacturer,
+          product,
+          usagePage,
+          usage,
+          interface: iface,
+          release,
+        }));
+      const result = await dialog.showSaveDialog({
+        defaultPath: 'Sword-device-' + d.id.replace(/[^a-z0-9-]/gi, '') + '.json',
+      });
+      if (result.canceled || !result.filePath) return false;
+      await writeFile(
+        result.filePath,
+        JSON.stringify({ name: d.name, vid: d.vid, pid: d.pid, link: d.link, interfaces }, null, 2),
+      );
+      return true;
+    }
+    if (a.type === 'windows') {
+      await shell.openExternal(
+        d.kind === 'mouse'
+          ? 'ms-settings:mousetouchpad'
+          : d.kind === 'keyboard'
+            ? 'ms-settings:typing'
+            : 'ms-settings:sound',
+      );
+      return;
+    }
+    if (found && d.driver === 'yjx' && (a.type === 'yjx' || a.type === 'battery')) {
+      const port = await HidPort.open(found.device);
+      try {
+        return await yjx(port, a);
+      } finally {
+        await port.close();
+      }
+    }
     if (a.type === 'rgb' && found && ['g403', 'rk84', 'aj'].includes(d.driver)) return await lighting(found, a);
-    if (!['hc', 'g435', 'bt'].includes(d.driver)) throw Error('Unsupported');
+    if (!['hc', 'g435', 'bt'].includes(d.driver) && d.kind !== 'headset') throw Error('Unsupported');
     if (
       d.photo === 'g435' &&
       (a.type === 'volume' || a.type === 'mute' || a.type === 'micLevel' || a.type === 'mix')
@@ -316,7 +467,7 @@ export async function controlGear(id: string, a: GearAction) {
     if (a.type === 'export') {
       const contents = curve(a.gains);
       const result = await dialog.showSaveDialog({
-        defaultPath: 'Aula-Sword-' + d.photo + '.txt',
+        defaultPath: 'Sword-' + d.photo + '.txt',
         filters: [{ name: 'Equalizer APO', extensions: ['txt'] }],
       });
       if (result.canceled || !result.filePath) return false;
@@ -329,18 +480,32 @@ export async function controlGear(id: string, a: GearAction) {
     }
     if (d.driver === 'hc') {
       const hc = (...args: string[]) =>
-        run(join(toolsDir(), 'hc.exe'), ['-d', '046d:' + d.pid.toString(16).padStart(4, '0'), ...args]);
+        run(join(toolsDir(), 'hc.exe'), [
+          '-d',
+          (d.vid ?? 0x046d).toString(16).padStart(4, '0') + ':' + d.pid.toString(16).padStart(4, '0'),
+          ...args,
+        ]);
       if (a.type === 'battery') return batteryValue(await hc('-b', '-o', 'env'));
       if (a.type === 'eq' && nativeEq(d.pid)) {
         curve(a.gains);
         await hc('-e', a.gains.join(','));
         return;
       }
-      if (a.type === 'lights' && hasLights(d.pid) && [0, 1].includes(a.value)) {
+      if (
+        a.type === 'lights' &&
+        (hasLights(d.pid) || d.capabilities?.includes('lights')) &&
+        [0, 1].includes(a.value)
+      ) {
         await hc('-l', String(a.value));
         return;
       }
-      if (a.type === 'sidetone' && Number.isInteger(a.value) && a.value >= 0 && a.value <= 128) {
+      if (
+        a.type === 'sidetone' &&
+        (!d.capabilities || d.capabilities.includes('sidetone')) &&
+        Number.isInteger(a.value) &&
+        a.value >= 0 &&
+        a.value <= 128
+      ) {
         await hc('-s', String(a.value));
         return;
       }

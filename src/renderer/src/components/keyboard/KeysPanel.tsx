@@ -1,5 +1,6 @@
+import { resetAllBindings } from '../../apply';
 import { KnobPanel } from './KnobPanel';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { modelById } from '@shared/models';
 import type { KeyAction } from '@shared/types';
@@ -10,6 +11,25 @@ import { ActionPicker, describeAction } from '../ActionPicker';
 
 export const KeysPanel = ({ modelId }: { modelId: string }) => {
   const t = useT();
+  const ru=useStore(s=>s.prefs.language==='ru');
+  const resetting=useStore(s=>s.busy[modelId+':resetBindings']);
+  const online=useStore(s=>!!s.deviceFor(modelId));
+  const reset=async()=>{
+    if(!window.confirm(ru?'Сбросить назначения всех клавиш, Fn, макросов и колёсика во всех профилях этой клавиатуры и записать заводские назначения в память?':'Reset all key, Fn, macro and knob bindings in every profile and write factory assignments to the keyboard?'))return;
+    try{
+       const result=await resetAllBindings(modelId);
+       useStore.getState().toast(result==='verified'?(ru?'Бинды сброшены и проверены чтением':'Bindings reset and verified'):(ru?'Сброс записан. Чтение раскладки этой прошивкой не поддерживается. Проверьте клавиши.':'Reset sent. This firmware cannot read keymaps; test the keys.'),'ok');
+    }catch{useStore.getState().toast(ru?'Не удалось подтвердить сброс':'Reset could not be confirmed','error');}
+  };
+  useEffect(()=>{
+    const onShortcut=(e:KeyboardEvent)=>{
+      if(e.code==='F9'&&e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.repeat&&online&&!resetting&&!(e.target instanceof Element&&e.target.closest('input,textarea,select'))){
+        e.preventDefault();void reset();
+      }
+    };
+    window.addEventListener('keydown',onShortcut,true);
+    return ()=>window.removeEventListener('keydown',onShortcut,true);
+  },[modelId,online,resetting,ru]);
   const model = modelById(modelId)!;
   const profile = useStore((s) => activeProfile(s, modelId));
   const macros = useStore((s) => s.settings[modelId]?.macros ?? []);
@@ -27,7 +47,7 @@ export const KeysPanel = ({ modelId }: { modelId: string }) => {
   const colors = Object.fromEntries(Object.keys(map).filter((c) => (map as Record<string, KeyAction>)[c].type !== 'default').map((c) => [c, [96, 205, 255] as [number, number, number]]));
 
   const setAction = (a: KeyAction): void => {
-    if (sel === null) return;
+    if (sel === null || resetting) return;
     update(modelId, (p) => {
       if (!p.keyboard) return;
       const m = layer === 'fn' ? p.keyboard.fnKeymap : p.keyboard.keymap;
@@ -42,13 +62,14 @@ export const KeysPanel = ({ modelId }: { modelId: string }) => {
         right={
           <div className="flex items-center gap-2">
             {model.features.fnLayer && <Segmented value={layer} onChange={(v) => { setLayer(v); setSel(null); showKnob(false); }} options={[{ value: 'base', label: t('baseLayer') }, { value: 'fn', label: t('fnLayer') }]} />}
-            <button className="btn btn-sm" onClick={() => update(modelId, (p) => { if (p.keyboard) { if (layer === 'fn') p.keyboard.fnKeymap = {}; else p.keyboard.keymap = {}; } }, layer === 'fn' ? 'fnKeymap' : 'keymap')}><RotateCcw size={14} />{t('reset')}</button>
+            <button disabled={resetting} className="btn btn-sm" onClick={() => update(modelId, (p) => { if (p.keyboard) { if (layer === 'fn') p.keyboard.fnKeymap = {}; else p.keyboard.keymap = {}; } }, layer === 'fn' ? 'fnKeymap' : 'keymap')}><RotateCcw size={14} />{t('reset')}</button>
           </div>
         }
       >
         <KeyboardView key={layer} modelId={modelId} layer={layer} keys={model.layout ?? []} colors={colors} labels={labels} selected={sel !== null ? new Set([sel]) : undefined} onKey={(c) => { showKnob(false); setSel(c); }} onKnob={openKnob} knobSelected={knobSelected} />
         <div className="flex items-center gap-3 mt-3">
           {openKnob && <button className="btn btn-sm" aria-pressed={knobSelected} onClick={openKnob}>Колёсико</button>}
+          <button type="button" className="btn btn-sm" title="Ctrl+Shift+F9" disabled={!online||resetting} onClick={()=>void reset()}><RotateCcw size={14}/>{ru?'Сбросить все бинды':'Reset all bindings'}</button>
           <span className="text-xs text-muted">{t('pickKeys')}</span>
         </div>
       </Card>

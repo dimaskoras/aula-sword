@@ -1,5 +1,5 @@
-appId: io.github.dimaskoras.aulasword
-productName: Aula Sword
+appId: io.github.dimaskoras.sword
+productName: Sword
 publish:
   provider: generic
   url: https://github.com/dimaskoras/aula-sword/releases/latest/download/
@@ -33,13 +33,14 @@ win:
     - nsis
   icon: resources/icon.ico
 nsis:
+  guid: aae9bf60-91c6-5981-a2fd-70ffe4dd8e98
   createDesktopShortcut: always
   createStartMenuShortcut: true
-  shortcutName: Aula Sword
+  shortcutName: Sword
   installerIcon: resources/icon.ico
   uninstallerIcon: resources/icon.ico
   installerHeaderIcon: resources/icon.ico
-  artifactName: Aula-Sword-Setup-${version}.${ext}
+  artifactName: Sword-Setup-${version}.${ext}
   license: LICENSE
   oneClick: false
   allowToChangeInstallationDirectory: true

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Headphones,
+  Mouse,
   LayoutDashboard,
   Gauge,
   Lightbulb,
@@ -17,6 +18,15 @@ import { useStore } from '../store';
 import { HeadsetButtons, SessionMixer, photos } from './GearControls';
 export { GearLink } from './GearControls';
 import { HeroProfile } from './HeroProfile';
+import { YjxSettings } from './YjxSettings';
+import type { YjxMouseConfig } from '@shared/yjx';
+import {
+  DeviceHeader,
+  EffectCard,
+  PeripheralColorPicker,
+  PeripheralSegmented,
+  StickyApplyBar,
+} from './PeripheralUI';
 import { ExtraSettings } from './ExtraSettings';
 import type { MouseProfile, MixRow } from '@shared/gear';
 export function useGear() {
@@ -28,7 +38,7 @@ export function useGear() {
       if (loading) return;
       loading = true;
       try {
-        const rows = await window.aula.scanGear();
+        const rows = await window.sword.scanGear();
         if (alive)
           set((prev) =>
             rows.map((d) => {
@@ -48,11 +58,13 @@ export function useGear() {
       const { id, battery, measured } = (event as CustomEvent<Gear>).detail;
       set((prev) => prev.map((d) => (d.id === id ? { ...d, battery, measured } : d)));
     };
+    window.addEventListener('gear:rescan', scan);
     window.addEventListener('gear:level', onBattery);
     void scan();
     const timer = setInterval(scan, 5000);
     return () => {
       alive = false;
+      window.removeEventListener('gear:rescan', scan);
       window.removeEventListener('gear:level', onBattery);
       clearInterval(timer);
     };
@@ -64,6 +76,8 @@ export function GearPanel({ d }: { d: Gear }) {
   const ru = useStore((s) => s.prefs.language === 'ru');
   const t = (r: string, en: string) => (ru ? r : en);
   const [tab, go] = useState('overview');
+  const [yjx, setYjx] = useState<YjxMouseConfig | null>(null);
+  const [savedMouse, setSavedMouse] = useState<MouseProfile | null>(null);
   const [mouse, setMouse] = useState<MouseProfile | null>(null);
   const [apoFile, setApoFile] = useState('');
   const [mix, setMix] = useState<MixRow[] | null>(null);
@@ -77,13 +91,28 @@ export function GearPanel({ d }: { d: Gear }) {
   const [time, stamp] = useState(d.measured ?? '');
   const [color, tint] = useState('#28a8ff');
   const [zone, select] = useState(-1);
+  const [lightMode, setLightMode] = useState<'static' | 'cycle' | 'breathe' | 'off'>('static');
+  const [localDirty, setLocalDirty] = useState(false);
+  const lightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (lightTimer.current) clearTimeout(lightTimer.current);
+    },
+    [],
+  );
   const [gains, adjust] = useState(() => bands.map(() => 0));
   const [sidetone, voice] = useState(32);
   const [volume, vol] = useState<number | null>(null);
   const [mute, mic] = useState<number | null>(null);
   const [confirmed, confirmModel] = useState(false);
   const photo = photos['../assets/gear/' + d.photo + '.png'] ?? photos['../assets/gear/' + d.photo + '.jpg'];
-  const audio = ['g435', 'hc', 'bt'].includes(d.driver);
+  const audio = ['g435', 'hc', 'bt'].includes(d.driver) || d.kind === 'headset';
+  const generic = d.driver === 'generic';
+  const batterySupported =
+    d.driver === 'g435' ||
+    d.driver === 'yjx' ||
+    (d.driver === 'hc' && (!d.capabilities || d.capabilities.includes('battery_status')));
+  const hasBattery = audio || d.driver === 'yjx' || d.battery != null;
   const pct = d.driver === 'bt' ? d.battery : battery;
   const act = async (a: GearAction) => {
     if (busy) return;
@@ -102,14 +131,20 @@ export function GearPanel({ d }: { d: Gear }) {
     lock(true);
     note('');
     try {
-      const result = await window.aula.controlGear(d.id, a);
-      if (a.type === 'profile' && result && typeof result === 'object' && !Array.isArray(result)) {
+      const result = await window.sword.controlGear(d.id, a);
+      if (a.type === 'yjx' && result && typeof result === 'object' && 'dpi' in result) {
+        setYjx(result);
+        if (a.config) note(t('Записано и проверено чтением', 'Written and verified'));
+      } else if (a.type === 'profile' && result && typeof result === 'object' && 'stages' in result) {
         setMouse(result);
+        setSavedMouse(result);
+        if (a.save)
+          localStorage.setItem(storage + preset, JSON.stringify({ ...readDraft(preset), mouse: result }));
         if (a.save || a.restore) note(t('Профиль записан и проверен чтением.', 'Profile written and verified.'));
       } else if (a.type === 'mix' && Array.isArray(result)) setMix(result);
       else if (a.type === 'micLevel' && typeof result === 'number') setGain(result);
       else if ((a.type === 'dpi' || a.type === 'rate') && typeof result === 'number') {
-        if (mouse) setMouse({ ...mouse, [a.type === 'dpi' ? 'current' : 'interval']: result });
+        setMouse((prev) => (prev ? { ...prev, [a.type === 'dpi' ? 'current' : 'interval']: result } : prev));
         note(t('Проверено чтением с мыши', 'Verified on mouse'));
       } else if (a.type === 'battery' && typeof result === 'number') {
         level(result);
@@ -126,6 +161,15 @@ export function GearPanel({ d }: { d: Gear }) {
             'EQ file updated. Equalizer APO applies it if included.',
           ),
         );
+      } else if (a.type === 'diagnostic' && result) {
+        note(t('Диагностика сохранена', 'Diagnostic saved'));
+      } else if (a.type === 'rgb' && a.persist) {
+        localStorage.setItem(
+          storage + preset,
+          JSON.stringify({ ...readDraft(preset), color: a.color, zone: a.zone, lightMode: a.mode }),
+        );
+        setLocalDirty(false);
+        note(t('Подсветка записана', 'Lighting saved'));
       } else if (a.type === 'export') {
         if (result)
           note(
@@ -174,15 +218,19 @@ export function GearPanel({ d }: { d: Gear }) {
       {label}
     </button>
   );
-  const light = (label: string, mode: Extract<GearAction, { type: 'rgb' }>['mode']) =>
-    button(label, { type: 'rgb', mode, color, zone }, mode === 'static');
+  const queueLight = (mode: 'static' | 'cycle' | 'breathe' | 'off', nextColor: string, nextZone: number) => {
+    setLocalDirty(true);
+    if (d.driver !== 'g403' && !confirmed) return;
+    if (lightTimer.current) clearTimeout(lightTimer.current);
+    lightTimer.current = setTimeout(() => void act({ type: 'rgb', mode, color: nextColor, zone: nextZone }), 250);
+  };
   const tabs = [
     ['overview', t('Обзор', 'Overview'), LayoutDashboard, true],
     ['sound', t('Звук', 'Sound'), Volume2, audio],
     ['mixer', t('Микшер', 'Mixer'), SlidersHorizontal, d.photo === 'g435'],
     ['mic', t('Микрофон', 'Microphone'), Mic, d.photo === 'g435'],
     ['eq', t('Эквалайзер', 'Equalizer'), AudioLines, audio],
-    ['dpi', 'DPI', Gauge, d.driver === 'g403' || d.driver === 'aj'],
+    ['dpi', 'DPI', Gauge, d.driver === 'g403' || d.driver === 'aj' || d.driver === 'yjx'],
     [
       'buttons',
       t('Кнопки', 'Buttons'),
@@ -190,7 +238,12 @@ export function GearPanel({ d }: { d: Gear }) {
       d.driver === 'g403' || d.driver === 'aj' || d.photo === 'g435',
     ],
     ['keys', t('Клавиши', 'Keys'), Keyboard, d.driver === 'rk84'],
-    ['lighting', t('Подсветка', 'Lighting'), Lightbulb, !audio && (d.driver !== 'rk84' || d.pid === 0xc8)],
+    [
+      'lighting',
+      t('Подсветка', 'Lighting'),
+      Lightbulb,
+      !audio && !generic && d.driver !== 'yjx' && (d.driver !== 'rk84' || d.pid === 0xc8),
+    ],
     ['effects', t('Эффекты', 'Effects'), Lightbulb, d.driver === 'rk84'],
     ['perkey', t('Цвета клавиш', 'Key colors'), Lightbulb, d.driver === 'rk84'],
   ] as const;
@@ -198,6 +251,7 @@ export function GearPanel({ d }: { d: Gear }) {
     go(id);
     note('');
     if (d.driver === 'g403' && !mouse && (id === 'dpi' || id === 'buttons')) void act({ type: 'profile' });
+    if (id === 'dpi' && d.driver === 'yjx' && !yjx) void act({ type: 'yjx' });
     if (id === 'mixer') void act({ type: 'mix', pid: 0, value: -1 });
     if (id === 'sound' && d.photo === 'g435') void act({ type: 'volume', value: -1 });
     if (id === 'mic') void act({ type: 'micLevel', value: -1 });
@@ -205,51 +259,66 @@ export function GearPanel({ d }: { d: Gear }) {
   useEffect(() => {
     load(0);
   }, [d.id]);
-  const savedFields = audio ? { gains } : { color, zone };
+  const savedFields = { gains, color, zone, lightMode, ...(mouse ? { mouse } : {}) };
+  const readDraft = (i: number) => {
+    try {
+      return JSON.parse(localStorage.getItem(storage + i) || '{}') ?? {};
+    } catch {
+      return {};
+    }
+  };
+  const cancelDraft = () => {
+    if (lightTimer.current) clearTimeout(lightTimer.current);
+    const saved = readDraft(preset);
+    if (tab === 'lighting') {
+      if (saved.color && saved.lightMode)
+        void act({ type: 'rgb', mode: saved.lightMode, color: saved.color, zone: saved.zone ?? -1 });
+      else if (d.driver !== 'aj') void act({ type: 'rgb', mode: 'device', color, zone });
+      else
+        note(
+          t(
+            'Исходный цвет не считывается. Изменения устройства нельзя отменить автоматически.',
+            'Original color unavailable; device changes cannot be reverted automatically.',
+          ),
+        );
+    }
+    load(preset);
+  };
+  const saveDraft = () => {
+    if (lightTimer.current) clearTimeout(lightTimer.current);
+    if (tab === 'lighting' && d.driver === 'g403') {
+      void act({ type: 'rgb', mode: lightMode, color, zone, persist: true });
+      return;
+    }
+    localStorage.setItem(storage + preset, JSON.stringify({ ...readDraft(preset), ...savedFields }));
+    setLocalDirty(false);
+    note(t('Профиль сохранён на ПК', 'Profile saved locally'));
+  };
   const load = (i: number) => {
     choose(i);
-    let saved;
-    try {
-      saved = JSON.parse(localStorage.getItem(storage + i) || '{}') ?? {};
-    } catch {
-      saved = {};
-    }
+    const saved = readDraft(i);
+    setLocalDirty(false);
     adjust(
       saved.gains ?? [bands.map(() => 0), [0, 0, -1, -1, 0, 1, 3, 2, 1, 0], [1, 2, 2, 0, -1, 0, 1, 1, 2, 0]][i],
     );
     tint(saved.color ?? ['#28a8ff', '#ff6933', '#7b66ff'][i]);
     select(saved.zone ?? -1);
+    setLightMode(saved.lightMode ?? 'static');
+    if (saved.mouse && savedMouse) setMouse({ ...saved.mouse, crc: savedMouse.crc, mask: savedMouse.mask });
   };
   return (
-    <div className="p-5 flex flex-col gap-4 fade-in">
-      <div className="flex items-center flex-wrap gap-3">
-        <h1 className="h2 mr-auto">{d.name}</h1>
-        {(tab === 'eq' || tab === 'lighting') && (
-          <>
-            <select
-              className="input"
-              aria-label={t('Профиль', 'Profile')}
-              value={preset}
-              onChange={(e) => load(+e.target.value)}
-            >
-              {profiles.map((v, i) => (
-                <option key={v} value={i}>
-                  {v}
-                </option>
-              ))}
-            </select>
-            <button
-              className="btn btn-sm"
-              onClick={() => {
-                localStorage.setItem(storage + preset, JSON.stringify(savedFields));
-                note(t('Сохранено на этом ПК', 'Saved locally'));
-              }}
-            >
-              {audio ? t('Сохранить EQ', 'Save EQ') : t('Сохранить цвет', 'Save color')}
-            </button>
-          </>
-        )}
-      </div>
+    <div className="peripheral-view p-5 flex flex-col gap-4 fade-in">
+      <DeviceHeader
+        title={d.name.replace('Unknown device', t('Неизвестное устройство', 'Unknown device'))}
+        photo={tab === 'overview' ? undefined : photo}
+        profiles={profiles}
+        profile={preset}
+        select={load}
+      >
+        {d.driver === 'g403' &&
+          tab === 'overview' &&
+          button(t('Прочитать из мыши', 'Read from mouse'), { type: 'profile' })}
+      </DeviceHeader>
       <nav className="flex items-center flex-wrap" style={{ borderBottom: '1px solid var(--color-line)' }}>
         {tabs.map(
           ([id, label, Icon, show]) =>
@@ -270,23 +339,27 @@ export function GearPanel({ d }: { d: Gear }) {
       </nav>
       <article className="panel p-5 mb-4">
         <div className="flex items-center gap-5 flex-wrap">
-          {photo ? (
-            <img
-              src={photo}
-              alt=""
-              draggable={false}
-              className={tab === 'overview' ? 'w-2/5 h-56 object-contain' : 'w-20 h-16 object-contain'}
-            />
-          ) : (
-            <Headphones size={56} />
-          )}
+          {tab === 'overview' &&
+            (photo ? (
+              <img
+                src={photo}
+                alt=""
+                draggable={false}
+                className={tab === 'overview' ? 'w-2/5 h-56 object-contain' : 'w-20 h-16 object-contain'}
+              />
+            ) : d.kind === 'mouse' ? (
+              <Mouse size={56} />
+            ) : d.kind === 'keyboard' ? (
+              <Keyboard size={56} />
+            ) : (
+              <Headphones size={56} />
+            ))}
           <div className="flex-1 min-w-40">
-            <h3 className="text-lg font-semibold">{d.name}</h3>
             <div className="text-sm text-muted">
               {d.link}
               {d.driver === 'g435' ? ' · ' + d.pid.toString(16).padStart(4, '0').toUpperCase() : ''}
             </div>
-            {audio && (
+            {hasBattery && (
               <div className="mt-1 tabular-nums" aria-live="polite">
                 {pct != null
                   ? (d.driver === 'g435' ? '≈ ' : '') + pct + '% ' + time
@@ -296,7 +369,7 @@ export function GearPanel({ d }: { d: Gear }) {
               </div>
             )}
           </div>
-          {audio && d.driver !== 'bt' && button(t('Проверить заряд', 'Check battery'), { type: 'battery' }, true)}
+          {batterySupported && button(t('Проверить заряд', 'Check battery'), { type: 'battery' }, true)}
         </div>
         {d.driver === 'g435' && tab === 'overview' && (
           <p className="text-sm text-muted mt-2">
@@ -305,6 +378,56 @@ export function GearPanel({ d }: { d: Gear }) {
               'Estimated from voltage. Checking can briefly interrupt playback and microphone audio.',
             )}
           </p>
+        )}
+        {tab === 'overview' && (
+          <div className="flex flex-col gap-3 mt-4">
+            <div className="text-sm text-muted">
+              {d.vid !== undefined
+                ? 'VID ' +
+                  d.vid.toString(16).padStart(4, '0').toUpperCase() +
+                  ' · PID ' +
+                  d.pid.toString(16).padStart(4, '0').toUpperCase()
+                : d.link}
+            </div>
+            <div className="flex gap-2 flex-wrap">
+              {button(t('Настройки Windows', 'Windows settings'), { type: 'windows' })}
+              {button(t('Экспорт VID/PID/дампа', 'Export VID/PID/dump'), { type: 'diagnostic' })}
+            </div>
+            {(generic || d.driver === 'yjx') && (
+              <div className="text-sm text-muted">
+                <p>
+                  {generic
+                    ? t(
+                        'Для этой ревизии нет подтверждённого драйвера Sword.',
+                        'No verified Sword driver for this revision.',
+                      )
+                    : t(
+                        'Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.',
+                        'YJX supports reading and writing DPI, sleep and scroll settings.',
+                      )}
+                </p>
+                <div className="flex flex-wrap gap-2 mt-3">
+                  {(d.kind === 'mouse'
+                    ? ['RGB', 'DPI / polling', t('Кнопки и макросы', 'Buttons and macros')]
+                    : d.kind === 'keyboard'
+                      ? ['RGB', t('Бинды и макросы', 'Bindings and macros')]
+                      : [t('Подсветка', 'Lighting'), t('Аппаратный EQ', 'Hardware EQ'), 'Sidetone']
+                  )
+                    .filter((v) => d.driver !== 'yjx' || v !== 'DPI / polling')
+                    .map((v) => (
+                      <button
+                        key={v}
+                        disabled
+                        title={t('Нет подтверждённого протокола', 'Protocol unavailable')}
+                        className="btn btn-sm opacity-50"
+                      >
+                        {v}
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )}
+          </div>
         )}
         {tab === 'overview' && d.driver === 'g403' && (
           <div className="flex items-center flex-wrap gap-3 mt-4">
@@ -330,8 +453,9 @@ export function GearPanel({ d }: { d: Gear }) {
             className="mt-4 pt-4 flex flex-col gap-4 min-w-0"
             style={{ borderTop: '1px solid var(--color-line)' }}
           >
+            {d.driver === 'yjx' && tab === 'dpi' && <YjxSettings value={yjx} set={setYjx} act={act} ru={ru} />}
             {d.driver === 'g403' && ['buttons', 'dpi'].includes(tab) && (
-              <HeroProfile p={mouse} set={setMouse} tab={tab} act={act} ru={ru} />
+              <HeroProfile p={mouse} baseline={savedMouse} set={setMouse} tab={tab} act={act} ru={ru} />
             )}
             {d.photo === 'g435' && tab === 'buttons' && <HeadsetButtons ru={ru} />}
             {tab === 'mixer' && <SessionMixer rows={mix} act={act} ru={ru} />}
@@ -377,52 +501,88 @@ export function GearPanel({ d }: { d: Gear }) {
               </div>
             )}
             {tab === 'lighting' && (
-              <>
-                {d.driver !== 'g403' && (
-                  <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={confirmed} onChange={(e) => confirmModel(e.target.checked)} />
-                    {t(
-                      'Модель совпадает. Включить экспериментальное управление RGB',
-                      'Model matches. Enable experimental RGB control',
-                    )}
-                  </label>
-                )}
-                <fieldset
-                  disabled={d.driver !== 'g403' && !confirmed}
-                  className="flex items-center flex-wrap gap-3 disabled:opacity-50"
-                >
+              <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
+                <section className="flex flex-col gap-4">
+                  {d.driver !== 'g403' && (
+                    <label className="text-sm">
+                      <input
+                        type="checkbox"
+                        checked={confirmed}
+                        onChange={(e) => confirmModel(e.target.checked)}
+                      />{' '}
+                      {t(
+                        'Подтверждаю модель для экспериментальной записи',
+                        'Confirm model for experimental writes',
+                      )}
+                    </label>
+                  )}
                   {d.driver === 'g403' && (
-                    <select
-                      className="input"
-                      aria-label={t('Зона', 'Zone')}
+                    <PeripheralSegmented
+                      label={t('Зона', 'Zone')}
                       value={zone}
-                      onChange={(e) => select(Number(e.target.value))}
-                    >
-                      <option value="-1">{t('Обе зоны', 'Both zones')}</option>
-                      <option value="0">{t('Колесо', 'Wheel')}</option>
-                      <option value="1">{t('Логотип', 'Logo')}</option>
-                    </select>
-                  )}
-                  <label className="flex items-center gap-2 text-sm">
-                    {t('Цвет', 'Color')}
-                    <input
-                      type="color"
-                      value={color}
-                      onChange={(e) => tint(e.target.value)}
-                      className="w-12 h-9 cursor-pointer"
+                      options={[
+                        { value: -1, label: t('Все зоны', 'All zones') },
+                        { value: 0, label: t('Колесо', 'Wheel') },
+                        { value: 1, label: t('Логотип', 'Logo') },
+                      ]}
+                      onChange={(v) => {
+                        select(v);
+                        queueLight(lightMode, color, v);
+                      }}
                     />
-                  </label>
-                  {light(t('Применить', 'Apply'), 'static')}
-                  {d.driver === 'g403' && (
-                    <>
-                      {light(t('Цикл', 'Cycle'), 'cycle')}
-                      {light(t('Дыхание', 'Breathe'), 'breathe')}
-                    </>
                   )}
-                  {light(t('Выключить', 'Off'), 'off')}
-                  {d.driver !== 'aj' && light(t('Вернуть управление устройству', 'Use device lighting'), 'device')}
-                </fieldset>
-              </>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {(['static', 'cycle', 'breathe', 'off'] as const)
+                      .filter((m) => d.driver === 'g403' || m === 'static' || m === 'off')
+                      .map((m) => (
+                        <EffectCard
+                          key={m}
+                          active={lightMode === m}
+                          icon={<Lightbulb size={24} />}
+                          label={
+                            m === 'static'
+                              ? t('Статика', 'Static')
+                              : m === 'cycle'
+                                ? t('Цикл', 'Cycle')
+                                : m === 'breathe'
+                                  ? t('Дыхание', 'Breathe')
+                                  : t('Выкл', 'Off')
+                          }
+                          onClick={() => {
+                            setLightMode(m);
+                            queueLight(m, color, zone);
+                          }}
+                        />
+                      ))}
+                  </div>
+                  <PeripheralColorPicker
+                    label={t('Цвет', 'Color')}
+                    value={color}
+                    onChange={(v) => {
+                      tint(v);
+                      queueLight(lightMode === 'off' ? 'static' : lightMode, v, zone);
+                    }}
+                  />
+                  {d.driver !== 'aj' &&
+                    button(t('Вернуть управление устройству', 'Use device lighting'), {
+                      type: 'rgb',
+                      mode: 'device',
+                      color,
+                      zone,
+                    })}
+                </section>
+                <div
+                  className="panel flex justify-center items-center min-h-44 p-5"
+                  style={{
+                    background:
+                      'radial-gradient(ellipse at center,' +
+                      (lightMode === 'off' ? 'transparent' : color + '35') +
+                      ',transparent 70%)',
+                  }}
+                >
+                  {photo && <img src={photo} alt="" className="max-h-56 w-full object-contain" />}
+                </div>
+              </div>
             )}
             {tab === 'sound' && (
               <>
@@ -457,14 +617,14 @@ export function GearPanel({ d }: { d: Gear }) {
                     </>
                   )}
                   {button(t('Звук Windows', 'Windows sound'), { type: 'sound' })}
-                  {hasLights(d.pid) && (
+                  {(hasLights(d.pid) || d.capabilities?.includes('lights')) && (
                     <>
                       {button(t('Включить RGB', 'RGB on'), { type: 'lights', value: 1 })}
                       {button(t('Выключить RGB', 'RGB off'), { type: 'lights', value: 0 })}
                     </>
                   )}
                 </div>
-                {d.driver === 'hc' && (
+                {d.driver === 'hc' && (!d.capabilities || d.capabilities.includes('sidetone')) && (
                   <div className="flex items-center gap-3 flex-wrap">
                     <label>
                       {t('Слышимость своего голоса', 'Sidetone')} · {sidetone}{' '}
@@ -512,7 +672,10 @@ export function GearPanel({ d }: { d: Gear }) {
                         min="-6"
                         max="6"
                         value={gains[i]}
-                        onChange={(e) => adjust(gains.map((v, j) => (j === i ? +e.target.value : v)))}
+                        onChange={(e) => {
+                          adjust(gains.map((v, j) => (j === i ? +e.target.value : v)));
+                          setLocalDirty(true);
+                        }}
                       />
                     </label>
                   ))}
@@ -541,6 +704,15 @@ export function GearPanel({ d }: { d: Gear }) {
               </section>
             )}
           </fieldset>
+        )}
+        {['lighting', 'eq'].includes(tab) && (
+          <StickyApplyBar
+            device={tab === 'lighting' && d.driver === 'g403'}
+            dirty={localDirty}
+            ru={ru}
+            save={saveDraft}
+            cancel={cancelDraft}
+          />
         )}
         <div role="status" className="text-sm mt-2">
           {busy ? t('Выполняется…', 'Working…') : msg}

@@ -5,7 +5,7 @@ param([switch]$DryRun, [switch]$ExesOnly)
 
 $off = '.aulahub-off'
 $hints = 'aula[ _-]?(hub|driver|sc900|s75|f75|l99)|s75[ _-]?pro'
-$isOwn = { param($s) $s -match 'aula sword' }
+$isOwn = { param($s) $s -match '(?:aula )?sword(?:\.exe|$)' }
 
 function Act($what, [scriptblock]$do) {
   if ($DryRun) { Write-Output "would $what" } else { try { & $do; Write-Output $what } catch { Write-Output "failed: $what ($($_.Exception.Message))" } }
@@ -26,8 +26,8 @@ foreach ($f in $exes) {
   catch { $denied += $f.FullName }
 }
 if ($denied.Count -and -not $ExesOnly) {
-  # needs admin; use the app's helper so the UAC prompt says Aula Sword
-  $exe = Join-Path (Split-Path $PSScriptRoot -Parent) 'Aula Sword.exe'
+  # needs admin; use the app's helper so the UAC prompt says Sword
+  $exe = Join-Path (Split-Path $PSScriptRoot -Parent) 'Sword.exe'
   try {
     if (Test-Path -LiteralPath $exe) { Start-Process -FilePath $exe -ArgumentList '--vendor-exes=on' -Verb RunAs -Wait -WindowStyle Hidden }
     else { Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-ExesOnly') }
@@ -42,7 +42,7 @@ if ($key) {
   foreach ($name in $key.GetValueNames()) {
     $value = [string]$key.GetValue($name)
     if (& $isOwn $value) {
-      Act "remove Aula Sword autostart '$name'" { Remove-ItemProperty -LiteralPath $run -Name $name -ErrorAction Stop }
+      Act "remove Sword autostart '$name'" { Remove-ItemProperty -LiteralPath $run -Name $name -ErrorAction Stop }
     } elseif ($name.StartsWith('AULAHUB_OFF_') -and $value -match $hints) {
       $orig = $name.Substring('AULAHUB_OFF_'.Length)
       Act "re-enable autostart '$orig'" {

@@ -7,7 +7,7 @@ it('keeps G435 polling manual, distinguishes settings and routes G403 RGB separa
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   const controlGear = vi.fn(async () => 73);
-  vi.stubGlobal('aula', { controlGear });
+  vi.stubGlobal('sword', { controlGear });
   const { GearPanel } = await import('../src/renderer/src/components/GearPanel');
   const { useStore } = await import('../src/renderer/src/store');
   useStore.setState((s) => ({ prefs: { ...s.prefs, language: 'ru' } }));
@@ -46,6 +46,7 @@ it('keeps G435 polling manual, distinguishes settings and routes G403 RGB separa
   expect(el.textContent).toContain('73%');
   await click('Подсветка');
   await click('Дыхание');
+  await act(async()=>{ await new Promise(r=>setTimeout(r,350)); });
   expect(controlGear).toHaveBeenLastCalledWith('m', expect.objectContaining({ mode: 'breathe', zone: -1 }));
   await act(async () => root.unmount());
   vi.unstubAllGlobals();

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// `aula` — command-line control for Aula Sword (like Legion Toolkit's llt.exe).
-// Runs as plain Node: the installed aula.cmd starts it with the app's own executable in
+// `aula` — command-line control for Sword (like Legion Toolkit's llt.exe).
+// Runs as plain Node: the installed sword.cmd starts it with the app's own executable in
 // ELECTRON_RUN_AS_NODE mode, so no separate Node install is needed. It forwards its arguments to the
 // running app over a per-user named pipe and prints the answer. If the app is not running, it starts
 // it in the tray and waits for it.
@@ -11,7 +11,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const user = os.userInfo().username.replace(/[^A-Za-z0-9_-]/g, '_');
-const PIPE = process.platform === 'win32' ? `\\\\.\\pipe\\aula-sword-${user}` : path.join(os.tmpdir(), `aula-sword-${user}.sock`);
+const PIPE = process.platform === 'win32' ? `\\\\.\\pipe\\sword-${user}` : path.join(os.tmpdir(), `sword-${user}.sock`);
 const argv = process.argv.slice(2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -24,7 +24,7 @@ function request() {
     sock.on('connect', () => sock.write(`${JSON.stringify({ argv })}\n`));
     sock.on('data', (d) => { buf += d; });
     sock.on('end', () => {
-      try { resolve(JSON.parse(buf.trim())); } catch { reject(new Error('Aula Sword sent an unreadable reply.')); }
+      try { resolve(JSON.parse(buf.trim())); } catch { reject(new Error('Sword sent an unreadable reply.')); }
     });
     sock.on('error', reject);
   });
@@ -39,7 +39,7 @@ function probe() {
   });
 }
 
-/** Starts the installed app hidden in the tray. Only possible when we run inside Aula Sword.exe. */
+/** Starts the installed app hidden in the tray. Only possible when we run inside Sword.exe. */
 function launchApp() {
   const exe = process.execPath;
   if (!/aula toolkit\.exe$/i.test(exe)) return false;
@@ -55,10 +55,10 @@ function launchApp() {
     res = await request();
   } catch (e) {
     if (e.code !== 'ENOENT' && e.code !== 'ECONNREFUSED') { console.error(e.message); process.exit(1); }
-    if (!launchApp()) { console.error('Aula Sword is not running. Start it and try again.'); process.exit(1); }
+    if (!launchApp()) { console.error('Sword is not running. Start it and try again.'); process.exit(1); }
     let up = false;
     for (let i = 0; i < 60 && !up; i++) { await sleep(250); up = await probe(); }
-    if (!up) { console.error('Aula Sword did not start in time.'); process.exit(1); }
+    if (!up) { console.error('Sword did not start in time.'); process.exit(1); }
     // Give the app a moment to attach the devices before running the actual command.
     await sleep(2500);
     try { res = await request(); } catch (err) { console.error(err.message); process.exit(1); }

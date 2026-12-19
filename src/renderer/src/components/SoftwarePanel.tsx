@@ -11,12 +11,12 @@ export const SoftwarePanel = () => {
   const toast = useStore((s) => s.toast);
   const [st, setSt] = useState<VendorStatus | null>(null);
   const [busy, setBusy] = useState(false);
-  const load = (): Promise<void> => window.aula.vendorStatus().then(setSt);
+  const load = (): Promise<void> => window.sword.vendorStatus().then(setSt);
   useEffect(() => { void load(); const id = setInterval(() => void load(), 5000); return () => clearInterval(id); }, []);
 
   const setBlock = async (on: boolean): Promise<void> => {
     setBusy(true);
-    const ok = await window.aula.vendorSetBlock(on);
+    const ok = await window.sword.vendorSetBlock(on);
     if (ok) await setPrefs({ blockVendorSoftware: on }); // declined: keep the old value
     setBusy(false);
     await load();
@@ -24,7 +24,7 @@ export const SoftwarePanel = () => {
 
   const kill = async (): Promise<void> => {
     setBusy(true);
-    const n = await window.aula.vendorKill();
+    const n = await window.sword.vendorKill();
     setBusy(false);
     toast(t('vendorKilled').replace('{n}', String(n)), 'ok');
     await load();

@@ -19,7 +19,7 @@ export const AppSettings = () => {
   const [dialog, setDialog] = useState<'notifications' | 'backup' | null>(null);
   const [cliPath, setCliPath] = useState('');
   const toast = useStore((st) => st.toast);
-  useEffect(() => { void window.aula.buildInfo().then((b) => setCliPath(b.cliPath)); }, []);
+  useEffect(() => { void window.sword.buildInfo().then((b) => setCliPath(b.cliPath)); }, []);
   const [tab, setTab] = useState<'general' | 'software' | 'updates' | 'about'>('general');
   useEffect(() => {
     const h = (e: Event): void => setTab((e as CustomEvent<'general' | 'software' | 'updates' | 'about'>).detail);
@@ -84,7 +84,7 @@ export const AppSettings = () => {
       </Card>
       <Card title={t('resetSettings')}>
         <p className="text-sm text-muted mb-3">{t('resetSettingsHint')}</p>
-        <button className="btn btn-danger" onClick={() => { if (confirm(t('resetSettingsConfirm'))) void window.aula.fullReset(); }}><RotateCcw size={14} />{t('resetSettings')}</button>
+        <button className="btn btn-danger" onClick={() => { if (confirm(t('resetSettingsConfirm'))) void window.sword.fullReset(); }}><RotateCcw size={14} />{t('resetSettings')}</button>
       </Card>
       <button className="btn btn-ghost self-start" onClick={() => setAdvanced(!advanced)}><ChevronDown size={14} style={{ transform: advanced ? 'rotate(180deg)' : undefined }} />{t('advanced')}</button>
       {advanced && <LogPanel />}

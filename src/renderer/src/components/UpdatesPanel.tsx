@@ -9,8 +9,8 @@ export function UpdatesPanel() {
   const prefs = useStore((s) => s.prefs);
   const save = useStore((s) => s.setPrefs);
   useEffect(() => {
-    const off = window.aula.onUpdate(set);
-    void window.aula.updateState().then(set);
+    const off = window.sword.onUpdate(set);
+    void window.sword.updateState().then(set);
     return off;
   }, []);
   const status = state?.status ?? 'idle';
@@ -21,11 +21,11 @@ export function UpdatesPanel() {
     available: 'Доступна версия ' + state?.latest,
     downloading: 'Загружено ' + state?.progress + '%',
     ready: 'Обновление загружено. Установка начнётся после завершения текущих операций.',
-    installing: 'Устанавливаем обновление и перезапускаем Aula Sword…',
+    installing: 'Устанавливаем обновление и перезапускаем Sword…',
     error: state?.error,
   };
   return (
-    <Card title={'Aula Sword ' + (state?.current ?? '')}>
+    <Card title={'Sword ' + (state?.current ?? '')}>
       <div className="flex items-center justify-between gap-3 mb-4">
         <span className="text-sm" role="status">
           {labels[status]}
@@ -34,8 +34,8 @@ export function UpdatesPanel() {
           className="btn"
           disabled={status === 'checking' || status === 'downloading' || status === 'installing'}
           onClick={() => {
-            if (status === 'ready') window.aula.updateInstall();
-            else void window.aula.updateCheck();
+            if (status === 'ready') window.sword.updateInstall();
+            else void window.sword.updateCheck();
           }}
         >
           <RefreshCw size={15} />

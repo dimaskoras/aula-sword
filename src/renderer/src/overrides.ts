@@ -95,13 +95,13 @@ function syncAll(): void {
 const musicWanted = (): boolean => Object.values(useStore.getState().settings).some((f) => f?.music?.enabled);
 
 export function registerOverrides(): void {
-  window.aula.onDisplayPower((state) => {
+  window.sword.onDisplayPower((state) => {
     if (displayOff === (state === 'off')) return;
     displayOff = state === 'off';
     syncAll();
   });
 
-  window.aula.onMediaPlayback((state) => {
+  window.sword.onMediaPlayback((state) => {
     clearTimeout(stopTimer);
     if (state === 'playing') {
       if (!mediaPlaying) { mediaPlaying = true; syncAll(); }
@@ -111,7 +111,7 @@ export function registerOverrides(): void {
   });
 
   let watching = musicWanted();
-  if (watching) window.aula.setMediaWatch(true);
+  if (watching) window.sword.setMediaWatch(true);
   syncAll();
 
   useStore.subscribe((s, prev) => {
@@ -119,7 +119,7 @@ export function registerOverrides(): void {
     const want = musicWanted();
     if (want !== watching) {
       watching = want;
-      window.aula.setMediaWatch(want);
+      window.sword.setMediaWatch(want);
       if (!want) { clearTimeout(stopTimer); mediaPlaying = false; }
     }
     for (const id of Object.keys(s.settings)) {

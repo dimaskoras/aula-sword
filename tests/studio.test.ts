@@ -18,7 +18,7 @@ it('selects, paints and reassigns via the existing store and saves a profile wit
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   const saveSettings = vi.fn();
-  vi.stubGlobal('aula', { loadScreen: async () => null, saveSettings });
+  vi.stubGlobal('sword', { loadScreen: async () => null, saveSettings });
   const { useStore } = await import('../src/renderer/src/store');
   const { KeyboardView } = await import('../src/renderer/src/components/keyboard/KeyboardView');
   const p = newProfile(model, 'Preview');
@@ -78,12 +78,12 @@ it('selects, paints and reassigns via the existing store and saves a profile wit
     const {queueModelScreen, showModelScreen}=await import('../src/renderer/src/components/keyboard/firstScreen');
     const call=vi.fn().mockResolvedValue(undefined);
     const saveScreen=vi.fn();
-    vi.stubGlobal('aula',{loadScreen:async()=>({name:'Existing GIF'}),saveScreen});
+    vi.stubGlobal('sword',{loadScreen:async()=>({name:'Existing GIF'}),saveScreen});
     useStore.setState({deviceFor:()=>({link:'usb'}) as never,call});
     queueModelScreen(model.id);
     await showModelScreen();
     expect(call).not.toHaveBeenCalled();
-    vi.stubGlobal('aula',{loadScreen:async()=>null,saveScreen});
+    vi.stubGlobal('sword',{loadScreen:async()=>null,saveScreen});
     vi.spyOn(HTMLCanvasElement.prototype,'toDataURL').mockReturnValue('data:image/png;base64,AA==');
     vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue({
       fillRect:vi.fn(),fillText:vi.fn(),getImageData:()=>({data:new Uint8ClampedArray(135*240*4)})

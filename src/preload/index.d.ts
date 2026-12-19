@@ -1,8 +1,8 @@
-import type { AulaApi } from '../shared/ipc';
+import type { SwordApi } from '../shared/ipc';
 
 declare global {
   interface Window {
-    aula: AulaApi;
+    sword: SwordApi;
   }
 }
 

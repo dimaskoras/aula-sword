@@ -23,7 +23,7 @@ export const BatteryCard = ({ modelId }: { modelId: string }) => {
   const [hoverBar, setHoverBar] = useState<number | null>(null);
   /** 30-day line: 0..1 across the chart. */
   const [hoverAt, setHoverAt] = useState<number | null>(null);
-  const load = (): void => { void window.aula.batteryStats(modelId, pack).then(setSt); };
+  const load = (): void => { void window.sword.batteryStats(modelId, pack).then(setSt); };
   useEffect(() => { load(); const i = setInterval(load, 60e3); return () => clearInterval(i); }, [modelId, pack, dev?.battery, dev?.charging, dev?.link]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!st) return null;
 

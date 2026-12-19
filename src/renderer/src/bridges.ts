@@ -30,11 +30,11 @@ async function run(req: CliRequest): Promise<CliResult> {
   const model = modelById(req.modelId);
   if (!model) return fail('Unknown device.');
   if (!s.deviceFor(req.modelId)) return fail(`${model.name} is not connected.`);
-  if (!(s.prefs.knownDevices ?? []).includes(req.modelId)) return fail(`Finish the setup of ${model.name} in Aula Sword first.`);
+  if (!(s.prefs.knownDevices ?? []).includes(req.modelId)) return fail(`Finish the setup of ${model.name} in Sword first.`);
   const file = await s.ensureSettings(req.modelId);
   const device = s.displayName(req.modelId);
   const active = (): ReturnType<typeof current> => current(req.modelId);
-  const osd = (p: Omit<OsdPayload, 'device'>): void => window.aula.showOsd({ device, ...p });
+  const osd = (p: Omit<OsdPayload, 'device'>): void => window.sword.showOsd({ device, ...p });
   const [sub, ...rest] = req.args;
 
   switch (req.cmd) {
@@ -131,9 +131,9 @@ let registered = false;
 export function registerBridges(): void {
   if (registered) return;
   registered = true;
-  window.aula.onLiveLight((l) => useStore.setState((s) => ({ liveLight: { ...s.liveLight, [l.modelId]: { colors: l.colors, at: l.t } } })));
+  window.sword.onLiveLight((l) => useStore.setState((s) => ({ liveLight: { ...s.liveLight, [l.modelId]: { colors: l.colors, at: l.t } } })));
   registerOverrides();
-  window.aula.onHwEvent((e) => {
+  window.sword.onHwEvent((e) => {
     const s = useStore.getState();
     if (!s.settings[e.modelId]) return;
     // temporary lighting is not the user's effect
@@ -160,12 +160,12 @@ export function registerBridges(): void {
       else p.mouse.polling = e.hz;
     }, null);
   });
-  window.aula.onCliRequest((id, req) => {
-    void run(req).catch((e: Error) => fail(e.message)).then((res) => window.aula.cliReply(id, res));
+  window.sword.onCliRequest((id, req) => {
+    void run(req).catch((e: Error) => fail(e.message)).then((res) => window.sword.cliReply(id, res));
   });
-  window.aula.cliReady();
+  window.sword.cliReady();
   // Development screenshot mode: jump to the requested page and tab.
-  window.aula.onDevNavigate((n) => {
+  window.sword.onDevNavigate((n) => {
     const s = useStore.getState();
     // Persist the (default) profiles so other windows such as the tray flyout can read them.
     for (const id of Object.keys(s.settings)) void s.save(id);

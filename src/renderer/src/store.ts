@@ -80,7 +80,7 @@ export const useStore = create<State>((set, get) => ({
   setupModel: null,
 
   async init() {
-    const [devices, prefs, log] = await Promise.all([window.aula.getDevices(), window.aula.loadPrefs(), window.aula.getLog()]);
+    const [devices, prefs, log] = await Promise.all([window.sword.getDevices(), window.sword.loadPrefs(), window.sword.getLog()]);
     const lang: Lang = prefs.language && DICT[prefs.language] ? prefs.language : detectLang(navigator.language);
     set({ devices, prefs: { ...prefs, language: lang }, log: log.slice(-500), ready: true });
     await initTheme();
@@ -96,9 +96,9 @@ export const useStore = create<State>((set, get) => ({
       if (fresh && !get().setupModel && get().prefs.onboarded) set({ setupModel: fresh });
     };
     remember(devices);
-    void window.aula.getBluetooth().then((bluetooth) => set({ bluetooth }));
-    window.aula.onBluetooth((bluetooth) => set({ bluetooth }));
-    window.aula.onDevices((d) => {
+    void window.sword.getBluetooth().then((bluetooth) => set({ bluetooth }));
+    window.sword.onBluetooth((bluetooth) => set({ bluetooth }));
+    window.sword.onDevices((d) => {
       const prev = get().devices;
       set({ devices: d });
       remember(d);
@@ -109,7 +109,7 @@ export const useStore = create<State>((set, get) => ({
         get().toast(`${name} · ${get().t('connected')}`, 'ok');
       }
     });
-    window.aula.onLog((e) => set((s) => ({ log: [...s.log.slice(-999), e] })));
+    window.sword.onLog((e) => set((s) => ({ log: [...s.log.slice(-999), e] })));
   },
 
   select: (modelId) => set({ selectedModel: modelId, page: 'device' }),
@@ -148,8 +148,8 @@ export const useStore = create<State>((set, get) => ({
   forgetDevice(modelId) {
     void get().setPrefs({ knownDevices: (get().prefs.knownDevices ?? []).filter((id) => id !== modelId) });
     set((s) => { const settings = { ...s.settings }; delete settings[modelId]; return { settings, page: 'home' }; });
-    void window.aula.saveSettings(modelId, { profiles: [], activeProfile: '', macros: [] });
-    void window.aula.batteryClear(modelId);
+    void window.sword.saveSettings(modelId, { profiles: [], activeProfile: '', macros: [] });
+    void window.sword.batteryClear(modelId);
   },
   setVariant(modelId, variant) {
     set((s) => ({ settings: { ...s.settings, [modelId]: { ...s.settings[modelId], variant } } }));
@@ -160,14 +160,14 @@ export const useStore = create<State>((set, get) => ({
     const prefs = { ...get().prefs, ...p };
     set({ prefs });
     applyTheme(prefs);
-    await window.aula.savePrefs(prefs);
+    await window.sword.savePrefs(prefs);
   },
 
   async ensureSettings(modelId) {
     const cur = get().settings[modelId];
     if (cur) return cur;
     const model = modelById(modelId)!;
-    let data = await window.aula.loadSettings(modelId);
+    let data = await window.sword.loadSettings(modelId);
     if (!data.profiles?.length) {
       const p = newProfile(model, 'Default');
       data = { profiles: [p], activeProfile: p.id, macros: data.macros ?? [] };
@@ -246,7 +246,7 @@ export const useStore = create<State>((set, get) => ({
 
   async save(modelId) {
     const data = get().settings[modelId];
-    if (data) await window.aula.saveSettings(modelId, data);
+    if (data) await window.sword.saveSettings(modelId, data);
   },
 
   toast(text, kind = 'info') {
@@ -264,7 +264,7 @@ export const useStore = create<State>((set, get) => ({
     const key = `${modelId}:${method}`;
     get().setBusy(key, true);
     try {
-      return (await window.aula.call(dev.key, method, ...args)) as T;
+      return (await window.sword.call(dev.key, method, ...args)) as T;
     } catch (e) {
       get().toast(friendlyError(get().t, (e as Error).message), 'error');
       throw e;
@@ -273,7 +273,7 @@ export const useStore = create<State>((set, get) => ({
     }
   },
 
-  async clearLog() { await window.aula.clearLog(); set({ log: [] }); },
+  async clearLog() { await window.sword.clearLog(); set({ log: [] }); },
 }));
 
 function friendlyError(t: (k: TKey) => string, msg: string): string {

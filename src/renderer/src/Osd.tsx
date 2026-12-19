@@ -13,13 +13,13 @@ export const Osd = () => {
   const [lang, setLang] = useState<Lang>('en');
 
   useEffect(() => {
-    void window.aula.loadPrefs().then((pr) => { setLang(pr.language); applyTheme(pr); });
-    return window.aula.onOsd((payload) => {
+    void window.sword.loadPrefs().then((pr) => { setLang(pr.language); applyTheme(pr); });
+    return window.sword.onOsd((payload) => {
       // upload progress updates in place
       if (!(payload.kind === 'upload' && lastKind.current === 'upload')) setSeq((n) => n + 1);
       lastKind.current = payload.kind;
       setP(payload);
-      void window.aula.loadPrefs().then((pr) => { setLang(pr.language); applyTheme(pr); });
+      void window.sword.loadPrefs().then((pr) => { setLang(pr.language); applyTheme(pr); });
     });
   }, []);
 

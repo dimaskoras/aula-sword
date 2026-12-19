@@ -7,8 +7,10 @@ import { useStore, useT } from '../store';
 
 export const Sidebar = ({gear=[]}:{gear?:Gear[]}) => {
   const t = useT();
+  const ru=useStore(s=>s.prefs.language==='ru');
   const devices = useStore((s) => s.devices);
   const selected = useStore((s) => s.selectedModel);
+  const selectedGear=useStore(s=>s.selectedGear);
   const page = useStore((s) => s.page);
   const select = useStore((s) => s.select);
   const setPage = useStore((s) => s.setPage);
@@ -61,12 +63,20 @@ export const Sidebar = ({gear=[]}:{gear?:Gear[]}) => {
         <HomeIcon size={16} />{t('home')}
       </button>
       <div className="label px-2 pt-3">{t('devices')}</div>
-      {connected.map((m) => <Item key={m.id} id={m.id} name={m.name} brand={m.brand} online />)}
-      {gear.map(d=><GearLink key={d.id} d={d} small />)}
+      {(['keyboard','mouse','headset','other'] as const).map(kind=>{
+        const models=connected.filter(m=>m.kind===kind);
+        const extras=gear.filter(d=>(d.kind??(d.driver==='rk84'?'keyboard':['g403','aj','yjx'].includes(d.driver)?'mouse':['g435','hc','bt'].includes(d.driver)?'headset':'other'))===kind);
+        if(!models.length&&!extras.length)return null;
+        const label=ru?{keyboard:'Клавиатуры',mouse:'Мыши',headset:'Наушники',other:'Другие'}[kind]:{keyboard:'Keyboards',mouse:'Mice',headset:'Headsets',other:'Other'}[kind];
+        return <section key={kind} className="flex flex-col gap-1"><div className="text-xs px-2 text-muted mt-2">{label}</div>
+          {models.map(m=><Item key={m.id} id={m.id} name={m.name} brand={m.brand} online/>)}
+          {extras.map(d=><GearLink key={d.id} d={d} small/>)}
+        </section>;
+      })}
       {!gear.length && !connected.length && !offline.some((m) => bluetooth[m.id]?.connected) && <div className="text-xs text-muted px-2 py-2">{t('noDevices')}</div>}
       {[...offline].sort((a, b) => Number(!!bluetooth[b.id]?.connected) - Number(!!bluetooth[a.id]?.connected)).map((m) => <Item key={m.id} id={m.id} name={m.name} brand={m.brand} online={false} />)}
       <div className="flex-1" />
-      <div className="text-[10px] text-muted px-2 pb-1">{t('deviceImageCredit')}</div>
+      <div className="text-[10px] text-muted px-2 pb-1">{page==='device'?t('deviceImageCredit'):ru?'Изображения продуктов © '+(page==='gear'?(gear.find(d=>d.id===selectedGear)?.brand||gear.find(d=>d.id===selectedGear)?.name.split(' ')[0]||'правообладатели'):'правообладатели'):'Product images © respective owners'}</div>
     </aside>
   );
 };

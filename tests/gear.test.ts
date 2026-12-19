@@ -15,7 +15,7 @@ describe('peripheral discovery', () => {
   it('separates receiver revisions from unsupported interfaces', () => {
     expect(usb(0x0acb, 0xffc0)?.driver).toBe('g435');
     expect(usb(0x0adf, 0xff00)?.driver).toBe('g435');
-    expect(usb(0x0acb, 0xff00)).toBeUndefined();
+    expect(usb(0x0acb, 0xff00)?.driver).toBe('g435');
     expect(usb(0x0ac4, 1)?.name).toContain('G535');
     expect(nativeEq(0x0acb)).toBe(false);
   });

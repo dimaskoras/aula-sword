@@ -11,7 +11,7 @@ export function GearLink({ d, small = false }: { d: Gear; small?: boolean }) {
   const active = useStore((s) => s.page === 'gear' && s.selectedGear === d.id);
   const ru = useStore((s) => s.prefs.language === 'ru');
   const src = photos['../assets/gear/' + d.photo + '.png'] ?? photos['../assets/gear/' + d.photo + '.jpg'];
-  const Icon = d.driver === 'rk84' ? Keyboard : ['aj', 'g403'].includes(d.driver) ? Mouse : Headphones;
+  const Icon = d.kind==='keyboard'||d.driver==='rk84' ? Keyboard : d.kind==='mouse'||['aj','g403','yjx'].includes(d.driver)? Mouse : Headphones;
   return (
     <button
       type="button"

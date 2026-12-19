@@ -448,6 +448,15 @@ export class Aula04Driver implements Driver {
     }
   }
 
+  /** Restore both layers and remove stored macro bindings using the existing firmware commands. */
+  async resetBindings(): Promise<'ack-only'> {
+    await this.setKeymap('base', {});
+    if (this.model.features.fnLayer) await this.setKeymap('fn', {});
+    await this.setMacros([]);
+    // AULA04 has no documented keymap read command.
+    return 'ack-only';
+  }
+
   /** Vendor-style reset: factory key maps, no macros, default effect and settings. */
   async resetKeyboard(): Promise<void> {
     await this.setMacros([]);

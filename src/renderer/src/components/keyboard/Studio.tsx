@@ -52,6 +52,10 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
         return;
       }
       if (!code || e.repeat) return;
+      if(/^F(?:[1-9]|1[0-2])$/.test(e.code) && !(e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable=true]'))){
+        // Keep Chromium F-key navigation from taking focus away from the board.
+        e.preventDefault();
+      }
       press((prev) => {
         const next = new Set(prev);
         if (e.type === 'keydown') next.add(code);

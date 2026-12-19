@@ -81,5 +81,9 @@ export async function g403(port: Pick<HidPort, 'write' | 'nextInput'>, light?: L
   const zones = light.zone === -1 ? [0, 1] : [light.zone];
   if (zones.some((z) => !effects[z]?.includes(effect))) throw Error('Unsupported effect');
   await request(idx, 128, 1, 1);
-  for (const z of zones) await request(idx, 48, z, effects[z].indexOf(effect), ...args);
+  for (const z of zones) {
+    const params=[z,effects[z].indexOf(effect),...args];
+    if(light.persist){while(params.length<13)params.push(0);params[12]=1;}
+    await request(idx,48,...params);
+  }
 }

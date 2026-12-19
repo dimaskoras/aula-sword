@@ -13,7 +13,7 @@ export function useDisplay(id: string, size?: { width: number; height: number })
     canvas.height = size.height;
     const ctx = canvas.getContext('2d')!;
     ctx.fillRect(0, 0, size.width, size.height);
-    void window.aula
+    void window.sword
       .loadScreen(id, 1)
       .then(async (saved) => {
         if (!saved || disposed) return;

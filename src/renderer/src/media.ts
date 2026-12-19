@@ -69,9 +69,9 @@ export function thumbnail(bmp: ImageBitmap, size = 112): string {
 }
 
 export async function addFromFile(): Promise<{ item: LibraryItem; dataUrl: string; frames: DecodedFrame[] } | null> {
-  const r = await window.aula.pickImage();
+  const r = await window.sword.pickImage();
   if (!r) return null;
   const frames = await decodeImage(r.dataUrl);
-  const item = await window.aula.libraryAdd({ name: r.name, dataUrl: r.dataUrl, thumb: thumbnail(frames[0].bitmap), frames: frames.length });
+  const item = await window.sword.libraryAdd({ name: r.name, dataUrl: r.dataUrl, thumb: thumbnail(frames[0].bitmap), frames: frames.length });
   return item ? { item, dataUrl: r.dataUrl, frames } : null;
 }

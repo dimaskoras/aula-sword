@@ -2,18 +2,18 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, Power } from 'lucide-react';
 import { useStore, useT } from '../store';
 
-/** Shown on device pages while an official AULA driver app is running alongside Aula Sword. */
+/** Shown on device pages while an official AULA driver app is running alongside Sword. */
 export const VendorWarning = () => {
   const t = useT();
   const toast = useStore((s) => s.toast);
   const setPrefs = useStore((s) => s.setPrefs);
   const [names, setNames] = useState<string[]>([]);
-  const load = (): Promise<void> => window.aula.vendorStatus().then((s) => setNames(s.running.map((r) => r.name)));
+  const load = (): Promise<void> => window.sword.vendorStatus().then((s) => setNames(s.running.map((r) => r.name)));
   useEffect(() => { void load(); const id = setInterval(() => void load(), 8000); return () => clearInterval(id); }, []);
   const block = async (): Promise<void> => {
-    if (!(await window.aula.vendorSetBlock(true))) return;
+    if (!(await window.sword.vendorSetBlock(true))) return;
     await setPrefs({ blockVendorSoftware: true });
-    const n = await window.aula.vendorKill();
+    const n = await window.sword.vendorKill();
     toast(t('vendorKilled').replace('{n}', String(n)), 'ok');
     void load();
   };

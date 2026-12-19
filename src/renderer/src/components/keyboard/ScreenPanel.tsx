@@ -39,7 +39,7 @@ export const ScreenPanel = ({ modelId }: { modelId: string }) => {
 
   useEffect(() => {
     let alive = true;
-    void window.aula.loadScreen(modelId, SLOT).then(async (st) => {
+    void window.sword.loadScreen(modelId, SLOT).then(async (st) => {
       const frames = st ? await decodeImage(st.dataUrl).catch(() => null) : null;
       if (!alive) return;
       setImg(st && frames ? { name: st.name, dataUrl: st.dataUrl, frames } : null);
@@ -50,7 +50,7 @@ export const ScreenPanel = ({ modelId }: { modelId: string }) => {
     return () => { alive = false; };
   }, [modelId]);
 
-  useEffect(() => window.aula.onProgress((p) => {
+  useEffect(() => window.sword.onProgress((p) => {
     if (normalUpload.current && p.modelId === modelId && p.task === 'screen') setPct(Math.floor((p.done * 100) / p.total));
   }), [modelId]);
 
@@ -120,7 +120,7 @@ export const ScreenPanel = ({ modelId }: { modelId: string }) => {
       normalUpload.current = true;
       await call(modelId, 'uploadScreen', frames, SLOT);
       const stored: StoredScreen = { name: img.name, dataUrl: img.dataUrl, mode, frames: n, thumb: thumbnail(img.frames[0].bitmap), pos };
-      await window.aula.saveScreen(modelId, SLOT, stored);
+      await window.sword.saveScreen(modelId, SLOT, stored);
       setSaved(true);
       toast(t('applied'), 'ok');
     } catch {

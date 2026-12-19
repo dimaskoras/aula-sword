@@ -84,7 +84,7 @@ export interface AppPrefs {
   /** Low-battery notifications and the level (percent) that triggers them. */
   batteryAlerts: boolean;
   batteryThreshold: number;
-  /** Close the official AULA driver apps and disable their autostart while Aula Sword is in use. */
+  /** Close the official AULA driver apps and disable their autostart while Sword is in use. */
   blockVendorSoftware: boolean;
   updateChannel: 'stable' | 'beta';
   updateInterval: 'never' | 'hourly' | '3h' | '12h' | 'daily' | 'weekly' | 'monthly';
@@ -126,7 +126,7 @@ export interface UpdateState {
 
 export const DEFAULT_PREFS: AppPrefs = { language: 'ru', autostart: 'off', minimizeToTray: true, minimizeToTrayOnMinimize: false, theme: 'dark', accent: 'sky', knownDevices: [], userName: '', onboarded: false, batteryAlerts: true, batteryThreshold: 20, blockVendorSoftware: true, updateChannel: 'stable', updateInterval: 'daily', autoDownload: true, batteryStats: false, batteryCare: true, osd: true, osdOnTop: true, osdAllDisplays: false, osdPosition: 'bottom-center', osdDuration: 'normal', restartHotkey: true };
 
-export interface AulaApi {
+export interface SwordApi {
   scanGear(): Promise<import('./gear').Gear[]>;
   controlGear(id: string, action: import('./gear').GearAction): Promise<import('./gear').GearResult>;
   getDevices(): Promise<DeviceStatus[]>;
@@ -188,7 +188,7 @@ export interface AulaApi {
   onMediaPlayback(cb: (state: MediaPlaybackState) => void): () => void;
   /** OSD window only: payload to display. */
   onOsd(cb: (p: OsdPayload) => void): () => void;
-  /** CLI bridge: requests from the `aula` command, answered with cliReply. */
+  /** CLI bridge: requests from the `sword` command, answered with cliReply. */
   onCliRequest(cb: (id: number, req: CliRequest) => void): () => void;
   cliReply(id: number, res: CliResult): void;
   cliReady(): void;

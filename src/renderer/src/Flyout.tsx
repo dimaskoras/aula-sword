@@ -23,7 +23,7 @@ export const Flyout = () => {
 
   const loadSettings = (list: DeviceStatus[]): void => {
     for (const id of new Set(list.map((d) => d.modelId))) {
-      void window.aula.loadSettings(id).then((f) => setSettings((s) => ({ ...s, [id]: f })));
+      void window.sword.loadSettings(id).then((f) => setSettings((s) => ({ ...s, [id]: f })));
     }
   };
 
@@ -36,26 +36,26 @@ export const Flyout = () => {
   ];
 
   useEffect(() => {
-    for (const id of Object.keys(bluetooth)) if (bluetooth[id].connected && !settings[id]) void window.aula.loadSettings(id).then((f) => setSettings((s) => ({ ...s, [id]: f })));
+    for (const id of Object.keys(bluetooth)) if (bluetooth[id].connected && !settings[id]) void window.sword.loadSettings(id).then((f) => setSettings((s) => ({ ...s, [id]: f })));
   }, [bluetooth]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    void window.aula.getBluetooth().then(setBluetooth);
-    const offBt = window.aula.onBluetooth(setBluetooth);
-    void window.aula.getDevices().then((d) => { setDevices(d); loadSettings(d); });
-    const off = window.aula.onDevices((d) => { setDevices(d); loadSettings(d); });
+    void window.sword.getBluetooth().then(setBluetooth);
+    const offBt = window.sword.onBluetooth(setBluetooth);
+    void window.sword.getDevices().then((d) => { setDevices(d); loadSettings(d); });
+    const off = window.sword.onDevices((d) => { setDevices(d); loadSettings(d); });
     const refresh = (): void => {
       if (document.visibilityState !== 'visible') return;
-      void window.aula.loadPrefs().then((p) => { setLang(p.language); applyTheme(p); });
-      void window.aula.getDevices().then((d) => { setDevices(d); loadSettings(d); });
-      void window.aula.getBluetooth().then(setBluetooth);
+      void window.sword.loadPrefs().then((p) => { setLang(p.language); applyTheme(p); });
+      void window.sword.getDevices().then((d) => { setDevices(d); loadSettings(d); });
+      void window.sword.getBluetooth().then(setBluetooth);
     };
     refresh();
-    void window.aula.loadPrefs().then((p) => { setLang(p.language); applyTheme(p); });
+    void window.sword.loadPrefs().then((p) => { setLang(p.language); applyTheme(p); });
     document.addEventListener('visibilitychange', refresh);
-    const offShow = window.aula.onFlyoutRefresh(() => {
-      void window.aula.loadPrefs().then((p) => { setLang(p.language); applyTheme(p); });
-      void window.aula.getDevices().then((d) => { setDevices(d); loadSettings(d); });
+    const offShow = window.sword.onFlyoutRefresh(() => {
+      void window.sword.loadPrefs().then((p) => { setLang(p.language); applyTheme(p); });
+      void window.sword.getDevices().then((d) => { setDevices(d); loadSettings(d); });
     });
     return () => { off(); offShow(); offBt(); document.removeEventListener('visibilitychange', refresh); };
   }, []);
@@ -64,7 +64,7 @@ export const Flyout = () => {
   useLayoutEffect(() => {
     const el = panel.current;
     if (!el) return;
-    const report = (): void => window.aula.flyoutSize(Math.ceil(el.getBoundingClientRect().height) + 16);
+    const report = (): void => window.sword.flyoutSize(Math.ceil(el.getBoundingClientRect().height) + 16);
     report();
     const ro = new ResizeObserver(report);
     ro.observe(el);

@@ -12,6 +12,7 @@ const timers: Record<string, ReturnType<typeof setTimeout>> = {};
 const pending: Record<string, Set<Section>> = {};
 
 const scheduledWrites = new Set<string>();
+const bindingResets = new Set<string>();
 const liveTimers = new Set<string>();
 
 /** Coalesce rapid inputs and keep at most one scheduled write in flight per device. */
@@ -22,7 +23,7 @@ export function schedule(modelId: string, section: Section): void {
 
 function armWrite(modelId: string): void {
   const sections = pending[modelId];
-  if (!sections?.size || scheduledWrites.has(modelId)) return;
+  if (!sections?.size || scheduledWrites.has(modelId) || bindingResets.has(modelId)) return;
   const live = sections.has('lighting') || sections.has('perKey');
   if (timers[modelId] && !live) return;
   if (timers[modelId] && live && liveTimers.has(modelId)) return;
@@ -97,6 +98,34 @@ async function push(modelId: string, sections: Set<Section>): Promise<void> {
     /* already toasted by call() */
   } finally {
     s.setBusy(`${modelId}:sync`, false);
+  }
+}
+
+export async function resetAllBindings(modelId: string): Promise<'verified'|'ack-only'> {
+  if(bindingResets.has(modelId)) throw Error('Reset in progress');
+  bindingResets.add(modelId);
+  clearTimeout(timers[modelId]);
+  delete timers[modelId];
+  liveTimers.delete(modelId);
+  const state=useStore.getState();
+  state.setBusy(modelId+':resetBindings',true);
+  try {
+    while(scheduledWrites.has(modelId))await new Promise(r=>setTimeout(r,20));
+    const file=useStore.getState().settings[modelId];
+    if(!file||!state.deviceFor(modelId))throw Error('Disconnected');
+    const result=await state.call<'verified'|'ack-only'>(modelId,'resetBindings');
+    if(result!=='verified'&&result!=='ack-only')throw Error('Unknown reset result');
+    // Clear stored macros and assignments in every profile so an old profile cannot restore a binding.
+    const profiles=file.profiles.map(p=>p.keyboard?{...p,keyboard:{...p.keyboard,keymap:{},fnKeymap:{}}}:p);
+    useStore.setState(s=>({settings:{...s.settings,[modelId]:{...file,profiles,macros:[]}}}));
+    for(const section of ['keymap','fnKeymap','macros'] as const)pending[modelId]?.delete(section);
+    await state.save(modelId);
+    if(modelId==='s75pro')await state.setPrefs({knob:{}});
+    return result;
+  }finally{
+    state.setBusy(modelId+':resetBindings',false);
+    bindingResets.delete(modelId);
+    armWrite(modelId);
   }
 }
 

@@ -138,6 +138,18 @@ export class G5kbDriver implements Driver {
     });
   }
 
+  async resetBindings(): Promise<'verified'> {
+    await this.setMacros([]);
+    for (const layer of ['base', 'fn'] as const) {
+      if(layer==='fn'&&!this.model.features.fnLayer) continue;
+      await this.setKeymap(layer,{});
+      const expected=P.matrixBlock(this.keys,{},new Map(),128,F75_EXTRA);
+      const actual=await this.port.exclusive(()=>this.read(P.CMD.MATRIX, layer==='fn'?1:0,expected.length));
+      if(!Buffer.from(actual).equals(Buffer.from(expected)))throw new Error('Keymap read-back mismatch');
+    }
+    return 'verified';
+  }
+
   /** Restores the factory configuration (the vendor's "reset keyboard"). */
   resetKeyboard(): Promise<void> {
     return this.port.exclusive(() => this.write(P.CMD.RESET, 0, Uint8Array.of(1)));

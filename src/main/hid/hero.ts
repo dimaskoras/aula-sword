@@ -88,9 +88,19 @@ export async function hero(
   async function read() {
     const chunks: Buffer[] = [];
     for (let i = 0; i < 256; i += 16) chunks.push(await q(idx, 80, 0, 1, 0, i));
-    return checkSector(Buffer.concat(chunks));
+    const block = checkSector(Buffer.concat(chunks));
+    const stages = Array.from({ length: 5 }, (_, i) => block.readUInt16LE(3 + i * 2));
+    const valid = stages.filter(Boolean).length;
+    if (!valid || stages.some((v, i) => (i < valid ? !isDpi(v) : v !== 0)))
+      throw Error('Invalid DPI stages in read-back');
+    return block;
   }
-  let b = await read();
+  let b: Buffer;
+  try {
+    b = await read();
+  } catch {
+    b = await read();
+  }
   if (a.save || a.restore) {
     if ((await q(idx, 32))[0] !== 1) throw Error('Onboard mode required');
     const backup = join(dir, 'G403-before.bin');

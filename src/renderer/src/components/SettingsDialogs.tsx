@@ -14,7 +14,7 @@ export const NotificationSettings = ({ onClose }: { onClose: () => void }) => {
     { value: 'bottom-left', label: t('posBottomLeft') }, { value: 'bottom-center', label: t('posBottomCenter') }, { value: 'bottom-right', label: t('posBottomRight') },
   ];
   const durations: { value: AppPrefs['osdDuration']; label: string }[] = [{ value: 'short', label: t('durShort') }, { value: 'normal', label: t('durNormal') }, { value: 'long', label: t('durLong') }];
-  const preview = (): void => window.aula.showOsd({ device: 'Aula Sword', kind: 'dpi', value: '1600', unit: 'DPI', stage: 1, count: 4 });
+  const preview = (): void => window.sword.showOsd({ device: 'Sword', kind: 'dpi', value: '1600', unit: 'DPI', stage: 1, count: 4 });
 
   return (
     <Modal title={t('notifTitle')} onClose={onClose}>
@@ -43,10 +43,10 @@ export const NotificationSettings = ({ onClose }: { onClose: () => void }) => {
 export const BackupSettings = ({ onClose }: { onClose: () => void }) => {
   const t = useT();
   const toast = useStore((s) => s.toast);
-  const backup = async (): Promise<void> => { if (await window.aula.backup()) toast(t('backupSaved'), 'ok'); };
+  const backup = async (): Promise<void> => { if (await window.sword.backup()) toast(t('backupSaved'), 'ok'); };
   const restore = async (): Promise<void> => {
     if (!confirm(t('backupRestoreConfirm'))) return;
-    if ((await window.aula.restore()) === 'invalid') toast(t('backupInvalid'), 'error');
+    if ((await window.sword.restore()) === 'invalid') toast(t('backupInvalid'), 'error');
   };
 
   return (
@@ -63,7 +63,7 @@ export const BackupSettings = ({ onClose }: { onClose: () => void }) => {
           <button className="btn shrink-0" onClick={() => void restore()}><Upload size={14} />{t('backupRestore')}</button>
         </div>
       </OptionRow>
-      <button className="btn btn-ghost self-start mt-1" onClick={() => void window.aula.openFolder('backups')}><FolderOpen size={14} />{t('folderBackups')}</button>
+      <button className="btn btn-ghost self-start mt-1" onClick={() => void window.sword.openFolder('backups')}><FolderOpen size={14} />{t('folderBackups')}</button>
     </Modal>
   );
 };

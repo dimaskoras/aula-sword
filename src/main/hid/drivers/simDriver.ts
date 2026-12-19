@@ -17,6 +17,7 @@ export class SimDriver implements Driver {
   }
   async call(method: string, args: unknown[]): Promise<unknown> {
     this.ctx.log('→', `sim ${method}(${JSON.stringify(args).slice(0, 120)})`);
+    if(method==='resetBindings')return 'verified';
     if (method === 'readAll' || method === 'readLighting' || method === 'readSettings' || method === 'readUserLight') return null;
     return undefined;
   }

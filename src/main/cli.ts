@@ -1,7 +1,7 @@
 // Command-line control (`aula …`), in the spirit of Legion Toolkit's llt.exe.
 //
-// The running app listens on a per-user named pipe; the thin `aula` script (resources/cli/aula.js,
-// launched by resources/bin/aula.cmd) sends one JSON request per invocation and prints the reply.
+// The running app listens on a per-user named pipe; the thin `aula` script (resources/cli/sword.js,
+// launched by resources/bin/sword.cmd) sends one JSON request per invocation and prints the reply.
 // Read-only commands are answered here; anything that changes a profile is forwarded to the renderer,
 // which owns the profiles, so the UI, the saved files and the device always stay in sync.
 import net from 'node:net';
@@ -13,7 +13,7 @@ import type { CliRequest, CliResult } from '@shared/ipc';
 
 export const pipeName = (): string => {
   const user = os.userInfo().username.replace(/[^A-Za-z0-9_-]/g, '_');
-  return process.platform === 'win32' ? `\\\\.\\pipe\\aula-sword-${user}` : join(os.tmpdir(), `aula-sword-${user}.sock`);
+  return process.platform === 'win32' ? `\\\\.\\pipe\\sword-${user}` : join(os.tmpdir(), `sword-${user}.sock`);
 };
 
 export interface CliContext {
@@ -25,7 +25,7 @@ export interface CliContext {
   forward(req: CliRequest): Promise<CliResult>;
 }
 
-const HELP = `Aula Sword command-line control
+const HELP = `Sword command-line control
 
 Usage: aula <command> [arguments] [-d <device>]
 
@@ -40,7 +40,7 @@ Usage: aula <command> [arguments] [-d <device>]
   light list                 List the keyboard's effects
   brightness <n>             Set the keyboard lighting brightness
   osd on|off                 Turn the on-screen display on or off
-  show | hide                Show or hide the Aula Sword window
+  show | hide                Show or hide the Sword window
   version                    Print the app version
 
 -d, --device <id|name>       Pick a device when several are connected (s75pro, sc900, f75 …)`;
@@ -106,7 +106,7 @@ export async function handle(ctx: CliContext, argv: string[]): Promise<CliResult
   const statuses = ctx.statuses();
   switch (cmd) {
     case 'help': return { ok: true, out: HELP };
-    case 'version': return { ok: true, out: `Aula Sword ${ctx.version()}` };
+    case 'version': return { ok: true, out: `Sword ${ctx.version()}` };
     case 'status': case 'devices': case 'list': return status(statuses, opts.json === 'true');
     case 'show': ctx.showWindow(); return { ok: true, out: 'Window shown.' };
     case 'hide': ctx.hideWindow(); return { ok: true, out: 'Window hidden.' };
@@ -117,7 +117,7 @@ export async function handle(ctx: CliContext, argv: string[]): Promise<CliResult
     }
   }
   const kind = cmd === 'dpi' || cmd === 'polling' ? 'mouse' : cmd === 'light' || cmd === 'brightness' ? 'keyboard' : cmd === 'profile' ? undefined : null;
-  if (kind === null) return { ok: false, out: `Unknown command "${cmd}". Run "aula help".` };
+  if (kind === null) return { ok: false, out: `Unknown command "${cmd}". Run "sword help".` };
   const target = resolve(statuses, device, kind);
   if ('error' in target) return { ok: false, out: target.error };
   return ctx.forward({ cmd, modelId: target.modelId, args, opts });

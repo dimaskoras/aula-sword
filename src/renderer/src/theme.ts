@@ -16,7 +16,7 @@ let mediaBound = false;
 let systemAccent = '#0078d4';
 
 export async function initTheme(): Promise<void> {
-  systemAccent = (await window.aula.systemAccent().catch(() => null)) ?? systemAccent;
+  systemAccent = (await window.sword.systemAccent().catch(() => null)) ?? systemAccent;
 }
 
 const lighten = (hex: string, amt = 0.22): string => {

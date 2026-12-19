@@ -8,7 +8,7 @@ it('recognizes the official S75 driver without targeting other utilities',()=>{
  expect(isOfficialDriver('DeviceDriver','C:/Program Files (x86)/S75Pro/DeviceDriver.exe')).toBe(true);
  expect(isOfficialDriver('DeviceDriver','C:/AnotherApp/DeviceDriver.exe')).toBe(false);
  expect(isOfficialDriver('KeyboardDriver',null)).toBe(false);
- expect(isOfficialDriver('Aula Sword','D:/Aula Sword/Aula Sword.exe')).toBe(false);
+ expect(isOfficialDriver('Sword','D:/Sword/Sword.exe')).toBe(false);
  expect(isOfficialDriver('Aula Hub',null)).toBe(true);
 });
 it('defaults to no sleep and stable updates',()=>{

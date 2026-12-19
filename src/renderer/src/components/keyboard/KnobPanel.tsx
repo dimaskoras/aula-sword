@@ -40,7 +40,7 @@ export function KnobPanel({macros}: {macros: Macro[]}) {
       kinds={['default','media','key','shortcut','mouse','macro','disable']}
       macroModes={['Play once','Repeat N times']} showIcons />
     <p className="text-xs text-muted mt-4">
-      Назначения действуют по USB и 2,4 ГГц, пока Aula Sword работает, в том числе в трее. Отключи те же привязки в Media AHK.
+      Назначения действуют по USB и 2,4 ГГц, пока Sword работает, в том числе в трее. Отключи те же привязки в Media AHK.
     </p>
   </Card>;
 }

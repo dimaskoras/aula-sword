@@ -19,7 +19,7 @@ export const LibraryGrid = ({ selectedId, onPick, disabled, bare }: { selectedId
   const enter = async (it: LibraryItem): Promise<void> => {
     under.current = it.id;
     if (it.frames < 2) return;
-    const src = playing.get(it.id) ?? await window.aula.libraryGet(it.id);
+    const src = playing.get(it.id) ?? await window.sword.libraryGet(it.id);
     if (!src) return;
     playing.set(it.id, src);
     if (under.current === it.id) setHover({ id: it.id, src }); // mouse may have left already
@@ -28,7 +28,7 @@ export const LibraryGrid = ({ selectedId, onPick, disabled, bare }: { selectedId
     if (under.current === it.id) under.current = null;
     setHover((h) => (h?.id === it.id ? null : h));
   };
-  const load = (): Promise<void> => window.aula.libraryList().then(setItems);
+  const load = (): Promise<void> => window.sword.libraryList().then(setItems);
   useEffect(() => { void load(); }, []);
 
   const add = async (): Promise<void> => {
@@ -40,11 +40,11 @@ export const LibraryGrid = ({ selectedId, onPick, disabled, bare }: { selectedId
     } catch (e) { toast((e as Error).message, 'error'); }
   };
   const pick = async (item: LibraryItem): Promise<void> => {
-    const dataUrl = await window.aula.libraryGet(item.id);
+    const dataUrl = await window.sword.libraryGet(item.id);
     if (dataUrl) onPick({ item, dataUrl });
   };
   const remove = async (item: LibraryItem): Promise<void> => {
-    await window.aula.libraryDelete(item.id);
+    await window.sword.libraryDelete(item.id);
     await load();
   };
 

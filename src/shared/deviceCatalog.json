@@ -1,0 +1,658 @@
+{
+  "models": [
+    {
+      "vid": 1008,
+      "pid": 1686,
+      "name": "HyperX Cloud II Wireless",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "battery_status",
+        "inactive_time"
+      ]
+    },
+    {
+      "vid": 1008,
+      "pid": 395,
+      "name": "HyperX Cloud II Wireless",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "battery_status",
+        "inactive_time"
+      ]
+    },
+    {
+      "vid": 1008,
+      "pid": 2205,
+      "name": "HyperX Cloud 3",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone"
+      ]
+    },
+    {
+      "vid": 1008,
+      "pid": 972,
+      "name": "HyperX Cloud 3",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone"
+      ]
+    },
+    {
+      "vid": 1008,
+      "pid": 716,
+      "name": "HyperX Cloud III S Wireless",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "battery_status",
+        "sidetone",
+        "inactive_time",
+        "equalizer"
+      ]
+    },
+    {
+      "vid": 1008,
+      "pid": 2238,
+      "name": "HyperX Cloud Alpha 2 Wireless",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "battery_status",
+        "sidetone",
+        "chatmix_status",
+        "equalizer_preset"
+      ]
+    },
+    {
+      "vid": 2385,
+      "pid": 5869,
+      "name": "HyperX Cloud Alpha S",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "chatmix_status",
+        "microphone_mute_status"
+      ]
+    },
+    {
+      "vid": 1008,
+      "pid": 2445,
+      "name": "HyperX Cloud Alpha Wireless",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "battery_status",
+        "inactive_time",
+        "sidetone",
+        "voice_prompts"
+      ]
+    },
+    {
+      "vid": 2385,
+      "pid": 5828,
+      "name": "HyperX Cloud Flight Wireless",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "battery_status"
+      ]
+    },
+    {
+      "vid": 2385,
+      "pid": 5923,
+      "name": "HyperX Cloud Flight Wireless",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "battery_status"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 4787,
+      "name": "SteelSeries Arctis (1/7X/7P) Wireless",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "inactive_time"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 4790,
+      "name": "SteelSeries Arctis (1/7X/7P) Wireless",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "inactive_time"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 4823,
+      "name": "SteelSeries Arctis (1/7X/7P) Wireless",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "inactive_time"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 4821,
+      "name": "SteelSeries Arctis (1/7X/7P) Wireless",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "inactive_time"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 4704,
+      "name": "SteelSeries Arctis (7/Pro)",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "inactive_time",
+        "chatmix_status",
+        "lights"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 4781,
+      "name": "SteelSeries Arctis (7/Pro)",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "inactive_time",
+        "chatmix_status",
+        "lights"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 4690,
+      "name": "SteelSeries Arctis (7/Pro)",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "inactive_time",
+        "chatmix_status",
+        "lights"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 4736,
+      "name": "SteelSeries Arctis (7/Pro)",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "inactive_time",
+        "chatmix_status",
+        "lights"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 8718,
+      "name": "SteelSeries Arctis 7+",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "chatmix_status",
+        "inactive_time",
+        "equalizer",
+        "equalizer_preset"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 8722,
+      "name": "SteelSeries Arctis 7+",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "chatmix_status",
+        "inactive_time",
+        "equalizer",
+        "equalizer_preset"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 8726,
+      "name": "SteelSeries Arctis 7+",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "chatmix_status",
+        "inactive_time",
+        "equalizer",
+        "equalizer_preset"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 8758,
+      "name": "SteelSeries Arctis 7+",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "chatmix_status",
+        "inactive_time",
+        "equalizer",
+        "equalizer_preset"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 4802,
+      "name": "SteelSeries Arctis 9",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "inactive_time",
+        "chatmix_status"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 4804,
+      "name": "SteelSeries Arctis 9",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "inactive_time",
+        "chatmix_status"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 8970,
+      "name": "SteelSeries Arctis GameBuds",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "battery_status"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 4844,
+      "name": "SteelSeries Arctis Nova 3",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "equalizer_preset",
+        "equalizer",
+        "microphone_mute_led_brightness",
+        "microphone_volume"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 8809,
+      "name": "SteelSeries Arctis Nova 3P Wireless",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "inactive_time",
+        "microphone_volume",
+        "battery_status",
+        "equalizer",
+        "equalizer_preset",
+        "parametric_equalizer"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 8813,
+      "name": "SteelSeries Arctis Nova 3P Wireless",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "inactive_time",
+        "microphone_volume",
+        "battery_status",
+        "equalizer",
+        "equalizer_preset",
+        "parametric_equalizer"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 8754,
+      "name": "SteelSeries Arctis Nova (5/5X)",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "chatmix_status",
+        "microphone_mute_led_brightness",
+        "microphone_volume",
+        "inactive_time",
+        "volume_limiter",
+        "equalizer_preset",
+        "equalizer",
+        "parametric_equalizer"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 8787,
+      "name": "SteelSeries Arctis Nova (5/5X)",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "chatmix_status",
+        "microphone_mute_led_brightness",
+        "microphone_volume",
+        "inactive_time",
+        "volume_limiter",
+        "equalizer_preset",
+        "equalizer",
+        "parametric_equalizer"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 8706,
+      "name": "SteelSeries Arctis Nova 7",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": []
+    },
+    {
+      "vid": 4152,
+      "pid": 8865,
+      "name": "SteelSeries Arctis Nova 7",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": []
+    },
+    {
+      "vid": 4152,
+      "pid": 8830,
+      "name": "SteelSeries Arctis Nova 7",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": []
+    },
+    {
+      "vid": 4152,
+      "pid": 8710,
+      "name": "SteelSeries Arctis Nova 7",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": []
+    },
+    {
+      "vid": 4152,
+      "pid": 8792,
+      "name": "SteelSeries Arctis Nova 7",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": []
+    },
+    {
+      "vid": 4152,
+      "pid": 8862,
+      "name": "SteelSeries Arctis Nova 7",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": []
+    },
+    {
+      "vid": 4152,
+      "pid": 8877,
+      "name": "SteelSeries Arctis Nova 7",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": []
+    },
+    {
+      "vid": 4152,
+      "pid": 8762,
+      "name": "SteelSeries Arctis Nova 7",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": []
+    },
+    {
+      "vid": 4152,
+      "pid": 8873,
+      "name": "SteelSeries Arctis Nova 7",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": []
+    },
+    {
+      "vid": 4152,
+      "pid": 8826,
+      "name": "SteelSeries Arctis Nova 7",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": []
+    },
+    {
+      "vid": 4152,
+      "pid": 8868,
+      "name": "SteelSeries Arctis Nova 7",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": []
+    },
+    {
+      "vid": 4152,
+      "pid": 8869,
+      "name": "SteelSeries Arctis Nova 7",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": []
+    },
+    {
+      "vid": 4152,
+      "pid": 8848,
+      "name": "SteelSeries Arctis Nova Pro Omni",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 4832,
+      "name": "SteelSeries Arctis Nova Pro Wireless",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "lights",
+        "inactive_time",
+        "equalizer",
+        "equalizer_preset"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 4837,
+      "name": "SteelSeries Arctis Nova Pro Wireless",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "lights",
+        "inactive_time",
+        "equalizer",
+        "equalizer_preset"
+      ]
+    },
+    {
+      "vid": 4152,
+      "pid": 4752,
+      "name": "SteelSeries Arctis Pro Wireless",
+      "driver": "hc",
+      "kind": "headset",
+      "capabilities": [
+        "sidetone",
+        "battery_status",
+        "inactive_time"
+      ]
+    },
+    {
+      "vid": 43172,
+      "pid": 8789,
+      "name": "AJAZZ NACODEX AJ139 V2 MC",
+      "driver": "yjx",
+      "kind": "mouse",
+      "photo": "aj139",
+      "usagePage": 65281
+    },
+    {
+      "vid": 43173,
+      "pid": 8789,
+      "name": "AJAZZ NACODEX AJ139 V2 MC",
+      "driver": "yjx",
+      "kind": "mouse",
+      "photo": "aj139",
+      "usagePage": 65281
+    },
+    {
+      "vid": 1133,
+      "pid": 2763,
+      "name": "Logitech G435",
+      "driver": "g435",
+      "kind": "headset",
+      "photo": "g435",
+      "capabilities": [
+        "battery_status",
+        "windows_audio"
+      ]
+    },
+    {
+      "vid": 1133,
+      "pid": 2783,
+      "name": "Logitech G435",
+      "driver": "g435",
+      "kind": "headset",
+      "photo": "g435",
+      "capabilities": [
+        "battery_status",
+        "windows_audio"
+      ]
+    },
+    {
+      "vid": 1133,
+      "pid": 49295,
+      "name": "Logitech G403 HERO",
+      "driver": "g403",
+      "kind": "mouse",
+      "photo": "g403",
+      "usagePage": 65280,
+      "usage": 2
+    },
+    {
+      "vid": 6493,
+      "pid": 8289,
+      "name": "Dark Project KD3B V2",
+      "driver": "generic",
+      "kind": "keyboard"
+    }
+  ],
+  "brands": [
+    "Logitech",
+    "SteelSeries",
+    "HyperX",
+    "Razer",
+    "Corsair",
+    "AJAZZ",
+    "NACODEX",
+    "AULA",
+    "Royal Kludge",
+    "Dark Project",
+    "Redragon",
+    "Glorious",
+    "ASUS",
+    "MSI",
+    "Cooler Master",
+    "Keychron",
+    "Wooting",
+    "Zowie",
+    "Roccat",
+    "Endgame Gear",
+    "Pulsar",
+    "Lamzu",
+    "Xtrfy",
+    "Cougar",
+    "A4Tech",
+    "Bloody",
+    "Genesis",
+    "Trust",
+    "Mad Catz",
+    "Akko",
+    "Ducky",
+    "Varmilo",
+    "Epomaker",
+    "Madlions",
+    "Attack Shark",
+    "Machenike",
+    "Dareu",
+    "Zet Gaming",
+    "Defender",
+    "Ardor"
+  ],
+  "vendorNames": {
+    "1133": "Logitech",
+    "4152": "SteelSeries",
+    "2385": "HyperX",
+    "5426": "Razer",
+    "6940": "Corsair"
+  }
+}

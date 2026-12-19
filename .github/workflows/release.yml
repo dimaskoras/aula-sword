@@ -33,6 +33,6 @@ jobs:
           $last = gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName'
           if ($LASTEXITCODE) { throw 'Cannot list releases' }
           if ($last -and [version]$last.TrimStart('v') -ge [version]$v) { exit 0 }
-          $exe="release/Aula-Sword-Setup-$v.exe"
+          $exe="release/Sword-Setup-$v.exe"
           if (!(Test-Path $exe) -or !(Test-Path release/latest.yml)) { throw 'Incomplete release' }
-          gh release create "v$v" $exe "$exe.blockmap" release/latest.yml --target "$env:GITHUB_SHA" --title "Aula Sword $v" --generate-notes --latest
+          gh release create "v$v" $exe "$exe.blockmap" release/latest.yml --target "$env:GITHUB_SHA" --title "Sword $v" --generate-notes --latest

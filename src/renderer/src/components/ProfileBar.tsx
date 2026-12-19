@@ -19,7 +19,7 @@ export const ProfileBar = ({ modelId }: { modelId: string }) => {
   const commitRename = (): void => { if (name.trim()) s.renameProfile(modelId, active.id, name.trim()); setRenaming(false); };
 
   const doImport = async (): Promise<void> => {
-    const r = await window.aula.importJson();
+    const r = await window.sword.importJson();
     if (!r) return;
     const d = r.data as Profile | DeviceSettingsFile;
     if ('profiles' in d) s.replaceSettings(modelId, d);
@@ -43,7 +43,7 @@ export const ProfileBar = ({ modelId }: { modelId: string }) => {
       <button className="btn btn-ghost btn-icon" title={t('duplicate')} onClick={() => s.duplicateProfile(modelId, active.id)}><Copy size={15} /></button>
       <button className="btn btn-ghost btn-icon" title={t('delete')} disabled={file.profiles.length <= 1} onClick={() => { if (confirm(t('confirmDelete'))) s.removeProfile(modelId, active.id); }}><Trash2 size={15} /></button>
       <span className="w-px h-5 mx-1" style={{ background: 'var(--color-line)' }} />
-      <button className="btn btn-ghost btn-sm" onClick={() => void window.aula.exportJson(`${model.name}-${active.name}`, active)}><Download size={14} />{t('export')}</button>
+      <button className="btn btn-ghost btn-sm" onClick={() => void window.sword.exportJson(`${model.name}-${active.name}`, active)}><Download size={14} />{t('export')}</button>
       <button className="btn btn-ghost btn-sm" onClick={() => void doImport()}><Upload size={14} />{t('import')}</button>
       <div className="flex-1" />
     </div>

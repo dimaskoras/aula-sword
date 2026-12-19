@@ -17,7 +17,7 @@ const L: Record<string, typeof en> = { en, tr, ru, zh, uk, vi, pt, es, de, fr };
 const tx = (k: keyof typeof en): string => (L[prefs?.language] ?? en)[k] ?? en[k];
 import type { DeviceStatus } from '@shared/types';
 import { join } from 'node:path';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
 import { CH, type AppPrefs } from '@shared/ipc';
 import type { DeviceSettingsFile } from '@shared/types';
@@ -144,7 +144,7 @@ function checkBatteryCare(): void {
 // Ctrl+Alt+Shift+A restarts the app, for when something hangs.
 const RESTART_KEYS = 'Control+Alt+Shift+A';
 function restartApp(): void {
-  showOsd({ device: 'Aula Sword', kind: 'restart', value: tx('restarting') });
+  showOsd({ device: 'Sword', kind: 'restart', value: tx('restarting') });
   setTimeout(() => {
     const args = process.argv.slice(1).filter((a) => a !== '--hidden' && a !== '--delayed');
     if (!mainWindow()?.isVisible()) args.push('--hidden');
@@ -410,13 +410,13 @@ function registerIpc(): void {
   ipcMain.handle(CH.APP_BACKUP, async () => {
     const dir = join(app.getPath('userData'), 'backups');
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-    const r = await dialog.showSaveDialog(win!, { defaultPath: join(dir, `aula-toolkit-backup-${new Date().toISOString().slice(0, 10)}.json`), filters: [{ name: 'Aula Sword backup', extensions: ['json'] }] });
+    const r = await dialog.showSaveDialog(win!, { defaultPath: join(dir, `aula-toolkit-backup-${new Date().toISOString().slice(0, 10)}.json`), filters: [{ name: 'Sword backup', extensions: ['json'] }] });
     if (r.canceled || !r.filePath) return false;
     writeFileSync(r.filePath, JSON.stringify(createBackup(app.getVersion()), null, 2), 'utf8');
     return true;
   });
   ipcMain.handle(CH.APP_RESTORE, async () => {
-    const r = await dialog.showOpenDialog(win!, { defaultPath: join(app.getPath('userData'), 'backups'), filters: [{ name: 'Aula Sword backup', extensions: ['json'] }], properties: ['openFile'] });
+    const r = await dialog.showOpenDialog(win!, { defaultPath: join(app.getPath('userData'), 'backups'), filters: [{ name: 'Sword backup', extensions: ['json'] }], properties: ['openFile'] });
     if (r.canceled || !r.filePaths[0]) return 'canceled';
     let data: unknown;
     try { data = JSON.parse(readFileSync(r.filePaths[0], 'utf8')); } catch { return 'invalid'; }
@@ -434,7 +434,7 @@ function registerIpc(): void {
     await shell.openPath(dir);
   });
   ipcMain.handle(CH.APP_ACCENT, () => { try { const c = systemPreferences.getAccentColor(); return c ? `#${c.slice(0, 6)}` : null; } catch { return null; } });
-  ipcMain.handle(CH.APP_BUILD_INFO, () => ({ version: app.getVersion(), build: BUILD_STAMP, electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node, cliPath: app.isPackaged ? join(process.resourcesPath, 'bin', 'aula.cmd') : join(app.getAppPath(), 'resources', 'cli', 'aula.js') }));
+  ipcMain.handle(CH.APP_BUILD_INFO, () => ({ version: app.getVersion(), build: BUILD_STAMP, electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node, cliPath: app.isPackaged ? join(process.resourcesPath, 'bin', 'sword.cmd') : join(app.getAppPath(), 'resources', 'cli', 'sword.js') }));
   ipcMain.handle(CH.UPDATE_CHECK, () => updater.check());
   ipcMain.handle(CH.UPDATE_DOWNLOAD, () => updater.download());
   ipcMain.on(CH.UPDATE_INSTALL, () => updater.install());
@@ -447,13 +447,13 @@ function registerIpc(): void {
     return true;
   });
   ipcMain.handle(CH.APP_EXPORT_JSON, async (_e, name: string, data: unknown) => {
-    const r = await dialog.showSaveDialog(win!, { defaultPath: `${name}.aulaprofile.json`, filters: [{ name: 'Aula Sword profile', extensions: ['json'] }] });
+    const r = await dialog.showSaveDialog(win!, { defaultPath: `${name}.aulaprofile.json`, filters: [{ name: 'Sword profile', extensions: ['json'] }] });
     if (r.canceled || !r.filePath) return false;
     writeFileSync(r.filePath, JSON.stringify(data, null, 2), 'utf8');
     return true;
   });
   ipcMain.handle(CH.APP_IMPORT_JSON, async () => {
-    const r = await dialog.showOpenDialog(win!, { filters: [{ name: 'Aula Sword profile', extensions: ['json'] }], properties: ['openFile'] });
+    const r = await dialog.showOpenDialog(win!, { filters: [{ name: 'Sword profile', extensions: ['json'] }], properties: ['openFile'] });
     if (r.canceled || !r.filePaths[0]) return null;
     return { name: r.filePaths[0], data: JSON.parse(readFileSync(r.filePaths[0], 'utf8')) };
   });
@@ -575,12 +575,12 @@ function registerIpc(): void {
   const forward = (req: CliRequest): Promise<CliResult> => new Promise((resolve) => {
     const send = (): void => {
       const id = ++cliSeq;
-      const timer = setTimeout(() => { cliPending.delete(id); resolve({ ok: false, out: 'Aula Sword did not answer in time.' }); }, 15_000);
+      const timer = setTimeout(() => { cliPending.delete(id); resolve({ ok: false, out: 'Sword did not answer in time.' }); }, 15_000);
       cliPending.set(id, (r) => { clearTimeout(timer); resolve(r); });
       mainWindow()?.webContents.send(CH.CLI_REQUEST, id, req);
     };
     const target = mainWindow();
-    if (!target) { resolve({ ok: false, out: 'Open Aula Sword to control the device.' }); return; }
+    if (!target) { resolve({ ok: false, out: 'Open Sword to control the device.' }); return; }
     if (cliOwner === target.webContents) send();
     else cliWaiting.push(send);
   });
@@ -605,14 +605,24 @@ function registerIpc(): void {
 
 // Optional isolated profile (used by the screenshot script); must be set before the instance lock.
 // Preserve the legacy settings location on upgrades without copying profiles or screen files.
-const legacyData = join(app.getPath('appData'), 'slama AULA S75 Pro');
-const swordData = join(app.getPath('appData'), 'Aula Sword');
-app.setPath('userData', process.env.AULA_USER_DATA || (!existsSync(join(swordData,'settings','prefs.json')) && existsSync(join(legacyData,'settings','prefs.json')) ? legacyData : swordData));
+const swordData = join(app.getPath('appData'), 'Sword');
+const previousData = ['Aula Sword','slama AULA S75 Pro'].map(name=>join(app.getPath('appData'),name))
+  .find(path=>existsSync(join(path,'settings','prefs.json')));
+if(!process.env.AULA_USER_DATA && previousData && !existsSync(join(swordData,'settings','prefs.json'))){
+  try{
+    mkdirSync(swordData,{recursive:true});
+    for(const entry of ['settings','battery','logs','screen','library','backups','equalizers','Local Storage']){
+      const source=join(previousData,entry),target=join(swordData,entry);
+      if(existsSync(source)&&!existsSync(target))cpSync(source,target,{recursive:true,errorOnExist:true,force:false});
+    }
+  }catch{ /* Keep the previous data available if migration cannot finish. */ }
+}
+app.setPath('userData',process.env.AULA_USER_DATA||(!existsSync(join(swordData,'settings','prefs.json'))&&previousData?previousData:swordData));
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
-} else if (process.argv.includes('--prepare-aula-sword')) {
+} else if (process.argv.includes('--prepare-sword')) {
   app.whenReady().then(async()=>{
     prefs=loadPrefs();
     await applyVendorBlock();
@@ -622,7 +632,7 @@ if (!gotLock) {
   app.on('second-instance', showMainWindow);
 
   app.whenReady().then(() => {
-    electronApp.setAppUserModelId('io.github.dimaskoras.aulasword');
+    electronApp.setAppUserModelId('io.github.dimaskoras.sword');
     prefs = loadPrefs();
     applyOsdPrefs(prefs);
     applyAutostart(prefs);

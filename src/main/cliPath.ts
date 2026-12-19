@@ -1,4 +1,4 @@
-// Puts the `aula` command (resources\bin) on the user's PATH, so it works from any terminal opened
+// Puts the `sword` command (resources\bin) on the user's PATH, so it works from any terminal opened
 // afterwards. Installed builds only: the portable one has no fixed place. The uninstaller takes it off
 // again (resources/installer.nsh). User PATH, so no administrator rights.
 import { execFile } from 'node:child_process';
