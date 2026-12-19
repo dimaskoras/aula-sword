@@ -51,7 +51,7 @@ export default function App() {
     <div className="h-full flex flex-col hero-bg">
       <TitleBar />
       {ready && !onboarded && <Onboarding />}
-      {ready && onboarded && setupModel && <DeviceSetup modelId={setupModel} />}
+      {ready && onboarded && setupModel && <DeviceSetup key={setupModel} modelId={setupModel} />}
       <div className="flex-1 flex min-h-0 relative">
         <VendorWarning />
         <Sidebar gear={gear} />

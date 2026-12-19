@@ -253,6 +253,7 @@ export async function scanGear(): Promise<Gear[]> {
           const known = [...catalog.models, ...additionalModels];
           bluetooth = rows.flatMap(({ name, battery, link }, i): Gear[] => {
             const keyboard = aulaKeyboard(name);
+            if (keyboard?.photo === 'aula-f75max' && link === 'Bluetooth') return [];
             if (keyboard && link === 'Bluetooth') return [{
               id: 'bt-' + keyboard.photo + '-' + i, name: keyboard.name, brand: 'AULA', photo: keyboard.photo,
               link, driver: 'generic', kind: 'keyboard', pid: 0, battery,

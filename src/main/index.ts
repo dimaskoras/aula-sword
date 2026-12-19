@@ -74,14 +74,7 @@ async function applyVendorBlock(): Promise<void> {
   } catch { /* best effort */ } finally { vendorBusy = false; }
 }
 manager.watchPaused = () => vendorRunning;
-// Same USB ids, no telling name (the dongle): the one last connected over USB, where the name says
-// which it is; else the one set up, leave ambiguous receivers unassigned.
-manager.pickShared = (c) => {
-  const last = c.find((m) => m.id === prefs?.lastSharedModel);
-  if (last) return last;
-  const known = c.filter((m) => prefs?.knownDevices?.includes(m.id));
-  return known.length === 1 ? known[0] : undefined;
-};
+manager.bindings = () => prefs?.aulaBindings ?? {};
 
 async function setVendorExes(enable: boolean): Promise<'unchanged' | 'done' | 'declined'> {
   const r = await vendor.setVendorExecutables(enable);
@@ -371,7 +364,10 @@ function registerIpc(): void {
   ipcMain.handle(CH.APP_PREFS_LOAD, () => prefs);
   ipcMain.handle(CH.APP_PREFS_SAVE, (_e, p: AppPrefs) => {
     const blockChanged = !!p.blockVendorSoftware !== !!prefs.blockVendorSoftware;
-    prefs = { ...p, lastSharedModel: prefs.lastSharedModel }; savePrefs(prefs); // kept by main, the renderer's copy is stale
+    const rebind = JSON.stringify(p.aulaBindings) !== JSON.stringify(prefs.aulaBindings);
+    prefs = { ...p };
+    savePrefs(prefs);
+    if (rebind) void manager.rescan();
     applyOsdPrefs(p);
     refreshKnob();
     updater.applyPrefs();
@@ -390,6 +386,7 @@ function registerIpc(): void {
   ipcMain.on(CH.APP_CLOSE, () => mainWindow()?.close());
   ipcMain.handle(CH.APP_VERSION, () => app.getVersion());
   ipcMain.on(CH.APP_OPEN_EXTERNAL, () => { /* External links disabled in local edition. */ });
+  ipcMain.handle(CH.AULA_LINKS, () => manager.links);
   ipcMain.handle(CH.APP_RESCAN, () => manager.rescan());
   ipcMain.handle(CH.VENDOR_STATUS, () => vendor.vendorStatus());
   ipcMain.handle(CH.VENDOR_KILL, () => vendor.killVendorApps(true));
@@ -471,14 +468,7 @@ function registerIpc(): void {
   let careTimer: NodeJS.Timeout | null = null;
   const scheduleCare = (): void => { if (!careTimer) careTimer = setTimeout(() => { careTimer = null; checkBatteryCare(); }, 2000); };
   setInterval(checkBatteryCare, 30e3);
-  manager.on('attached', (key: string) => {
-    void applyVendorBlock();
-    const [id, link] = key.split(':');
-    if (link === 'usb' && MODELS.find((m) => m.id === id)?.productMatch && prefs.lastSharedModel !== id) {
-      prefs = { ...prefs, lastSharedModel: id };
-      savePrefs(prefs);
-    }
-  });
+  manager.on('attached', () => { void applyVendorBlock(); });
   // Bluetooth state comes from Windows, poll it every minute
   const pollBluetooth = (): void => {
     void readBluetoothBatteries().then((list) => {

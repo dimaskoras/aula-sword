@@ -31,6 +31,8 @@ export const loadPrefs = (): AppPrefs => {
     p.updateChannel='stable';
     if(p.userName==='slama'){p.userName='';p.onboarded=false;}
   }
+  // The old global pairing was guessed even for unknown receivers.
+  Reflect.deleteProperty(p, 'lastSharedModel');
   // Migrate values saved by earlier builds.
   const auto = p.autostart as unknown;
   if (typeof auto === 'boolean') p.autostart = auto ? 'on' : 'off';

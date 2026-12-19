@@ -16,10 +16,9 @@ export const Sidebar = ({gear=[]}:{gear?:Gear[]}) => {
   const setPage = useStore((s) => s.setPage);
   const settings = useStore((s) => s.settings);
 
-  const known = useStore((st) => st.prefs.knownDevices ?? []);
   const bluetooth = useStore((st) => st.bluetooth);
   const connected = MODELS.filter((m) => devices.some((d) => d.modelId === m.id));
-  const offline = MODELS.filter((m) => known.includes(m.id) && !devices.some((d) => d.modelId === m.id));
+  const offline = MODELS.filter((m) => bluetooth[m.id]?.connected && !devices.some((d) => d.modelId === m.id));
 
   const Item = ({ id, name, brand, online }: { id: string; name: string; brand: string; online: boolean }) => {
     const dev = devices.find((d) => d.modelId === id);

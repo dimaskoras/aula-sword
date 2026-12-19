@@ -450,7 +450,7 @@ export class Aula04Driver implements Driver {
     // The screen collection can enumerate after the configuration collection.
     // Do not rely on the attach-time snapshot when opening it later.
     const usbIds = this.model.usb.filter((id) => id.role === 'usb');
-    const available = listDevices().filter((d) => (!d.product || new RegExp(this.model.productMatch!, 'i').test(d.product)) && usbIds.some((id) => id.vendorId === d.vendorId && id.productId === d.productId));
+    const available = listDevices().filter((d) => (!d.product || d.product === this.ports.main?.info.product || new RegExp(this.model.productMatch!, 'i').test(d.product)) && usbIds.some((id) => id.vendorId === d.vendorId && id.productId === d.productId));
     const device = selectS75Screen(available);
     try {
       this.ports.screen = await HidPort.open(device);

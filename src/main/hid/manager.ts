@@ -1,4 +1,6 @@
 // Device manager: enumerates HID devices, attaches a driver per model, polls status, keeps a packet log.
+import { createHash } from 'node:crypto';
+import type { AulaLink } from '@shared/ipc';
 import { EventEmitter } from 'node:events';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -93,20 +95,49 @@ export class DeviceManager extends EventEmitter {
 
   async rescan(): Promise<void> { this.lastSignature = ''; this.failedSignatures.clear(); await this.scan(true); }
 
-  /**
-   * Picks between models with the same USB ids (S75 Pro, L99) when the product name does not say,
-   * as on the 2.4 GHz dongle ("2.4G Dongle"): the app chooses the one the user has set up.
-   */
-  pickShared: (candidates: DeviceModel[]) => DeviceModel | undefined = () => undefined;
+  bindings: () => Record<string, string> = () => ({});
+  links: AulaLink[] = [];
 
   private groups(devices: Device[]): Map<string, { model: DeviceModel; devices: Device[] }> {
+    // Identify each command collection before assigning sibling HID interfaces.
+    // The receiver's USB identity alone cannot tell which keyboard is paired.
+    const commands = devices.filter(d => d.path && (
+      (d.vendorId === 0x05ac && d.productId === 0x024f && d.usagePage === 0xff59) ||
+      (d.vendorId === 0x0c45 && d.productId === 0x800a && d.usagePage === 0xff13)
+    ));
+    const links: AulaLink[] = commands.map(d => {
+      const product = d.product ?? '';
+      const candidates = MODELS.filter(m => m.protocol === 'aula04');
+      const sameIds = (other: Device) => other.vendorId === d.vendorId && other.productId === d.productId;
+      const interfaces = commands.filter(sameIds).length === 1 ? devices.filter(sameIds) : [d];
+      const names = new Set(interfaces.map(other => resolveModel(candidates, other.product ?? '', () => undefined)?.id).filter(Boolean));
+      const detected = names.size === 1 ? [...names][0] : undefined;
+      const key = createHash('sha256').update([d.path, d.serialNumber, product, detected].join('|')).digest('hex');
+      return { key, product, wireless: d.vendorId === 0x05ac, detected };
+    });
+    this.links = links.filter(link => link.detected ? link.wireless : !/[a-z][ _-]*[0-9]{2}/i.test(link.product));
+    const bindings = this.bindings();
     const out = new Map<string, { model: DeviceModel; devices: Device[] }>();
     for (const d of devices) {
       const candidates = MODELS.filter((model) => model.usb.some((u) => u.vendorId === d.vendorId && u.productId === d.productId));
       if (!candidates.length) continue;
       const keyboard = aulaKeyboard(d.product, d.manufacturer);
       if (keyboard && !(keyboard.photo === 'aula-f75max' && candidates.some(m => m.id === 'f75max'))) continue;
-      const model = resolveModel(candidates, d.product ?? '', d.vendorId === 0x05ac && d.productId === 0x024f ? this.pickShared : () => undefined);
+      let model = resolveModel(candidates, d.product ?? '', () => undefined);
+      if (candidates.length > 1) {
+        const siblings = commands.filter(x => x.vendorId === d.vendorId && x.productId === d.productId);
+        const command = siblings.includes(d) ? d : siblings.length === 1 ? siblings[0] : undefined;
+        if (command) {
+          const link = links[commands.indexOf(command)];
+          // A receiver can carry a misleading product string. Only an explicit
+          // choice for that receiver may override it, never another profile.
+          const manual = this.links.includes(link) && candidates.find(m => m.id === bindings[link.key]);
+          // When two keyboards share the VID/PID, never borrow a sibling from the other one.
+          if (manual) model = manual;
+          else if (link.detected) model = candidates.find(m => m.id === link.detected);
+          else if (link.wireless) continue;
+        } else if (siblings.length > 1 && siblings.some(x => bindings[links[commands.indexOf(x)].key])) continue;
+      }
       if (!model) continue;
       const g = out.get(model.id) ?? { model, devices: [] };
       g.devices.push(d);
@@ -120,7 +151,7 @@ export class DeviceManager extends EventEmitter {
     this.scanning = true;
     try {
       const devices = listDevices();
-      const signature = devices.map((d) => d.path + ':' + d.product).sort().join('|');
+      const signature = devices.map((d) => d.path + ':' + d.product + ':' + d.serialNumber).sort().join('|');
       if (!force && signature === this.lastSignature) return;
       this.lastSignature = signature;
       const groups = this.groups(devices);

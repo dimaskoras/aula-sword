@@ -86,8 +86,7 @@ export const useStore = create<State>((set, get) => ({
     await initTheme();
     applyTheme(prefs);
     if (devices.length) set({ selectedModel: devices[0].modelId });
-    else if ((prefs.knownDevices ?? []).length) set({ selectedModel: prefs.knownDevices[0] });
-    if(prefs.onboarded && prefs.knownDevices.includes(get().selectedModel)) set({page:'device'});
+    if(devices.length && prefs.onboarded && prefs.knownDevices.includes(get().selectedModel)) set({page:'device'});
     for (const m of MODELS) void get().ensureSettings(m.id);
     // A model never seen before goes through the setup walkthrough; it joins the known list when that finishes.
     const remember = (list: DeviceStatus[]): void => {
@@ -100,7 +99,10 @@ export const useStore = create<State>((set, get) => ({
     window.sword.onBluetooth((bluetooth) => set({ bluetooth }));
     window.sword.onDevices((d) => {
       const prev = get().devices;
-      set({ devices: d });
+      const state = get();
+      const lost = prev.some(x => x.modelId === state.selectedModel) && !d.some(x => x.modelId === state.selectedModel);
+      set({ devices: d, ...(lost && state.page === 'device' ? { page: 'home' as const } : {}),
+        ...(state.setupModel && !d.some(x => x.modelId === state.setupModel) ? { setupModel: null } : {}) });
       remember(d);
       const fresh = d.filter((x) => !prev.some((p) => p.key === x.key));
       if (fresh.length) {

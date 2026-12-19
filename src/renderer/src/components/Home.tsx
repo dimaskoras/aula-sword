@@ -1,3 +1,4 @@
+import { AulaBinding } from './AulaBinding';
 import type { Gear, MouseProfile } from '@shared/gear';
 import type { YjxMouseConfig } from '@shared/yjx';
 import { useEffect, useState } from 'react';
@@ -206,6 +207,7 @@ export const Home = ({ gear = [] }: { gear?: Gear[] }) => {
     : t(greetKey());
   const grid = 'grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))]';
   const kinds = ['keyboard', 'mouse', 'headset', 'other'] as const;
+  const [pendingLink, setPendingLink] = useState(false);
   const [showSupport, setSupport] = useState(false);
   function aulaCard(m: (typeof MODELS)[number]) {
     const dev = s.devices.find((d) => d.modelId === m.id),
@@ -292,11 +294,12 @@ export const Home = ({ gear = [] }: { gear?: Gear[] }) => {
           <RefreshCw size={17} />
         </button>
       </header>
+      <AulaBinding pendingOnly onPending={setPendingLink} />
       <h1 className="text-2xl font-semibold">
         {greeting}
         {s.prefs.userName ? ', ' + s.prefs.userName : ''}
       </h1>
-      {count === 0 ? (
+      {count === 0 && !pendingLink ? (
         <div className="panel text-center p-10">
           <Usb className="mx-auto mb-4 text-muted" size={40} />
           <h2 className="h2">{ru ? 'Подключите устройство' : 'Connect a device'}</h2>

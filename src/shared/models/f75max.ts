@@ -27,8 +27,8 @@ const layout: KeyDef[] = F75_KEYS.map(({ code, name, x, y, w, h }) => {
 
 export const F75MAX: DeviceModel = {
   id: 'f75max', name: 'F75 Max', brand: 'AULA', kind: 'keyboard', protocol: 'aula04',
-  productMatch: 'F[ _-]*75[ _-]*MAX(?![A-Z0-9])',
-  bluetoothName: 'F[ _-]*75[ _-]*MAX(?![A-Z0-9])',
+  productMatch: 'F[\\s_-]*75[\\s_-]*MAX(?![A-Z0-9])',
+  bluetoothName: 'F[\\s_-]*75[\\s_-]*MAX(?![A-Z0-9])',
   usb: [
     { vendorId: 0x0c45, productId: 0x800a, role: 'usb', iface: 3, usagePage: 0xff13 },
     { vendorId: 0x05ac, productId: 0x024f, role: 'dongle', iface: 3, usagePage: 0xff59 },

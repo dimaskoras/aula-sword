@@ -23,6 +23,7 @@ export const CH = {
   APP_EXPORT_JSON: 'app:exportJson',
   APP_IMPORT_JSON: 'app:importJson',
   APP_PICK_IMAGE: 'app:pickImage',
+  AULA_LINKS: 'app:aula-links',
   APP_RESCAN: 'app:rescan',
   APP_OPEN_FOLDER: 'app:openFolder',
   APP_BUILD_INFO: 'app:buildInfo',
@@ -103,9 +104,10 @@ export interface AppPrefs {
   osdDuration: 'short' | 'normal' | 'long';
   /** Ctrl+Alt+Shift+A restarts the app. */
   restartHotkey?: boolean;
-  /** Of the models sharing USB ids (S75 Pro, L99), the one last seen over USB; used on the dongle. */
-  lastSharedModel?: string;
+  aulaBindings?: Record<string, string>;
 }
+
+export interface AulaLink { key: string; product: string; wireless: boolean; detected?: string }
 
 export type OsdPosition = 'top-left' | 'top-center' | 'top-right' | 'center' | 'bottom-left' | 'bottom-center' | 'bottom-right';
 export interface OsdOptions { onTop: boolean; allDisplays: boolean; position: OsdPosition; duration: AppPrefs['osdDuration'] }
@@ -148,6 +150,7 @@ export interface SwordApi {
   exportJson(name: string, data: unknown): Promise<boolean>;
   importJson(): Promise<{ name: string; data: Profile | DeviceSettingsFile } | null>;
   pickImage(): Promise<{ name: string; dataUrl: string } | null>;
+  aulaLinks(): Promise<AulaLink[]>;
   rescan(): Promise<void>;
   openFolder(kind: 'data' | 'logs' | 'backups'): Promise<void>;
   systemAccent(): Promise<string | null>;
