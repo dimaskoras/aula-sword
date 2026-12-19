@@ -28,24 +28,30 @@ it('keeps G435 polling manual, distinguishes settings and routes G403 RGB separa
     ),
   );
   expect(el.querySelectorAll('img[src]').length).toBe(2);
-  const click = async (label: string) =>
-    act(async () =>
-      Array.from(el.querySelectorAll('button'))
-        .find((b) => b.textContent === label)!
-        .click(),
-    );
-  await click('Эквалайзер');
-  expect(el.querySelectorAll('section input[type=range]').length).toBe(10);
+  const [headset, mouse] = Array.from(el.querySelectorAll('.peripheral-view'));
+  const click = async (label: string, scope: Element) =>
+    act(async () => {
+      const button = Array.from(scope.querySelectorAll('button')).find((b) => b.textContent === label);
+      expect(button, label).toBeDefined();
+      button!.click();
+    });
   expect(controlGear).not.toHaveBeenCalled();
+  await click('Звук', headset);
+  expect(controlGear).toHaveBeenLastCalledWith('g', { type: 'volume', value: -1 });
+  await click('Эквалайзер', headset);
+  expect(headset.querySelectorAll('section input[type=range]').length).toBe(10);
+  expect(controlGear).toHaveBeenCalledTimes(1);
+  await click('Обзор', headset);
   vi.stubGlobal('confirm', () => false);
-  await click('Проверить заряд');
+  await click('Проверить заряд', headset);
   expect(el.innerHTML).not.toContain('�');
-  expect(controlGear).not.toHaveBeenCalled();
+  expect(controlGear).toHaveBeenCalledTimes(1);
   vi.stubGlobal('confirm', () => true);
-  await click('Проверить заряд');
+  await click('Проверить заряд', headset);
   expect(el.textContent).toContain('73%');
-  await click('Подсветка');
-  await click('Дыхание');
+  expect(Array.from(headset.querySelectorAll('nav button')).find(b => b.textContent === 'Подсветка')?.hasAttribute('disabled')).toBe(true);
+  await click('Подсветка', mouse);
+  await click('Дыхание', mouse);
   await act(async()=>{ await new Promise(r=>setTimeout(r,350)); });
   expect(controlGear).toHaveBeenLastCalledWith('m', expect.objectContaining({ mode: 'breathe', zone: -1 }));
   await act(async () => root.unmount());

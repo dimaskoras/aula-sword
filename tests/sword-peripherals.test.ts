@@ -30,13 +30,16 @@ describe('function row reset and assignment', () => {
       }
     });
 });
-it('discovers YJX cable/dongle and generic brand peripherals', () => {
+it('discovers catalog peripherals and rejects uncataloged HID collections', () => {
   for (const v of [0xa8a4, 0xa8a5])
     expect(identify({ vendorId: v, productId: 0x2255, usagePage: 0xff01 } as Device)?.driver).toBe('yjx');
   expect(
-    identify({ vendorId: 0x0951, productId: 123, usagePage: 1, usage: 2, product: 'HyperX Mouse' } as Device)
-      ?.kind,
-  ).toBe('mouse');
+    identify({ vendorId: 0x0951, productId: 123, usagePage: 1, usage: 2, product: 'HyperX Mouse' } as Device),
+  ).toBeUndefined();
+  expect(identify({ vendorId: 0x046d, productId: 0xc08f, usagePage: 1, usage: 6, product: 'Logitech Logitech' } as Device)).toBeUndefined();
+  expect(identify({ vendorId: 0x046d, productId: 0xc08f, usagePage: 0xff00, usage: 2 } as Device)?.name).toBe('Logitech G403 HERO');
+  expect(identify({ vendorId: 0x046d, productId: 0xc52b, usagePage: 1, usage: 6, product: 'Unified Virtual' } as Device)).toBeUndefined();
+  expect(identify({ vendorId: 0x1234, productId: 0x5678, usagePage: 1, usage: 2, product: 'HIDI2C Device' } as Device)).toBeUndefined();
   expect(identify({ vendorId: 0x1038, productId: 0x1260, usagePage: 0xff00 } as Device)?.driver).toBe('hc');
 });
 it('preserves YJX unknown fields during a settings write', () => {
