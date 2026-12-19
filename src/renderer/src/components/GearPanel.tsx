@@ -113,9 +113,11 @@ export function GearPanel({ d }: { d: Gear }) {
   const [volume, vol] = useState<number | null>(null);
   const [mute, mic] = useState<number | null>(null);
   const [confirmed, confirmModel] = useState(false);
-  const photo = photos['../assets/gear/' + d.photo + '.png'] ?? photos['../assets/gear/' + d.photo + '.jpg'];
+  const photo = photos['../assets/gear/' + d.photo + '.png'] ?? photos['../assets/gear/' + d.photo + '.jpg'] ?? photos['../assets/gear/' + d.photo + '.webp'];
   const audio = ['g435', 'hc', 'bt'].includes(d.driver) || d.kind === 'headset';
   const generic = d.driver === 'generic';
+  const [rgbDevice, setRgbDevice] = useState('');
+  const direct = generic && rgbDevice === d.id;
   const batterySupported =
     d.driver === 'g435' ||
     d.driver === 'yjx' ||
@@ -140,7 +142,10 @@ export function GearPanel({ d }: { d: Gear }) {
     note('');
     try {
       const result = await window.sword.controlGear(d.id, a);
-      if (a.type === 'yjx' && result && typeof result === 'object' && 'dpi' in result) {
+      if (a.type === 'openRgb' && result) {
+        setRgbDevice(d.id);
+        go('lighting');
+      } else if (a.type === 'yjx' && result && typeof result === 'object' && 'dpi' in result) {
         setYjx(result);
         if (a.config) note(t('Записано и проверено чтением', 'Written and verified'));
       } else if (a.type === 'profile' && result && typeof result === 'object' && 'stages' in result) {
@@ -186,6 +191,12 @@ export function GearPanel({ d }: { d: Gear }) {
           );
       } else if (a.type !== 'sound' && a.type !== 'mic') note(t('Команда отправлена', 'Command sent'));
     } catch (error) {
+      if (a.type === 'openRgb' || (generic && a.type === 'rgb')) {
+        setRgbDevice('');
+        go('overview');
+        note(t('Запустите локальный SDK-сервер OpenRGB. Нужен один контроллер этой модели с режимом Direct.', 'Start the OpenRGB SDK server. One matching controller with Direct mode is required.'));
+        return;
+      }
       if (a.type === 'profile' || a.type === 'dpi' || a.type === 'rate') {
         note(
           /DPI|Stage|Button|Value|Invalid setting/.test(String(error))
@@ -205,8 +216,8 @@ export function GearPanel({ d }: { d: Gear }) {
       note(
         a.type === 'volume' || a.type === 'mute' || a.type === 'mix' || a.type === 'micLevel'
           ? t(
-              'Нужен один активный аудиовыход или микрофон G435. Проверьте устройства Windows.',
-              'Check for a single active G435 output or microphone in Windows.',
+              'Нужен один активный аудиовыход или микрофон выбранной гарнитуры. Проверьте устройства Windows.',
+              'Check for a single active matching output or microphone in Windows.',
             )
           : t(
               'Нет ответа. Проверьте подключение и закройте другие программы управления.',
@@ -228,12 +239,12 @@ export function GearPanel({ d }: { d: Gear }) {
     </button>
   );
   const queueLight = (mode: 'static' | 'cycle' | 'breathe' | 'off', nextColor: string, nextZone: number) => {
-    setLocalDirty(true);
-    if (d.driver !== 'g403' && !confirmed) return;
+    if (!direct) setLocalDirty(true);
+    if (!direct && d.driver !== 'g403' && !confirmed) return;
     if (lightTimer.current) clearTimeout(lightTimer.current);
     lightTimer.current = setTimeout(() => void act({ type: 'rgb', mode, color: nextColor, zone: nextZone }), 250);
   };
-  const lightingSupported = ['g403', 'aj', 'rk84'].includes(d.driver) || (d.driver === 'hc' && (hasLights(d.pid) || d.capabilities?.includes('lights')));
+  const lightingSupported = direct || ['g403', 'aj', 'rk84'].includes(d.driver) || (d.driver === 'hc' && (hasLights(d.pid) || d.capabilities?.includes('lights')));
   const reason = t('Для этой модели нет подтверждённого протокола', 'No verified protocol for this model');
   const tabs = [
     ['overview', t('Обзор','Overview'), LayoutDashboard, true, true],
@@ -250,13 +261,13 @@ export function GearPanel({ d }: { d: Gear }) {
     go(id); note('');
     if (d.driver === 'g403' && !mouse && ['dpi','buttons'].includes(id)) void act({ type:'profile' });
     if (['dpi','config'].includes(id) && d.driver === 'yjx' && !yjx) void act({type:'yjx'});
-    if (id === 'sound' && d.photo === 'g435') void act({type:'volume',value:-1});
+    if (id === 'sound' && audio) void act({type:'volume',value:-1});
   };
   const navigateSound = (id: string) => {
     setSoundTab(id);
     if (id === 'mixer') void act({type:'mix',pid:0,value:-1});
     if (id === 'mic') void act({type:'micLevel',value:-1});
-    if (id === 'sound' && d.photo === 'g435') void act({type:'volume',value:-1});
+    if (id === 'sound' && audio) void act({type:'volume',value:-1});
   };
   useEffect(() => { load(profiles[0].id); }, [d.id]);
   const savedFields = { gains, color, zone, lightMode, ...(mouse ? { mouse } : {}) };
@@ -270,7 +281,7 @@ export function GearPanel({ d }: { d: Gear }) {
   const cancelDraft = () => {
     if (lightTimer.current) clearTimeout(lightTimer.current);
     const saved = readDraft(preset);
-    if (tab === 'lighting') {
+    if (tab === 'lighting' && !generic) {
       if (saved.color && saved.lightMode)
         void act({ type: 'rgb', mode: saved.lightMode, color: saved.color, zone: saved.zone ?? -1 });
       else if (d.driver !== 'aj') void act({ type: 'rgb', mode: 'device', color, zone });
@@ -391,12 +402,20 @@ export function GearPanel({ d }: { d: Gear }) {
                 </>}
               </dl>
               <div className="flex flex-wrap gap-2 mt-4">
+                {generic && button(t('Подключить OpenRGB', 'Connect OpenRGB'), { type: 'openRgb' })}
+                {d.capabilities?.includes('supportPage') && button(t('Страница модели', 'Product page'), { type: 'supportPage' })}
+                {d.brand === 'AULA' && d.kind === 'keyboard' && generic && (
+                  <div className="flex flex-col items-start gap-2">
+                    <p className="text-sm text-muted">{t('Драйверы и инструкции для этой модели ищите на странице AULA.', 'Use AULA software to configure this model.')}</p>
+                    {button(t('Драйверы и инструкции AULA', 'AULA drivers and manuals'), { type: 'aulaSupport' })}
+                  </div>
+                )}
                 {button(t('Настройки Windows', 'Windows settings'), { type: 'windows' })}
                 {batterySupported && button(t('Проверить заряд', 'Check battery'), { type: 'battery' }, true)}
                 {d.driver === 'g403' && button(t('Считать профиль мыши', 'Read mouse profile'), { type: 'profile' })}
               </div>
               {d.driver === 'g435' && <p className="text-xs text-muted mt-3">{t('Оценка по напряжению. При проверке звук и микрофон могут прерваться на секунду.', 'Estimated from voltage. Checking can briefly interrupt playback and microphone audio.')}</p>}
-              {(generic || d.driver === 'yjx') && <p className="text-sm text-muted mt-3">{generic ? t('Для этой ревизии нет подтверждённого драйвера Swordry.', 'No verified Swordry driver for this revision.') : t('Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.', 'YJX supports reading and writing DPI, sleep and scroll settings.')}</p>}
+              {(generic || d.driver === 'yjx') && <p className="text-sm text-muted mt-3">{generic ? t('Прямое управление памятью устройства недоступно. Для подсветки нужен локальный сервер OpenRGB и режим Direct.', 'Onboard memory unavailable. Lighting requires the local OpenRGB server and Direct mode.') : t('Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.', 'YJX supports reading and writing DPI, sleep and scroll settings.')}</p>}
               {['aj', 'rk84'].includes(d.driver) && <p className="text-sm text-muted mt-3">{t('Экспериментальная поддержка. Параметры на вкладках — начальные значения редактора. Программа не считывает их из памяти устройства.', 'Experimental. The editor starts with defaults, not values read from the device.')}</p>}
             </Card>
           </div>
@@ -406,7 +425,7 @@ export function GearPanel({ d }: { d: Gear }) {
             disabled={busy}
             className="flex flex-col gap-4 min-w-0"
           >
-            {tab === 'sound' && <PeripheralSegmented label={t('Звук','Sound')} value={soundTab} onChange={navigateSound} options={[{value:'sound',label:t('Звук и sidetone','Sound and sidetone')},{value:'eq',label:t('Эквалайзер','Equalizer')},...(d.photo==='g435'?[{value:'mic',label:t('Микрофон','Microphone')},{value:'mixer',label:t('Микшер','Mixer')}]:[])]}/>}
+            {tab === 'sound' && <PeripheralSegmented label={t('Звук','Sound')} value={soundTab} onChange={navigateSound} options={[{value:'sound',label:t('Звук и sidetone','Sound and sidetone')},{value:'eq',label:t('Эквалайзер','Equalizer')},...(audio?[{value:'mic',label:t('Микрофон','Microphone')},{value:'mixer',label:t('Микшер','Mixer')}]:[])]}/>}
             {tab === 'sound' && (d.driver !== 'hc' || (d.capabilities && !d.capabilities.includes('sidetone'))) && <button className="btn btn-sm self-start" disabled title={reason}>Sidetone</button>}
             {tab === 'sound' && d.photo !== 'g435' && button(t('Микрофон Windows','Windows microphone'),{type:'mic'})}
             {tab === 'config' && <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
@@ -468,14 +487,15 @@ export function GearPanel({ d }: { d: Gear }) {
             )}
             {tab === 'lighting' && <div className="gear-lighting-grid grid grid-cols-1 gap-5">
               <Card title={t('Подсветка устройства','Device lighting')} className="flex flex-col min-w-0">
-                <div className="flex-1 flex items-center justify-center min-h-52 p-2">{photo?<img src={photo} alt={d.name} className="max-h-64 w-full object-contain"/>:<Keyboard size={84} className="text-muted"/>}</div>
+                <div className="flex-1 flex items-center justify-center min-h-52 p-2">{photo?<img src={photo} alt={d.name} className="max-h-64 w-full object-contain"/>:kind==="mouse"?<Mouse size={84} className="text-muted"/>:kind==="headset"?<Headphones size={84} className="text-muted"/>:<Keyboard size={84} className="text-muted"/>}</div>
                 {d.driver==='rk84'?<PeripheralSegmented label={t('Режим','Mode')} value={rkTab} onChange={setRkTab} options={[{value:'effects',label:t('Эффекты','Effects')},{value:'perkey',label:t('Цвета клавиш','Key colors')}]}/>:d.driver!=='hc'&&<div className="flex flex-wrap gap-2 mt-4">
                   {(['static','cycle','breathe','off'] as const).map(m=>{const supported=d.driver==='g403'||m==='static'||m==='off';return <button className={'gear-effect-chip chip '+(lightMode===m?'chip-accent':'')} key={m} disabled={!supported} title={supported?undefined:reason} aria-pressed={lightMode===m} onClick={()=>{setLightMode(m);queueLight(m,color,zone);}}>{m==='static'?t('Статика','Static'):m==='cycle'?t('Цикл','Cycle'):m==='breathe'?t('Дыхание','Breathe'):t('Выкл','Off')}</button>;})}
                 </div>}
               </Card>
               <Card title={t('Настройки эффекта','Effect settings')} className="min-w-0"><div className="flex flex-col gap-4 min-w-0">
                 {d.driver==='rk84'?<ExtraSettings d={d} tab={rkTab} act={act} ru={ru}/>:d.driver==='hc'?<div className="flex flex-wrap gap-2">{button(t('Включить RGB','RGB on'),{type:'lights',value:1})}{button(t('Выключить RGB','RGB off'),{type:'lights',value:0})}</div>:<>
-                  {d.driver!=='g403'&&<label className="flex items-center justify-between gap-2 text-sm">{t('Подтверждаю модель для экспериментальной записи','Confirm model for experimental writes')}<button type="button" className="switch" role="switch" aria-checked={confirmed} data-on={confirmed} onClick={()=>confirmModel(!confirmed)}/></label>}
+                  {direct && <p className="text-sm text-muted">OpenRGB · Direct</p>}
+                  {!direct && d.driver!=='g403'&&<label className="flex items-center justify-between gap-2 text-sm">{t('Подтверждаю модель для экспериментальной записи','Confirm model for experimental writes')}<button type="button" className="switch" role="switch" aria-checked={confirmed} data-on={confirmed} onClick={()=>confirmModel(!confirmed)}/></label>}
                   {d.driver==='g403'&&<PeripheralSegmented label={t('Зона','Zone')} value={zone} options={[{value:-1,label:t('Все зоны','All zones')},{value:0,label:t('Колесо','Wheel')},{value:1,label:t('Логотип','Logo')}]} onChange={v=>{select(v);queueLight(lightMode,color,v);}}/>}
                   <PeripheralColorPicker label={t('Цвет','Color')} value={color} onChange={v=>{tint(v);queueLight(lightMode==='off'?'static':lightMode,v,zone);}}/>
                   <label className="text-sm text-muted opacity-60" title={reason}>{t('Яркость','Brightness')}<input type="range" disabled aria-label={t('Яркость','Brightness')}/></label>
@@ -487,7 +507,7 @@ export function GearPanel({ d }: { d: Gear }) {
             {tab === 'sound' && soundTab === 'sound' && (
               <>
                 <div className="flex flex-wrap gap-2 items-center">
-                  {d.photo === 'g435' && (
+                  {audio && (
                     <>
                       {volume === null ? (
                         button(t('Узнать громкость', 'Read volume'), { type: 'volume', value: -1 })
@@ -517,7 +537,7 @@ export function GearPanel({ d }: { d: Gear }) {
                     </>
                   )}
                   {button(t('Звук Windows', 'Windows sound'), { type: 'sound' })}
-                  {(hasLights(d.pid) || d.capabilities?.includes('lights')) && (
+                  {d.driver === 'hc' && (hasLights(d.pid) || d.capabilities?.includes('lights')) && (
                     <>
                       {button(t('Включить RGB', 'RGB on'), { type: 'lights', value: 1 })}
                       {button(t('Выключить RGB', 'RGB off'), { type: 'lights', value: 0 })}
@@ -539,10 +559,10 @@ export function GearPanel({ d }: { d: Gear }) {
                     {button(t('Применить', 'Apply'), { type: 'sidetone', value: sidetone })}
                   </div>
                 )}
-                {d.photo === 'g435' && (
+                {audio && (
                   <p className="text-muted text-sm">
                     {t(
-                      'Общий выход G435 в Windows. Чтобы изменить только громкость игры или чата, откройте «Микшер».',
+                      'Общий выход гарнитуры в Windows. Чтобы изменить только громкость игры или чата, откройте «Микшер».',
                       'Windows output volume. Use Mixer to adjust game and chat levels separately.',
                     )}
                   </p>
@@ -552,9 +572,9 @@ export function GearPanel({ d }: { d: Gear }) {
             {tab === 'sound' && soundTab === 'eq' && (
               <section>
                 <h2 className="h2 mb-4">
-                  {t('Эквалайзер', 'Equalizer')} · {nativeEq(d.pid) ? 'Logitech' : 'Equalizer APO'}
+                  {t('Эквалайзер', 'Equalizer')} · {(d.driver === 'hc' && nativeEq(d.pid)) ? 'Logitech' : 'Equalizer APO'}
                 </h2>
-                {!nativeEq(d.pid) && (
+                {!(d.driver === 'hc' && nativeEq(d.pid)) && (
                   <p className="text-sm text-muted mt-2">
                     {t(
                       'Для обработки звука нужен Equalizer APO. Выберите гарнитуру в Configurator и подключите сохранённый файл через Include в Configuration Editor.',
@@ -581,9 +601,9 @@ export function GearPanel({ d }: { d: Gear }) {
                   ))}
                 </div>
                 <div className="flex gap-2 flex-wrap">
-                  {nativeEq(d.pid) &&
+                  {(d.driver === 'hc' && nativeEq(d.pid)) &&
                     button(t('Применить на гарнитуре', 'Apply to headset'), { type: 'eq', gains }, true)}
-                  {!nativeEq(d.pid) &&
+                  {!(d.driver === 'hc' && nativeEq(d.pid)) &&
                     button(t('Обновить профиль APO', 'Update APO profile'), { type: 'apo', gains }, true)}
                   {button(t('Сохранить для Equalizer APO', 'Export for Equalizer APO'), { type: 'export', gains })}
                   <button type="button" className="btn btn-sm" onClick={() => adjust(bands.map(() => 0))}>

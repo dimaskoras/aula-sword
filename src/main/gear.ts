@@ -5,6 +5,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import HID, { type Device } from 'node-hid';
 import { bands, hasLights, headsets, nativeEq, type Gear, type GearAction } from '../shared/gear';
+import { openRgb } from './openRgb';
+import { catalogGear, matchPeripheral, supportPage } from './peripheralCatalog';
+import { aulaKeyboard } from '../shared/aulaCatalog';
 import catalog from '../shared/deviceCatalog.json';
 import { modelForIds } from '../shared/models';
 import { yjx } from './hid/yjx';
@@ -65,8 +68,13 @@ export function identify(d: Device): Found | undefined {
             : 'other',
     device: d,
   });
-  if (modelForIds(v, pid)) return;
   if (/\b(?:virtual|unified|unifying|composite|i2c|touchpad|receiver|dongle)\b/i.test(d.product ?? '') || /(?:hidi2c|virtual|root#)/i.test(d.path ?? '')) return;
+  const keyboard = aulaKeyboard(d.product, d.manufacturer);
+  if (keyboard && p === 1 && u === 6 && !(keyboard.photo === 'aula-f75max' && modelForIds(v, pid)?.protocol === 'aula04')) {
+    const item = make(keyboard.name, 'generic', keyboard.photo);
+    return { ...item, id: item.id + '-' + keyboard.photo, brand: 'AULA', kind: 'keyboard' };
+  }
+  if (modelForIds(v, pid)) return;
   const entry = [...catalog.models, ...additionalModels].find((m) => m.vid === v && m.pid === pid);
   if (entry?.driver === 'yjx')
     return p === entry.usagePage ? make(entry.name, 'yjx', 'aj139', v === 0xa8a5 ? '2.4 GHz' : 'USB') : undefined;
@@ -94,6 +102,13 @@ export function identify(d: Device): Found | undefined {
     /RK |Royal Kludge|RK[0-9]/i.test(d.product ?? '')
   )
     return make('Royal Kludge ' + rkModels[pid], 'rk84', rkModels[pid].toLowerCase().replace(/n$/, ''));
+  const model = matchPeripheral(d.product ?? '', d.manufacturer, v, pid);
+  if (model && !(v === 0x258a && rkModels[pid]) &&
+      ((p === 1 && ((model.kind === 'keyboard' && u === 6) || (model.kind === 'mouse' && u === 2))) ||
+        (model.kind === 'headset' && p !== 1))) {
+    const item = make(model.name, 'generic', model.photo ?? '');
+    return { ...item, ...catalogGear(model), id: item.id + '-' + model.name.replace(/[^a-z0-9]/gi, '') };
+  }
   if (p !== 0xffff || u !== 2) return;
   if (
     v === 0x3151 &&
@@ -237,9 +252,18 @@ export async function scanGear(): Promise<Gear[]> {
           const rows: { name: string; battery: number | null; link: Gear['link'] }[] = JSON.parse(raw);
           const known = [...catalog.models, ...additionalModels];
           bluetooth = rows.flatMap(({ name, battery, link }, i): Gear[] => {
+            const keyboard = aulaKeyboard(name);
+            if (keyboard && link === 'Bluetooth') return [{
+              id: 'bt-' + keyboard.photo + '-' + i, name: keyboard.name, brand: 'AULA', photo: keyboard.photo,
+              link, driver: 'generic', kind: 'keyboard', pid: 0, battery,
+            }];
             const entry = known.find((m) => m.name.toLowerCase() === name.toLowerCase());
             const headset = Object.entries(headsets).find(([, model]) => `Logitech ${model}`.toLowerCase() === name.toLowerCase());
-            if (!entry && !headset) return [];
+            if (!entry && !headset) {
+              const model = matchPeripheral(name);
+              if (!model || (link !== 'Bluetooth' && model.kind !== 'headset')) return [];
+              return [{ ...catalogGear(model), id: 'bt-' + name + i, pid: 0, driver: 'generic', link, battery }];
+            }
             const kind = entry?.kind ?? 'headset';
             if (kind !== 'mouse' && kind !== 'keyboard' && kind !== 'headset') return [];
             return [{ id: 'bt-' + name + i, name, photo: entry?.photo ?? (headset ? photo(headset[1]) : ''),
@@ -405,6 +429,21 @@ export async function controlGear(id: string, a: GearAction) {
       );
       return true;
     }
+    if (a.type === 'openRgb' || (a.type === 'rgb' && d.driver === 'generic')) {
+      if (d.driver !== 'generic' || (a.type === 'rgb' && !['static', 'off'].includes(a.mode))) throw Error('Unsupported');
+      if (found && [...devices.values()].filter(x => x.vid === d.vid && x.pid === d.pid).length !== 1) throw Error('Ambiguous device');
+      return openRgb(d, a.type === 'openRgb' ? undefined : a.mode === 'off' ? '#000000' : a.color);
+    }
+    if (a.type === 'supportPage') {
+      const url = supportPage(d.name);
+      if (!url || !url.startsWith('https://')) throw Error('Unknown product');
+      return shell.openExternal(url);
+    }
+    if (a.type === 'aulaSupport') {
+      const row = aulaKeyboard(d.name);
+      if (!row || row.photo !== d.photo) throw Error('Unsupported');
+      return shell.openExternal(row.url);
+    }
     if (a.type === 'windows') {
       await shell.openExternal(
         d.kind === 'mouse'
@@ -426,7 +465,7 @@ export async function controlGear(id: string, a: GearAction) {
     if (a.type === 'rgb' && found && ['g403', 'rk84', 'aj'].includes(d.driver)) return await lighting(found, a);
     if (!['hc', 'g435', 'bt'].includes(d.driver) && d.kind !== 'headset') throw Error('Unsupported');
     if (
-      d.photo === 'g435' &&
+      (d.photo === 'g435' || d.kind === 'headset' || d.driver === 'hc' || d.driver === 'bt') &&
       (a.type === 'volume' || a.type === 'mute' || a.type === 'micLevel' || a.type === 'mix')
     ) {
       if (!Number.isInteger(a.value) || a.value < -1 || a.value > (a.type === 'mute' ? 1 : 100))
@@ -444,6 +483,7 @@ export async function controlGear(id: string, a: GearAction) {
         String(a.value),
         String(a.type === 'mix' ? a.pid : -1),
         String(a.type === 'micLevel' ? 1 : 0),
+        Buffer.from(d.photo === 'g435' ? 'G435' : d.name, 'utf8').toString('base64'),
       ]);
       if (a.type === 'mix') return JSON.parse(raw) as import('../shared/gear').MixRow[];
       if (!/^\d+$/.test(raw.trim())) throw Error('Audio');
@@ -459,7 +499,7 @@ export async function controlGear(id: string, a: GearAction) {
       const curveText = curve(a.gains);
       const dir = join(app.getPath('userData'), 'equalizers');
       await mkdir(dir, { recursive: true });
-      const file = join(dir, d.photo + '.txt');
+      const file = join(dir, (d.photo || d.id.replace(/[^a-z0-9_-]/gi, '_')) + '.txt');
       await writeFile(file, curveText, 'utf8');
       return file;
     }

@@ -34,7 +34,7 @@ export type GearResult =
   | MixRow[]
   | import('./yjx').YjxMouseConfig;
 export type GearAction =
-  | { type: 'diagnostic' | 'windows' }
+  | { type: 'diagnostic' | 'windows' | 'aulaSupport' | 'supportPage' | 'openRgb' }
   | { type: 'yjx'; config?: import('./yjx').YjxMouseConfig }
   | { type: 'profile'; save?: MouseProfile; restore?: boolean }
   | { type: 'dpi' | 'rate' | 'micLevel'; value: number }

@@ -39,7 +39,7 @@ function GearCard({ d }: { d: Gear }) {
   const [profile, setProfile] = useState<MouseProfile | YjxMouseConfig | null>(null);
   const [busy, lock] = useState(false);
   const [battery, charge] = useState(d.battery);
-  const img = photos['../assets/gear/' + d.photo + '.png'] ?? photos['../assets/gear/' + d.photo + '.jpg'];
+  const img = photos['../assets/gear/' + d.photo + '.png'] ?? photos['../assets/gear/' + d.photo + '.jpg'] ?? photos['../assets/gear/' + d.photo + '.webp'];
   const kind = kindOf(d),
     Icon = kind === 'mouse' ? Mouse : kind === 'keyboard' ? Keyboard : Headphones;
   const hero = profile && 'stages' in profile ? profile : null,

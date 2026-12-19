@@ -1,14 +1,19 @@
-param([ValidateSet('Render','Capture')]$Flow, [int]$Value=-1, [int]$AppId=-1, [int]$Gain=0)
+param([ValidateSet('Render','Capture')]$Flow, [int]$Value=-1, [int]$AppId=-1, [int]$Gain=0, [string]$Model64='RzQzNQ==')
 $ErrorActionPreference='Stop'
-# Resolve an active G435 endpoint only. Never fall back to the system default.
+# Require one active endpoint matching the selected headset, never the default.
+$model=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Model64))
+$words=@($model -split '[^\p{L}\d]+' | Where-Object { $_ })
+if (!$words.Count) { throw 'Empty audio model' }
+$pattern='(?i)(?<![\p{L}\d])'+(($words | ForEach-Object {[regex]::Escape($_)}) -join '[^\p{L}\d]*')+'(?![\p{L}\d])'
+if ($model -ne 'G435') { $pattern += '\s*\)?$' }
 $root="HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\$Flow"
 $found=@(Get-ChildItem $root | Where-Object {
   if ($_.GetValue('DeviceState') -ne 1) { return $false }
   $props=Get-Item -LiteralPath ($_.PSPath+'\Properties')
-  $props.GetValue('{b3f8fa53-0004-438e-9003-51a46e139bfc},6') -match '\bG435\b' -or
-  $props.GetValue('{a45c254e-df1c-4efd-8020-67d146a850e0},14') -match '\bG435\b'
+  $props.GetValue('{b3f8fa53-0004-438e-9003-51a46e139bfc},6') -match $pattern -or
+  $props.GetValue('{a45c254e-df1c-4efd-8020-67d146a850e0},14') -match $pattern
 })
-if ($found.Count -ne 1) { throw 'No unique active G435 endpoint' }
+if ($found.Count -ne 1) { throw 'No unique active headset endpoint' }
 $prefix=if ($Flow -eq 'Render') {'{0.0.0.00000000}.'} else {'{0.0.1.00000000}.'}
 Add-Type -TypeDefinition @"
 using System;

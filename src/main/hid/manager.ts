@@ -4,6 +4,7 @@ import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { app } from 'electron';
 import type { Device } from 'node-hid';
+import { aulaKeyboard } from '@shared/aulaCatalog';
 import { MODELS, resolveModel } from '@shared/models';
 import type { DeviceModel, DeviceStatus, LogEntry } from '@shared/types';
 import { listDevices } from './transport';
@@ -103,6 +104,8 @@ export class DeviceManager extends EventEmitter {
     for (const d of devices) {
       const candidates = MODELS.filter((model) => model.usb.some((u) => u.vendorId === d.vendorId && u.productId === d.productId));
       if (!candidates.length) continue;
+      const keyboard = aulaKeyboard(d.product, d.manufacturer);
+      if (keyboard && !(keyboard.photo === 'aula-f75max' && candidates.some(m => m.id === 'f75max'))) continue;
       const model = resolveModel(candidates, d.product ?? '', d.vendorId === 0x05ac && d.productId === 0x024f ? this.pickShared : () => undefined);
       if (!model) continue;
       const g = out.get(model.id) ?? { model, devices: [] };

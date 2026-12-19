@@ -33,7 +33,7 @@ export const F75MAX: DeviceModel = {
     { vendorId: 0x0c45, productId: 0x800a, role: 'usb', iface: 3, usagePage: 0xff13 },
     { vendorId: 0x05ac, productId: 0x024f, role: 'dongle', iface: 3, usagePage: 0xff59 },
   ],
-  image: 'f75', layout, verified: false,
+  image: 'f75max', layout, verified: false,
   tagline: '75% keyboard with a 128×128 display',
   specs: [
     { label: 'Layout', value: '75% · 80 keys' },

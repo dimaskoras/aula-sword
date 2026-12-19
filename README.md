@@ -1,5 +1,7 @@
 # Swordry
 
+[Каталог моделей и доступные настройки](docs/model-support.md)
+
 Windows utility for keyboards, mice and headsets. Distributed under GPL-3.0-or-later.
 
 [Download the Windows installer](https://github.com/dimaskoras/aula-sword/releases/latest)
