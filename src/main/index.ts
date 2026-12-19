@@ -1,7 +1,7 @@
 import './elevatedHelper'; // must stay first
 import { scanGear, controlGear, stopRK, exportUnknownDevices } from './gear';
 import { refreshKnob, startKnob, stopKnob } from './knob';
-import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, screen, session, shell, systemPreferences, Tray } from 'electron';
+import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, Notification, screen, session, shell, systemPreferences, Tray } from 'electron';
 import { MODELS } from '@shared/models';
 import { en } from '@shared/locales/en';
 import { tr } from '@shared/locales/tr';
@@ -105,7 +105,7 @@ function checkBattery(statuses: DeviceStatus[]): void {
     const title = tx(level === 5 ? 'batteryCriticalTitle' : 'batteryLowTitle').replace('{name}', name);
     const body = tx('batteryBody').replace('{pct}', String(s.battery));
     if (Notification.isSupported()) {
-      const n = new Notification({ title, body, icon: iconPath(), urgency: level === 5 ? 'critical' : 'normal' });
+      const n = new Notification({ title, body, icon: notificationIcon(), urgency: level === 5 ? 'critical' : 'normal' });
       n.on('click', showMainWindow);
       n.show();
     }
@@ -133,7 +133,7 @@ function checkBatteryCare(): void {
     const title = tx('batteryCareTitle').replace('{name}', name).replace('{pct}', String(pct));
     const body = tx('batteryCareBody');
     if (Notification.isSupported()) {
-      const n = new Notification({ title, body, icon: iconPath() });
+      const n = new Notification({ title, body, icon: notificationIcon() });
       n.on('click', showMainWindow);
       n.show();
     }
@@ -200,7 +200,8 @@ let prefs: AppPrefs;
 let stopDisplayPowerWatch: (() => void) | null = null;
 let bluetoothState: BluetoothState = {};
 
-const iconPath = (): string => join(__dirname, '../../resources/icon.png');
+const iconPath = (): string => join(__dirname, '../../resources/swordry-logo/swordry.ico');
+const notificationIcon = (): string => join(__dirname, '../../resources/swordry-logo/swordry-icon-256.png');
 
 function createWindow(): void {
   if (mainWindow()) return;
@@ -332,8 +333,7 @@ function hideFlyoutSoon(): void {
 }
 
 function createTray(): void {
-  const img = nativeImage.createFromPath(iconPath());
-  tray = new Tray(img.isEmpty() ? nativeImage.createEmpty() : img.resize({ width: 16, height: 16 }));
+  tray = new Tray(iconPath());
   tray.setToolTip(''); // the hover flyout replaces the native tooltip
   tray.setContextMenu(trayMenu());
   createFlyout();

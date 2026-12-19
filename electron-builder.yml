@@ -8,7 +8,8 @@ directories:
 files:
   - out/**
   - package.json
-  - resources/icon.png
+  - resources/swordry-logo/swordry-icon-256.png
+  - resources/swordry-logo/swordry.ico
 extraResources:
   - from: resources/peripherals
     to: peripherals
@@ -31,15 +32,15 @@ asarUnpack:
 win:
   target:
     - nsis
-  icon: resources/icon.ico
+  icon: resources/swordry-logo/swordry.ico
 nsis:
   guid: aae9bf60-91c6-5981-a2fd-70ffe4dd8e98
   createDesktopShortcut: always
   createStartMenuShortcut: true
   shortcutName: Swordry
-  installerIcon: resources/icon.ico
-  uninstallerIcon: resources/icon.ico
-  installerHeaderIcon: resources/icon.ico
+  installerIcon: resources/swordry-logo/swordry.ico
+  uninstallerIcon: resources/swordry-logo/swordry.ico
+  installerHeaderIcon: resources/swordry-logo/swordry.ico
   artifactName: Swordry-Setup-${version}.${ext}
   license: LICENSE
   oneClick: false

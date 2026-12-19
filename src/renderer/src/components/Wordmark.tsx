@@ -1,4 +1,4 @@
-import logoSrc from '../assets/logo.svg';
+import logoSrc from '../assets/swordry-mark.svg';
 
 export const Wordmark = ({ size = 16, logo = false, className = '' }: { size?: number; logo?: boolean; className?: string }) => (
   <span className={`inline-flex items-center select-none whitespace-nowrap ${className}`} style={{ gap: size * 0.45, fontSize: size, lineHeight: 1 }} aria-label="Swordry">

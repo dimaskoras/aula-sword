@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { useStore, useT } from '../store';
 import { Dropdown } from './ui';
 import { LANGUAGES } from '../i18n';
-import logo from '../assets/logo.svg';
+import logo from '../assets/swordry-mark.svg';
 
 
 /** First-run welcome: language and the name used in greetings. */
