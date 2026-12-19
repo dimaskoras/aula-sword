@@ -1,7 +1,7 @@
 import logoSrc from '../assets/logo.svg';
 
 export const Wordmark = ({ size = 16, logo = false, className = '' }: { size?: number; logo?: boolean; className?: string }) => (
-  <span className={`inline-flex items-center select-none whitespace-nowrap ${className}`} style={{ gap: size * 0.45, fontSize: size, lineHeight: 1 }} aria-label="Sword">
+  <span className={`inline-flex items-center select-none whitespace-nowrap ${className}`} style={{ gap: size * 0.45, fontSize: size, lineHeight: 1 }} aria-label="Swordry">
     {logo && <img src={logoSrc} alt="" draggable={false} style={{ height: size * 1.55, width: size * 1.55 }} />}
     <span>
       <span
@@ -10,7 +10,7 @@ export const Wordmark = ({ size = 16, logo = false, className = '' }: { size?: n
           color: '#60CDFF',
         }}
       >
-        Sword
+        Swordry
       </span>
     </span>
   </span>

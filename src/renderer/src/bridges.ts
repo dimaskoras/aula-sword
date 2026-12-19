@@ -30,7 +30,7 @@ async function run(req: CliRequest): Promise<CliResult> {
   const model = modelById(req.modelId);
   if (!model) return fail('Unknown device.');
   if (!s.deviceFor(req.modelId)) return fail(`${model.name} is not connected.`);
-  if (!(s.prefs.knownDevices ?? []).includes(req.modelId)) return fail(`Finish the setup of ${model.name} in Sword first.`);
+  if (!(s.prefs.knownDevices ?? []).includes(req.modelId)) return fail(`Finish the setup of ${model.name} in Swordry first.`);
   const file = await s.ensureSettings(req.modelId);
   const device = s.displayName(req.modelId);
   const active = (): ReturnType<typeof current> => current(req.modelId);

@@ -25,9 +25,9 @@ export interface CliContext {
   forward(req: CliRequest): Promise<CliResult>;
 }
 
-const HELP = `Sword command-line control
+const HELP = `Swordry command-line control
 
-Usage: aula <command> [arguments] [-d <device>]
+Usage: swordry <command> [arguments] [-d <device>]
 
   status                     List connected devices (add --json for machine output)
   profile list               List the profiles of a device
@@ -40,7 +40,7 @@ Usage: aula <command> [arguments] [-d <device>]
   light list                 List the keyboard's effects
   brightness <n>             Set the keyboard lighting brightness
   osd on|off                 Turn the on-screen display on or off
-  show | hide                Show or hide the Sword window
+  show | hide                Show or hide the Swordry window
   version                    Print the app version
 
 -d, --device <id|name>       Pick a device when several are connected (s75pro, sc900, f75 …)`;
@@ -106,18 +106,18 @@ export async function handle(ctx: CliContext, argv: string[]): Promise<CliResult
   const statuses = ctx.statuses();
   switch (cmd) {
     case 'help': return { ok: true, out: HELP };
-    case 'version': return { ok: true, out: `Sword ${ctx.version()}` };
+    case 'version': return { ok: true, out: `Swordry ${ctx.version()}` };
     case 'status': case 'devices': case 'list': return status(statuses, opts.json === 'true');
     case 'show': ctx.showWindow(); return { ok: true, out: 'Window shown.' };
     case 'hide': ctx.hideWindow(); return { ok: true, out: 'Window hidden.' };
     case 'osd': {
       const v = (args[0] ?? '').toLowerCase();
-      if (v !== 'on' && v !== 'off') return { ok: false, out: 'Usage: aula osd on|off' };
+      if (v !== 'on' && v !== 'off') return { ok: false, out: 'Usage: swordry osd on|off' };
       return ctx.forward({ cmd, modelId: '', args: [v], opts });
     }
   }
   const kind = cmd === 'dpi' || cmd === 'polling' ? 'mouse' : cmd === 'light' || cmd === 'brightness' ? 'keyboard' : cmd === 'profile' ? undefined : null;
-  if (kind === null) return { ok: false, out: `Unknown command "${cmd}". Run "sword help".` };
+  if (kind === null) return { ok: false, out: `Unknown command "${cmd}". Run "swordry help".` };
   const target = resolve(statuses, device, kind);
   if ('error' in target) return { ok: false, out: target.error };
   return ctx.forward({ cmd, modelId: target.modelId, args, opts });

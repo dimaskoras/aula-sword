@@ -84,7 +84,7 @@ export interface AppPrefs {
   /** Low-battery notifications and the level (percent) that triggers them. */
   batteryAlerts: boolean;
   batteryThreshold: number;
-  /** Close the official AULA driver apps and disable their autostart while Sword is in use. */
+  /** Close the official AULA driver apps and disable their autostart while Swordry is in use. */
   blockVendorSoftware: boolean;
   updateChannel: 'stable' | 'beta';
   updateInterval: 'never' | 'hourly' | '3h' | '12h' | 'daily' | 'weekly' | 'monthly';

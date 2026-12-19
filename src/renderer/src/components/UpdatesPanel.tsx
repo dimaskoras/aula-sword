@@ -21,11 +21,11 @@ export function UpdatesPanel() {
     available: 'Доступна версия ' + state?.latest,
     downloading: 'Загружено ' + state?.progress + '%',
     ready: 'Обновление загружено. Установка начнётся после завершения текущих операций.',
-    installing: 'Устанавливаем обновление и перезапускаем Sword…',
+    installing: 'Устанавливаем обновление и перезапускаем Swordry…',
     error: state?.error,
   };
   return (
-    <Card title={'Sword ' + (state?.current ?? '')}>
+    <Card title={'Swordry ' + (state?.current ?? '')}>
       <div className="flex items-center justify-between gap-3 mb-4">
         <span className="text-sm" role="status">
           {labels[status]}

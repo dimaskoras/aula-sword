@@ -396,7 +396,7 @@ export function GearPanel({ d }: { d: Gear }) {
                 {d.driver === 'g403' && button(t('Считать профиль мыши', 'Read mouse profile'), { type: 'profile' })}
               </div>
               {d.driver === 'g435' && <p className="text-xs text-muted mt-3">{t('Оценка по напряжению. При проверке звук и микрофон могут прерваться на секунду.', 'Estimated from voltage. Checking can briefly interrupt playback and microphone audio.')}</p>}
-              {(generic || d.driver === 'yjx') && <p className="text-sm text-muted mt-3">{generic ? t('Для этой ревизии нет подтверждённого драйвера Sword.', 'No verified Sword driver for this revision.') : t('Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.', 'YJX supports reading and writing DPI, sleep and scroll settings.')}</p>}
+              {(generic || d.driver === 'yjx') && <p className="text-sm text-muted mt-3">{generic ? t('Для этой ревизии нет подтверждённого драйвера Swordry.', 'No verified Swordry driver for this revision.') : t('Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.', 'YJX supports reading and writing DPI, sleep and scroll settings.')}</p>}
               {['aj', 'rk84'].includes(d.driver) && <p className="text-sm text-muted mt-3">{t('Экспериментальная поддержка. Параметры на вкладках — начальные значения редактора. Программа не считывает их из памяти устройства.', 'Experimental. The editor starts with defaults, not values read from the device.')}</p>}
             </Card>
           </div>

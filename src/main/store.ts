@@ -1,4 +1,4 @@
-// Persistent settings: one JSON file per device model plus app preferences, under %APPDATA%/Sword.
+// Persistent settings: one JSON file per device model plus app preferences, under %APPDATA%/Swordry.
 import { app } from 'electron';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -64,7 +64,7 @@ export function createBackup(appVersion: string): Backup {
   return { format: BACKUP_FORMAT, version: 1, appVersion, createdAt: new Date().toISOString(), prefs: loadPrefs(), devices };
 }
 
-/** Writes a backup over the current settings. Returns false if `data` is not an Sword backup. */
+/** Writes a backup over the current settings. Returns false if `data` is not a Swordry backup. */
 export function restoreBackup(data: unknown): boolean {
   const b = data as Partial<Backup> | null;
   if (!b || b.format !== BACKUP_FORMAT || typeof b.prefs !== 'object' || !b.prefs || typeof b.devices !== 'object' || !b.devices) return false;

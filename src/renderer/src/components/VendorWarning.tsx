@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, Power } from 'lucide-react';
 import { useStore, useT } from '../store';
 
-/** Shown on device pages while an official AULA driver app is running alongside Sword. */
+/** Shown on device pages while an official AULA driver app is running alongside Swordry. */
 export const VendorWarning = () => {
   const t = useT();
   const toast = useStore((s) => s.toast);

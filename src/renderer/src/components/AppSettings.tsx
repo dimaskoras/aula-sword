@@ -74,7 +74,7 @@ export const AppSettings = () => {
       {dialog === 'backup' && <BackupSettings onClose={() => setDialog(null)} />}
       <Card title={<span className="flex items-center gap-2"><TerminalSquare size={16} className="text-accent-2" />{t('cliTitle')}</span>}>
         <p className="text-sm text-muted mb-3">{t('cliHint')}</p>
-        <pre className="font-mono text-xs rounded-xl p-3 mb-3 select-text overflow-x-auto" style={{ background: 'var(--color-bg-2)', border: '1px solid var(--color-line)' }}>{'aula status\naula dpi stage 2\naula polling 4000\naula light "Spectrum" --brightness 4\naula profile set Default'}</pre>
+        <pre className="font-mono text-xs rounded-xl p-3 mb-3 select-text overflow-x-auto" style={{ background: 'var(--color-bg-2)', border: '1px solid var(--color-line)' }}>{'swordry status\nswordry dpi stage 2\nswordry polling 4000\nswordry light "Spectrum" --brightness 4\nswordry profile set Default'}</pre>
         {cliPath && (
           <div className="flex items-center gap-2">
             <code className="font-mono text-[11px] text-muted truncate flex-1 select-text">{cliPath}</code>

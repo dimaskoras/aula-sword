@@ -31,11 +31,11 @@ function cleanOldDownloads() {
   const local = process.env.LOCALAPPDATA;
   if (!local) return;
   const current = app.getVersion();
-  const cache = join(local, 'sword-updater');
+  const cache = join(local, 'swordry-updater');
   const pending = join(cache, 'pending');
   const obsolete = (file: unknown) => {
     if (typeof file !== 'string') return false;
-    const match = /^Sword-Setup-(\d+\.\d+\.\d+)\.exe(?:\.blockmap)?$/i.exec(file);
+    const match = /^Sword(?:ry)?-Setup-(\d+\.\d+\.\d+)\.exe(?:\.blockmap)?$/i.exec(file);
     return !!match && match[1].localeCompare(current, 'en', { numeric: true }) <= 0;
   };
   for (const dir of [cache, pending]) {

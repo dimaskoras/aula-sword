@@ -1,10 +1,10 @@
 {
-  "name": "sword",
-  "productName": "Sword",
-  "version": "1.1.5",
+  "name": "swordry",
+  "productName": "Swordry",
+  "version": "1.1.6",
   "description": "Windows peripheral configuration utility",
   "main": "./out/main/index.js",
-  "author": "Sword contributors",
+  "author": "Swordry contributors",
   "license": "GPL-3.0-or-later",
   "private": true,
   "scripts": {

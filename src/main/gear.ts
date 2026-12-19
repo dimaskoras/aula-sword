@@ -266,7 +266,7 @@ export async function exportUnknownDevices(): Promise<boolean> {
     .map(({ vendorId, productId, manufacturer, product, usagePage, usage, interface: iface, release }) => ({
       vendorId, productId, manufacturer, product, usagePage, usage, interface: iface, release,
     }));
-  const result = await dialog.showSaveDialog({ defaultPath: 'Sword-unknown-devices.json' });
+  const result = await dialog.showSaveDialog({ defaultPath: 'Swordry-unknown-devices.json' });
   if (result.canceled || !result.filePath) return false;
   await writeFile(result.filePath, JSON.stringify({ interfaces }, null, 2));
   return true;
@@ -396,7 +396,7 @@ export async function controlGear(id: string, a: GearAction) {
           release,
         }));
       const result = await dialog.showSaveDialog({
-        defaultPath: 'Sword-device-' + d.id.replace(/[^a-z0-9-]/gi, '') + '.json',
+        defaultPath: 'Swordry-device-' + d.id.replace(/[^a-z0-9-]/gi, '') + '.json',
       });
       if (result.canceled || !result.filePath) return false;
       await writeFile(
@@ -466,7 +466,7 @@ export async function controlGear(id: string, a: GearAction) {
     if (a.type === 'export') {
       const contents = curve(a.gains);
       const result = await dialog.showSaveDialog({
-        defaultPath: 'Sword-' + d.photo + '.txt',
+        defaultPath: 'Swordry-' + d.photo + '.txt',
         filters: [{ name: 'Equalizer APO', extensions: ['txt'] }],
       });
       if (result.canceled || !result.filePath) return false;

@@ -1,11 +1,11 @@
-// Starts Sword at sign-in with a Task Scheduler task instead of the Run key: it runs when the
+// Starts Swordry at sign-in with a Task Scheduler task instead of the Run key: it runs when the
 // laptop is on battery, has no time limit, and can wait 30 s ("Enabled (delayed)"). The task belongs to
 // the user, so no administrator rights. Checked at every start and rewritten when missing or out of date
 // (deleted by hand, app moved, setting changed). The uninstaller removes it (resources/installer.nsh).
 import { execFile } from 'node:child_process';
 import { app } from 'electron';
 
-export const TASK_NAME = 'Sword';
+export const TASK_NAME = 'Swordry';
 
 const q = (s: string): string => `'${s.replace(/'/g, "''")}'`;
 
@@ -29,6 +29,7 @@ export async function applyAutostartTask(mode: 'off' | 'on' | 'delayed', log: (m
   const name = q(TASK_NAME);
   try {
     await run("Unregister-ScheduledTask -TaskName 'Aula Sword' -Confirm:$false -ErrorAction SilentlyContinue");
+    await run("Unregister-ScheduledTask -TaskName 'Sword' -Confirm:$false -ErrorAction SilentlyContinue");
     if (mode === 'off') {
       const r = await run(`if (Get-ScheduledTask -TaskName ${name} -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName ${name} -Confirm:$false; 'removed' }`);
       if (r === 'removed') log('autostart task removed');
@@ -46,7 +47,7 @@ $tr = New-ScheduledTaskTrigger -AtLogOn -User $u
 $tr.Delay = $delay
 $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
 $p = New-ScheduledTaskPrincipal -UserId $u -LogonType Interactive -RunLevel Limited
-Register-ScheduledTask -TaskName ${name} -Description 'Starts Sword in the tray at sign-in.' -Action $a -Trigger $tr -Settings $s -Principal $p -Force | Out-Null
+Register-ScheduledTask -TaskName ${name} -Description 'Starts Swordry in the tray at sign-in.' -Action $a -Trigger $tr -Settings $s -Principal $p -Force | Out-Null
 if ($t) { 'updated' } else { 'created' }`);
     if (r !== 'ok') log(`autostart task ${r}`);
   } catch (e) {

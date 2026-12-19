@@ -14,7 +14,7 @@ export const NotificationSettings = ({ onClose }: { onClose: () => void }) => {
     { value: 'bottom-left', label: t('posBottomLeft') }, { value: 'bottom-center', label: t('posBottomCenter') }, { value: 'bottom-right', label: t('posBottomRight') },
   ];
   const durations: { value: AppPrefs['osdDuration']; label: string }[] = [{ value: 'short', label: t('durShort') }, { value: 'normal', label: t('durNormal') }, { value: 'long', label: t('durLong') }];
-  const preview = (): void => window.sword.showOsd({ device: 'Sword', kind: 'dpi', value: '1600', unit: 'DPI', stage: 1, count: 4 });
+  const preview = (): void => window.sword.showOsd({ device: 'Swordry', kind: 'dpi', value: '1600', unit: 'DPI', stage: 1, count: 4 });
 
   return (
     <Modal title={t('notifTitle')} onClose={onClose}>
