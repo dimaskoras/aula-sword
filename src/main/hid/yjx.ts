@@ -1,3 +1,4 @@
+import { transaction } from './transaction';
 import type { HidPort } from './transport';
 import {
   READ_CONFIG,
@@ -32,27 +33,11 @@ export async function yjx(port: HidPort, action: { type: 'yjx'; config?: YjxMous
   let read = await request(READ_CONFIG);
   if (action.config) {
     // Preserve all unrecognized bytes and only write supported settings.
-    const expected = action.config;
-    const packet = encodeWrite(read, expected);
-    const echo = decodeConfig(await request(packet));
+    const packet = encodeWrite(read, action.config);
+    const snapshot = (data: Buffer) => Buffer.from(encodeWrite(data, decodeConfig(data)));
+    await transaction('YJX', snapshot(read), packet,
+      async () => snapshot(await request(READ_CONFIG)), async data => { await request(data); });
     read = await request(READ_CONFIG);
-    const back = decodeConfig(read);
-    const keys = [
-      'dpi',
-      'dpiCount',
-      'dpiIndex',
-      'pollingRate',
-      'debounceMs',
-      'sleepMinutes',
-      'wakeOnClick',
-      'scrollInverted',
-    ] as const;
-    for (const key of keys)
-      if (
-        JSON.stringify(echo[key]) !== JSON.stringify(expected[key]) ||
-        JSON.stringify(back[key]) !== JSON.stringify(expected[key])
-      )
-        throw Error('YJX setting read-back mismatch');
   }
   return decodeConfig(read);
 }

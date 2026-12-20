@@ -1,4 +1,5 @@
 import type { GearAction, MouseProfile } from '../../shared/gear';
+import { transaction } from './transaction';
 import { hidpp } from './gearLighting';
 import type { HidPort } from './transport';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -109,11 +110,12 @@ export async function hero(
       await mkdir(dir, { recursive: true });
       await writeFile(join(dir, 'G403-' + Date.now() + '.bin'), b, { flag: 'wx' });
       if (!a.restore) await writeFile(backup, b);
-      await q(idx, 96, 0, 1, 0, 0, 1, 0);
-      for (let off = 0; off < 256; off += 16) await q(idx, 112, ...next.subarray(off, off + 16));
-      await q(idx, 128);
-      b = await read();
-      if (!b.equals(next)) throw Error('Profile verification failed');
+      await transaction('G403', b, next, read, async block => {
+        await q(idx, 96, 0, 1, 0, 0, 1, 0);
+        for (let off = 0; off < 256; off += 16) await q(idx, 112, ...block.subarray(off, off + 16));
+        await q(idx, 128);
+      }, dir);
+      b = next;
     }
   }
   return {

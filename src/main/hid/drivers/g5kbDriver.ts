@@ -2,6 +2,7 @@
 import type { Device } from 'node-hid';
 import type { DeviceModel, DeviceStatus, KeyAction, KeyDef, LightingState, Link, Macro } from '@shared/types';
 import * as P from '@shared/protocols/g5kb';
+import { transaction } from '../transaction';
 import { F75_EXTRA } from '@shared/models/f75.layout';
 import { HidPort, hex, sleep } from '../transport';
 import type { Driver, DriverContext } from './types';
@@ -68,7 +69,14 @@ export class G5kbDriver implements Driver {
   }
 
   private async write(cmd: number, sub: number, data: Uint8Array): Promise<void> {
-    for (const p of P.writePackets(cmd, sub, data)) await this.set(p);
+    if (cmd === P.CMD.RESET) throw Error('Reset lacks a restorable snapshot');
+    const read = () => this.read(cmd, sub, data.length);
+    await transaction(this.model.id + '-' + cmd + '-' + sub, await read(), data, read, async block => {
+      for (const p of P.writePackets(cmd, sub, block)) {
+        await sleep(20);
+        await this.port.sendFeatureRaw(p);
+      }
+    });
   }
 
   private async read(cmd: number, sub: number, size: number): Promise<Uint8Array> {
@@ -81,6 +89,7 @@ export class G5kbDriver implements Driver {
       const r = new Uint8Array(await this.port.getFeature(P.REPORT_ID, P.REPORT_SIZE));
       this.ctx.log('←', hex(r, 24));
       if (r[1] !== (cmd | P.READ)) throw new Error(`device answered 0x${r[1].toString(16)}, expected 0x${(cmd | P.READ).toString(16)}`);
+      if (r.length < 8 + n) throw Error('Truncated response');
       buf.set(r.subarray(8, 8 + n), i * P.CHUNK);
     }
     return buf;
