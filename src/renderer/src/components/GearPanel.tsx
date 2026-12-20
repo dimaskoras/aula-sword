@@ -153,7 +153,7 @@ export function GearPanel({ d }: { d: Gear }) {
       if (a.type==='hardware' && result && typeof result==='object' && 'protocol' in result) {
         setHardware(result);
         if(result.battery!=null) level(result.battery);
-        note(a.command.op==='inspect'?t('Данные считаны','Data read'):t('Изменение подтверждено чтением','Change confirmed by read-back'));
+        note(a.command.op==='paint'?t('Цвета отправлены без обратного чтения','Colors sent without read-back'):a.command.op==='inspect'?t('Данные считаны','Data read'):t('Изменение подтверждено чтением','Change confirmed by read-back'));
       } else if(a.type==='experimental') confirmModel(a.enabled);
       else if (a.type === 'openRgb' && result && typeof result==='object' && 'modes' in result) {
         setSdk({id:d.id,modes:result.modes});
@@ -268,7 +268,7 @@ export function GearPanel({ d }: { d: Gear }) {
   const reason = t('Для этой модели нет подтверждённого протокола', 'No verified protocol for this model');
   const tabs = [
     ['overview', t('Обзор','Overview'), LayoutDashboard, true, true],
-    ['hardware', d.protocol==='hidpp'?'HID++':d.protocol==='via'?'VIA':'G5KB', SlidersHorizontal, !!d.protocol, true],
+    ['hardware', d.protocol==='hidpp'?'HID++':d.protocol==='via'?'VIA':d.protocol==='hero68'?'HERO RGB':'G5KB', SlidersHorizontal, !!d.protocol, true],
     ['dpi', 'DPI', Gauge, kind === 'mouse' && (!generic || !d.protocol), !!caps.dpi],
     ['buttons', t('Кнопки','Buttons'), MousePointer2, kind === 'mouse' && (!generic || !d.protocol), !!caps.buttons],
     ['sound', t('Звук','Sound'), Volume2, kind === 'headset', !!caps.sound],

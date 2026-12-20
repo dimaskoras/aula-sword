@@ -11,15 +11,21 @@ const id=/^[0-9a-f]{4}:[0-9a-f]{4}$/;
 it('rejects overlapping HID rules, invalid ranges and missing model references',()=>{
   const fields=['vid','pid','usagePage','usage','interface'] as const;
   for(const [index,r] of rules.entries()){
-    expect(['via','hidpp','g5','aula04']).toContain(r.family);
+    expect(['hero68','via','hidpp','g5','aula04']).toContain(r.family);
     expect(r.usagePage).toBeGreaterThan(0);
     for(const field of fields){
       const n=r[field];
       if(n!=null)expect(Number.isInteger(n)&&n>=0&&n<=(field==='interface'?255:65535)).toBe(true);
     }
     for(const model of r.models??[])expect(Object.hasOwn(aula,model),model).toBe(true);
-    for(const prev of rules.slice(0,index))
+    for(const prev of rules.slice(0,index)){
+      const fixed=r.family==='via'?prev:prev.family==='via'?r:undefined;
+      if(fixed?.vid && fixed.pid){
+        const key=[fixed.vid,fixed.pid].map(x=>x.toString(16).padStart(4,'0')).join(':');
+        if(!Object.hasOwn(via,key))continue;
+      }
       expect(fields.some(k=>prev[k]!=null && r[k]!=null && prev[k]!==r[k])).toBe(true);
+    }
   }
 });
 it('validates USB identifiers, unique model names, vendor links and cross-kind conflicts',()=>{

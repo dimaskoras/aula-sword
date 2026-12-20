@@ -2,11 +2,20 @@ import {it,expect} from 'vitest';
 import {mkdtemp,rm,readdir,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {heroFrames} from '../src/main/hid/hero68';
 import {via} from '../src/main/hid/via';
 import {transaction,checksum,Exchange,type PacketPort} from '../src/main/hid/transaction';
 import {hidpp20,decodeDpi} from '../src/main/hid/hidpp';
 import {effectPage} from '../src/main/hid/g5Lighting';
 
+it('HERO 68 HE splits live RGB at 52 keys and checksums each report',()=>{
+  const frames=heroFrames(Array(68).fill('#112233'));
+  expect(frames).toHaveLength(6);
+  expect(frames[3].subarray(0,11)).toEqual(Buffer.from([9,8,1,0,2,0,56,17,34,51,52]));
+  expect(frames[4][10]).toBe(16);
+  for(const f of frames)expect(f.reduce((n,v)=>n+v,0)&255).toBe(255);
+  expect(()=>heroFrames(Array.from({length:68},(_,i)=>'#'+i.toString(16).padStart(6,'0')))).toThrow();
+});
 function mock(reply:(b:Buffer)=>Buffer|null):PacketPort {
   let packet:Buffer|null=null;
   return {write:async(_,bytes)=>{packet=reply(Buffer.from(bytes))},nextInput:async()=>packet};

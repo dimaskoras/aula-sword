@@ -5,6 +5,7 @@ import { aulaKeyboard } from '../../shared/aulaCatalog';
 import type { Gear } from '../../shared/gear';
 import { HidPort } from './transport';
 import { hidpp20,receiverName } from './hidpp';
+import {hero68} from './hero68';
 import { via } from './via';
 import { g5Lighting } from './g5Lighting';
 import type { HardwareCommand } from '../../shared/hardware';
@@ -16,6 +17,7 @@ export const matrixFor=(d:Device)=>{
 export function family(d:Device) {
   const match=rules.find(r=>(r.vid==null || r.vid===d.vendorId) && (r.pid==null || r.pid===d.productId)
     && (r.interface==null || r.interface===d.interface) && r.usagePage===d.usagePage && (r.usage==null || r.usage===d.usage));
+  if(match?.family==='hero68' && aulaKeyboard(d.product,d.manufacturer)?.photo==='aula-hero68he') return 'hero68';
   if(match?.family==='via' && matrixFor(d)) return 'via';
   if(match?.family==='hidpp') return 'hidpp';
   if(match?.family==='g5' && match.models?.includes(aulaKeyboard(d.product,d.manufacturer)?.photo.slice(5)??'')) return 'g5';
@@ -27,6 +29,7 @@ export async function inspect(d:Device, gear:Gear, cmd:HardwareCommand) {
   const port=await HidPort.open(d);
   try {
     return await port.exclusive(async()=>{
+      if(protocol==='hero68') return hero68(port,cmd);
       if(protocol==='via') return via(port,matrixFor(d),cmd);
       if(protocol==='g5') return g5Lighting(port,gear.photo.slice(5),cmd);
       if(gear.slot!=null && cmd.op!=='inspect') {

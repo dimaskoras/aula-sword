@@ -1,3 +1,4 @@
+import layout from '@shared/hero68.json';
 import { useState } from 'react';
 import { hidName } from '@shared/keycodes';
 import type { HardwareCommand, HardwareInfo } from '@shared/hardware';
@@ -17,6 +18,8 @@ export function Support({caps,ru}:{caps:Capabilities;ru:boolean}) {
 }
 
 export function HardwarePanel({info,send,enabled,ru}:{info?:HardwareInfo;send:(cmd:HardwareCommand)=>void;enabled:boolean;ru:boolean}) {
+  const [paint,color]=useState('#38bdf8');
+  const [colors,setColors]=useState(()=>layout.map(()=>'#38bdf8'));
   const [selected,select]=useState(0);
   const [key,setKey]=useState(4);
   const [light,setLight]=useState<{effect:number;brightness:number;speed:number}>();
@@ -25,6 +28,17 @@ export function HardwarePanel({info,send,enabled,ru}:{info?:HardwareInfo;send:(c
   const cols=info?.cols??1;
   const previous=info?.codes?.[selected]??0;
   return <div className="grid gap-4 min-w-0">
+    {info?.protocol==='hero68' && <Card title={t('Цвет клавиш · до 23 цветов','Key lighting · up to 23 colors')}>
+      <div className="flex gap-3 flex-wrap items-center">
+        <input type="color" aria-label={t('Цвет','Color')} value={paint} onChange={e=>color(e.target.value)}/>
+        <button className="btn btn-sm" onClick={()=>setColors(layout.map(()=>paint))}>{t('Все клавиши','All keys')}</button>
+        <button className="btn btn-sm" disabled={!enabled||new Set(colors).size>23} onClick={()=>send({op:'paint',colors})}>{t('Передать цвета','Send colors')}</button>
+      </div>
+      <div className="overflow-x-auto mt-4">{[...new Set(layout.map(k=>k.row))].map(row=>
+        <div key={row} className="flex gap-1 mb-1 min-w-[560px]">{layout.map((k,i)=>k.row===row &&
+          <button className="btn btn-sm min-w-0 px-1" key={k.id} style={{flex:k.width,borderBottom:'4px solid '+colors[i]}}
+            onClick={()=>setColors(colors.map((c,n)=>n===i?paint:c))}>{hidName(k.usage)||k.id}</button>)}</div>)}</div>
+    </Card>}
     <Card title={t('Возможности устройства','Device features')}>
       <div className="flex flex-wrap gap-3 items-center">
         <button className="btn btn-sm" onClick={()=>{setLight(undefined);send({op:'inspect',layer:info?.layer});}}>{t('Считать из устройства','Read device')}</button>

@@ -3,7 +3,7 @@ export const features = {
   0x8070: 'COLOR_LED_EFFECTS', 0x8071: 'RGB_EFFECTS', 0x8080: 'PER_KEY_LIGHTING',
   0x8081: 'PER_KEY_LIGHTING_V2', 0x1000: 'BATTERY', 0x1004: 'UNIFIED_BATTERY', 0x1b04: 'REPROG_CONTROLS_V4',
 };
-export type Protocol = 'hidpp' | 'via' | 'g5';
+export type Protocol = 'hidpp' | 'via' | 'g5' | 'hero68';
 export type HardwareInfo = {
   protocol: Protocol; features: string[]; battery?: number; slot?: number;
   dpi?: number; choices?: number[]; rate?: number; intervals?: number[];
@@ -13,6 +13,7 @@ export type HardwareInfo = {
   zones?:number; profileCount?:number;
 };
 export type HardwareCommand =
+  | {op:'paint'; colors:string[]}
   | {op:'inspect'; layer?:number}
   | {op:'dpi'|'rate'; value:number}
   | {op:'remap'; cid:number; target:number}
