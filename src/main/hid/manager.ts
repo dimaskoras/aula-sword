@@ -83,9 +83,26 @@ export class DeviceManager extends EventEmitter {
     this.emit('log', e);
   }
 
+  private unlocked = new WeakSet<Driver>();
   async call(key: string, method: string, args: unknown[]): Promise<unknown> {
     const d = this.drivers.get(key);
     if (!d) throw new Error('Device not connected');
+    if(method==='allowExperimental'){
+      if(args[0]===true) this.unlocked.add(d); else this.unlocked.delete(d);
+      return;
+    }
+    const allowed=new Set(['status','readLighting','readSettings','readAll','inspectScreen','noteLightMode',
+      'syncTime','setLiveLight','setBarRgb','setIndicatorRgb','setBarLight','setUserLight','setSettings','setKeymap',
+      'setMacros','setLighting','resetBindings','uploadScreen','setPolling','setDpiStages','setDpiStage',
+      'setDpiCycle','setLiftOff','setToggle','setPerformance','setDebounce','setSleep','setFireKey',
+      'setReceiverLed','setButton','setButtons','uploadMacro','applyProfile']);
+    if(!allowed.has(method)) throw Error('Unsupported device method');
+    if(d.model.protocol==='aula04' && ['setKeymap','setMacros','resetBindings','uploadScreen','setSettings','setUserLight'].includes(method))
+      throw Error('Запись недоступна без чтения исходного блока памяти / Cannot back up device memory');
+    if(d.model.protocol==='incott' && ['uploadMacro','applyProfile'].includes(method))
+      throw Error('Cannot back up the complete mouse profile');
+    if(!d.model.verified && !['status','readLighting','readSettings','readAll','inspectScreen','noteLightMode'].includes(method)
+      && !this.unlocked.has(d)) throw Error('Experimental control disabled');
     try {
       return await d.call(method, args);
     } catch (e) {

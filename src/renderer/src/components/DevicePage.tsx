@@ -1,3 +1,4 @@
+import { Toggle } from './ui';
 import { Support } from './HardwarePanel';
 import { nativeCapabilities } from '@shared/capabilities';
 import { useEffect, useState, type ReactElement } from 'react';
@@ -32,6 +33,13 @@ export const DevicePage = () => {
     return () => window.removeEventListener('aula:tab', h);
   }, []);
   const model = modelById(modelId)!;
+  const key=useStore(s=>s.devices.find(d=>d.modelId===modelId)?.key);
+  const [unlocked,unlock]=useState<string>();
+  useEffect(()=>{
+    unlock(undefined);
+    if(!key || model.verified)return;
+    return ()=>{void window.sword.call(key,'allowExperimental',false).catch(()=>{})};
+  },[key,model]);
 
   useEffect(() => { void ensure(modelId); }, [modelId, ensure]);
 
@@ -67,6 +75,12 @@ export const DevicePage = () => {
   return (
     <div className="p-5 flex flex-col gap-4 fade-in" key={modelId}>
       <ProfileBar modelId={modelId} />
+      {!model.verified && key && <Toggle on={unlocked===key}
+        label={ru?'Экспериментальная запись до закрытия страницы':'Experimental writes until leaving this page'}
+        onChange={enabled=>void window.sword.call(key,'allowExperimental',enabled)
+          .then(()=>unlock(enabled?key:undefined)).catch(()=>unlock(undefined))}/>}
+      {model.protocol==='aula04' && ['keys','macros','screen','settings','lighting'].includes(tab) &&
+        <p className="text-sm text-muted">{ru?'Раскладки, макросы, экран, пользовательские цвета и параметры хранятся в профиле на ПК. Запись этих блоков отключена, пока нельзя прочитать резервную копию.':'Layouts, macros, screen data, custom colors and settings are local only. Device writes require a readable backup.'}</p>}
       {tab==='overview' && <Support caps={nativeCapabilities(model)} ru={ru}/>}
       <nav className="flex items-center flex-wrap" style={{ borderBottom: '1px solid var(--color-line)' }}>
         {tabs.filter((x) => x.show).map((x) => (

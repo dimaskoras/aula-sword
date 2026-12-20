@@ -32,9 +32,19 @@ export function matchPeripheral(product: string, manufacturer = '', vid?: number
   return exact.length === 1 ? exact[0] : undefined;
 }
 
-export const supportPage = (name: string) => models.find(m => m.name === name)?.url;
+const vendor:Record<string,string>={
+  'Dark Project':'darkproject.eu', Corsair:'www.corsair.com', MSI:'www.msi.com', Logitech:'www.logitechg.com',
+  Redragon:'www.redragonzone.com', Keychron:'www.keychron.com', Razer:'www.razer.com', SteelSeries:'steelseries.com',
+  'Cooler Master':'www.coolermaster.com', Wooting:'wooting.io', Roccat:'www.turtlebeach.com', ASUS:'rog.asus.com',
+  Glorious:'www.gloriousgaming.com', HyperX:'hyperx.com'
+};
+const page=(m:Model)=>m.url || (vendor[m.brand] ? 'https://'+vendor[m.brand]+'/' : undefined);
+export const supportPage = (name: string) => {
+  const model=models.find(m => m.name === name);
+  return model && page(model);
+};
 
 export function catalogGear(model: Model) {
   return { name: model.name, kind: model.kind as Gear['kind'], brand: model.brand,
-    photo: model.photo ?? '', capabilities: model.url ? ['supportPage'] : [] };
+    photo: model.photo ?? '', capabilities: page(model) ? ['supportPage'] : [] };
 }

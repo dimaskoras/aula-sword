@@ -32,6 +32,8 @@ export function nativeCapabilities(model:DeviceModel) {
   const f=model.features;
   const result:Capabilities={profiles:'protocol-based'};
   const status=model.verified?'protocol-based':'experimental';
+  if(f.dpi) result.dpi=status;
+  if(f.buttons) result.buttons=status;
   if(f.lighting) result.rgb=status;
   if(f.keymap) result.keys=status;
   if(f.fnLayer) result.layers=status;

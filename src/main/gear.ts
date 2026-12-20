@@ -212,7 +212,7 @@ function serialized<T>(fn:()=>Promise<T>) {
   lane = work.then(()=>undefined,()=>undefined);
   return work;
 }
-async function usb() {
+async function usb(requested?:string) {
   const groups = new Map<string, Found>();
   const devices = await HID.devicesAsync();
   const candidates = devices.filter(d => d.path && !/virtual|root#|hid_device_system_vhf/i.test(d.path)
@@ -240,14 +240,18 @@ async function usb() {
     if (key === 'virtual:lghub') continue;
     if (protocol==='hidpp' && receivers.has(d.productId)) {
       groups.delete(key);
+      if(requested && !requested.startsWith('lightspeed-'+d.productId+'-')) continue;
       const port=await HidPort.open(d).catch(()=>null);
       if (!port) continue;
       try {
         for (const slot of [1,2]) {
+          if(requested && !requested.startsWith('lightspeed-'+d.productId+'-'+slot+'-')) continue;
           const identity=await receiverName(port,slot).catch(()=>undefined);
           if (!identity) continue;
-          const id='lightspeed-'+d.productId+'-'+slot+'-'+identity.name.replace(/[^a-z0-9]/gi,'');
-          list.set(id,{...identity,id,device:d,link:'LIGHTSPEED',photo:'',brand:'Logitech',
+          const base='lightspeed-'+d.productId+'-'+slot+'-'+identity.name.replace(/[^a-z0-9]/gi,'');
+          const id=base+'-'+Buffer.from(key).toString('base64url');
+          const model=matchPeripheral(identity.name);
+          list.set(id,{...identity,id,device:d,link:'LIGHTSPEED',photo:model?.photo??'',brand:'Logitech',
             vid:d.vendorId,pid:d.productId,driver:'generic',protocol,slot});
         }
       } finally {await port.close();}
@@ -292,6 +296,7 @@ export async function scanGear(): Promise<Gear[]> {
       : [];
   await loadAdditionalModels();
   const devices = [...(await serialized(usb)).values()].map(({ device, ...gear }) => gear);
+  for(const id of grants) if(!devices.some(d=>d.id===id)) grants.delete(id);
   if (process.platform === 'win32') {
     try {
       await run(join(process.env.SystemRoot!, 'System32/WindowsPowerShell/v1.0/powershell.exe'), [
@@ -320,6 +325,7 @@ export async function scanGear(): Promise<Gear[]> {
               return [{ ...catalogGear(model), id: 'bt-' + name + i, pid: 0, driver: 'generic', link, battery }];
             }
             const kind = entry?.kind ?? 'headset';
+            if(link==='Windows audio' && kind!=='headset') return [];
             if (kind !== 'mouse' && kind !== 'keyboard' && kind !== 'headset') return [];
             return [{ id: 'bt-' + name + i, name, photo: entry?.photo ?? (headset ? photo(headset[1]) : ''),
               link, driver: kind === 'headset' ? 'bt' : 'generic', kind, pid: entry?.pid ?? Number(headset?.[0]), battery }];
@@ -335,7 +341,7 @@ export async function scanGear(): Promise<Gear[]> {
   return [
     ...devices,
     ...bluetooth.filter(
-      (d) => !devices.some((x) => x.name === d.name),
+      (d,i) => !devices.some((x) => x.name === d.name) && bluetooth.findIndex(x=>x.name===d.name)===i,
     ),
   ];
 }
@@ -424,7 +430,8 @@ async function lighting(found: Found, a: Extract<GearAction, { type: 'rgb' }>) {
 export async function controlGear(id: string, a: GearAction) {
   if (process.env.AULA_SIM_ONLY) throw Error('Preview');
   return serialized(async () => {
-    const devices = await usb();
+    if(a.type==='experimental' && !a.enabled) {grants.delete(id);return}
+    const devices = await usb(id);
     const found = devices.get(id);
     const d = found ?? bluetooth.find((item) => item.id === id);
     if (!d) throw Error('Disconnected');
@@ -495,7 +502,7 @@ export async function controlGear(id: string, a: GearAction) {
     if (a.type === 'openRgb' || (a.type === 'rgb' && d.driver === 'generic')) {
       if (d.driver !== 'generic' || (a.type === 'rgb' && !['static', 'off'].includes(a.mode))) throw Error('Unsupported');
       if (found && [...devices.values()].filter(x => x.vid === d.vid && x.pid === d.pid).length !== 1) throw Error('Ambiguous device');
-      return openRgb(d, a.type === 'rgb' ? (a.mode === 'off' ? '#000000' : a.color) : undefined);
+      return openRgb(d, a.type === 'rgb' ? (a.mode === 'off' ? '#000000' : a.color) : undefined,a.type==='openRgb'?a.mode:undefined);
     }
     if (a.type === 'supportPage') {
       const url = supportPage(d.name);

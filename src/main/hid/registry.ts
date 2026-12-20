@@ -4,7 +4,7 @@ import rules from '../../shared/transports.json';
 import { aulaKeyboard } from '../../shared/aulaCatalog';
 import type { Gear } from '../../shared/gear';
 import { HidPort } from './transport';
-import { hidpp20 } from './hidpp';
+import { hidpp20,receiverName } from './hidpp';
 import { via } from './via';
 import { g5Lighting } from './g5Lighting';
 import type { HardwareCommand } from '../../shared/hardware';
@@ -29,6 +29,10 @@ export async function inspect(d:Device, gear:Gear, cmd:HardwareCommand) {
     return await port.exclusive(async()=>{
       if(protocol==='via') return via(port,matrixFor(d),cmd);
       if(protocol==='g5') return g5Lighting(port,gear.photo.slice(5),cmd);
+      if(gear.slot!=null && cmd.op!=='inspect') {
+        const current=await receiverName(port,gear.slot);
+        if(current?.name!==gear.name || current.kind!==gear.kind) throw Error('Receiver device changed');
+      }
       return hidpp20(port,cmd,gear.slot);
     });
   } finally {await port.close();}

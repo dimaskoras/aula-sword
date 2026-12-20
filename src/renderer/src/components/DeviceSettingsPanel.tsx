@@ -1,5 +1,4 @@
-import { RotateCcw, Trash2, AlertTriangle, Loader2 } from 'lucide-react';
-import { defaultKeyboardProfile } from '@shared/defaults';
+import { RotateCcw, Trash2, AlertTriangle } from 'lucide-react';
 import { modelById } from '@shared/models';
 import { imageFor } from '../assets';
 import { useStore, useT, useTn } from '../store';
@@ -9,21 +8,12 @@ import { Card } from './ui';
 export const DeviceSettingsPanel = ({ modelId }: { modelId: string }) => {
   const t = useT();
   const tn = useTn();
+  const resetReason=useStore(s=>s.prefs.language==='ru')?'Сброс недоступен без резервной копии памяти устройства.':'Reset requires a restorable device snapshot.';
   const model = modelById(modelId)!;
   const variant = useStore((s) => s.settings[modelId]?.variant);
   const setVariant = useStore((s) => s.setVariant);
   const forget = useStore((s) => s.forgetDevice);
   const online = useStore((s) => !!s.deviceFor(modelId));
-  const call = useStore((s) => s.call);
-  const update = useStore((s) => s.updateProfile);
-  const toast = useStore((s) => s.toast);
-  const busy = useStore((s) => !!s.busy[`${modelId}:resetKeyboard`] || !!s.busy[`${modelId}:factoryReset`]);
-  const reset = async (method: 'resetKeyboard' | 'factoryReset'): Promise<void> => {
-    if (!confirm(t(method === 'factoryReset' ? 'factoryResetConfirm' : 'resetKeyboardConfirm'))) return;
-    await call(modelId, method);
-    update(modelId, (p) => { p.keyboard = defaultKeyboardProfile(model); }, null);
-    toast(t('resetDone'), 'ok');
-  };
   const nickname = useStore((s) => s.settings[modelId]?.nickname ?? '');
   const setNickname = useStore((s) => s.setNickname);
 
@@ -52,14 +42,14 @@ export const DeviceSettingsPanel = ({ modelId }: { modelId: string }) => {
       </Card>
       {model.kind === 'keyboard' && (
         <Card title={t('resetKeyboard')}>
-          <p className="text-sm text-muted mb-3">{t('resetKeyboardHint')}</p>
-          <button className="btn" disabled={!online || busy} onClick={() => void reset('resetKeyboard')}>{busy ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />}{t('resetKeyboard')}</button>
+          <p className="text-sm text-muted mb-3">{resetReason}</p>
+          <button className="btn" disabled title={resetReason}><RotateCcw size={14} />{t('resetKeyboard')}</button>
         </Card>
       )}
       {model.kind === 'keyboard' && (
         <Card title={t('factoryReset')}>
-          <p className="text-sm text-muted mb-3">{t('factoryResetHint')}</p>
-          <button className="btn" disabled={!online || busy} style={{ color: 'var(--color-danger)' }} onClick={() => void reset('factoryReset')}><AlertTriangle size={14} />{t('factoryReset')}</button>
+          <p className="text-sm text-muted mb-3">{resetReason}</p>
+          <button className="btn" disabled title={resetReason}><AlertTriangle size={14} />{t('factoryReset')}</button>
         </Card>
       )}
       <Card title={t('removeDevice')}>

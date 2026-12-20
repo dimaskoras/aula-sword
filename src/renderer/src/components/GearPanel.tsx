@@ -120,6 +120,7 @@ export function GearPanel({ d }: { d: Gear }) {
   const audio = ['g435', 'hc', 'bt'].includes(d.driver) || d.kind === 'headset';
   const generic = d.driver === 'generic';
   const [rgbDevice, setRgbDevice] = useState('');
+  const [sdk,setSdk]=useState<{id:string;modes:string[]}>();
   const direct = generic && rgbDevice === d.id;
   const [hardware,setHardware]=useState<HardwareInfo>();
   const caps=capabilities(d,hardware,direct);
@@ -154,9 +155,11 @@ export function GearPanel({ d }: { d: Gear }) {
         if(result.battery!=null) level(result.battery);
         note(a.command.op==='inspect'?t('Данные считаны','Data read'):t('Изменение подтверждено чтением','Change confirmed by read-back'));
       } else if(a.type==='experimental') confirmModel(a.enabled);
-      else if (a.type === 'openRgb' && result) {
-        setRgbDevice(d.id);
-        go('lighting');
+      else if (a.type === 'openRgb' && result && typeof result==='object' && 'modes' in result) {
+        setSdk({id:d.id,modes:result.modes});
+        setRgbDevice(result.direct?d.id:'');
+        if(!a.mode && result.direct) go('lighting');
+        else note('OpenRGB · '+(a.mode??t('Подключено','Connected')));
       } else if (a.type === 'yjx' && result && typeof result === 'object' && 'dpiIndex' in result) {
         setYjx(result);
         if (a.config) note(t('Записано и проверено чтением', 'Written and verified'));
@@ -209,7 +212,7 @@ export function GearPanel({ d }: { d: Gear }) {
         return;
       }
       if (a.type === 'openRgb' || (generic && a.type === 'rgb')) {
-        setRgbDevice('');
+        setRgbDevice(''); setSdk(undefined);
         go('overview');
         note(t('Запустите локальный SDK-сервер OpenRGB. Нужен один контроллер этой модели с режимом Direct.', 'Start the OpenRGB SDK server. One matching controller with Direct mode is required.'));
         return;
@@ -423,7 +426,13 @@ export function GearPanel({ d }: { d: Gear }) {
                 </>}
               </dl>
               <div className="flex flex-wrap gap-2 mt-4">
-                {generic && button(t('Подключить OpenRGB', 'Connect OpenRGB'), { type: 'openRgb' })}
+                {generic && button(t('Запустить или подключить OpenRGB', 'Start or connect OpenRGB'), { type: 'openRgb' })}
+                {generic && sdk?.id===d.id && sdk.modes.length>0 && <label className="flex items-center gap-2">OpenRGB
+                  <select value="" disabled={busy} onChange={e=>void act({type:'openRgb',mode:e.target.value})}>
+                    <option value="" disabled>{t('Выбрать эффект','Select effect')}</option>
+                    {sdk.modes.map(mode=><option key={mode}>{mode}</option>)}
+                  </select>
+                </label>}
                 {d.capabilities?.includes('supportPage') && button(t('Страница модели', 'Product page'), { type: 'supportPage' })}
                 {d.brand === 'AULA' && d.kind === 'keyboard' && generic && (
                   <div className="flex flex-col items-start gap-2">
@@ -436,7 +445,7 @@ export function GearPanel({ d }: { d: Gear }) {
                 {d.driver === 'g403' && button(t('Считать профиль мыши', 'Read mouse profile'), { type: 'profile' })}
               </div>
               {d.driver === 'g435' && <p className="text-xs text-muted mt-3">{t('Оценка по напряжению. При проверке звук и микрофон могут прерваться на секунду.', 'Estimated from voltage. Checking can briefly interrupt playback and microphone audio.')}</p>}
-              {((generic && !d.protocol) || d.driver === 'yjx') && <p className="text-sm text-muted mt-3">{generic ? t('Прямое управление памятью устройства недоступно. Для подсветки нужен локальный сервер OpenRGB и режим Direct.', 'Onboard memory unavailable. Lighting requires the local OpenRGB server and Direct mode.') : t('Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.', 'YJX supports reading and writing DPI, sleep and scroll settings.')}</p>}
+              {((generic && !d.protocol) || d.driver === 'yjx') && <p className="text-sm text-muted mt-3">{generic ? t('Прямое управление памятью устройства недоступно. Для выбора цвета нужен локальный сервер OpenRGB и режим Direct.', 'Onboard memory unavailable. Color selection requires the local OpenRGB server and Direct mode.') : t('Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.', 'YJX supports reading and writing DPI, sleep and scroll settings.')}</p>}
               {['aj', 'rk84'].includes(d.driver) && <p className="text-sm text-muted mt-3">{t('Экспериментальная поддержка. Параметры на вкладках — начальные значения редактора. Программа не считывает их из памяти устройства.', 'Experimental. The editor starts with defaults, not values read from the device.')}</p>}
             </Card>
           </div>

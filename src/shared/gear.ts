@@ -28,6 +28,7 @@ export type MouseProfile = {
 };
 export type MixRow = { pid: number; name: string; level: number };
 export type GearResult =
+  | {direct:boolean; modes:string[]}
   | import('./hardware').HardwareInfo
   | number
   | boolean
@@ -39,7 +40,8 @@ export type GearResult =
 export type GearAction =
   | {type:'hardware'; command:import('./hardware').HardwareCommand; experimental?:boolean}
   | {type:'experimental'; enabled:boolean}
-  | { type: 'diagnostic' | 'windows' | 'aulaSupport' | 'supportPage' | 'openRgb' }
+  | { type: 'diagnostic' | 'windows' | 'aulaSupport' | 'supportPage' }
+  | {type:'openRgb';mode?:string}
   | { type: 'yjx'; config?: import('./yjx').YjxMouseConfig }
   | { type: 'profile'; save?: MouseProfile; restore?: boolean }
   | { type: 'dpi' | 'rate' | 'micLevel'; value: number }

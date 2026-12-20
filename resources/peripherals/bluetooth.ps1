@@ -1,5 +1,5 @@
 $ErrorActionPreference='SilentlyContinue'
-$pattern='(?i)G435|G522|G535|G733|G PRO X [23]|Logitech|SteelSeries|HyperX|Razer|Corsair|AJAZZ|NACODEX|AULA|Royal Kludge|Dark Project|Redragon|Glorious|Keychron|Wooting|Akko|Ducky|Varmilo|Epomaker|Attack Shark|Machenike|Dareu|Pulsar|Lamzu|ASUS|MSI|Cooler Master|Zowie|Roccat|Endgame Gear|Xtrfy|Cougar|A4Tech|Bloody|Genesis|Trust|Mad Catz|Madlions|Zet Gaming|Defender|Ardor|Mouse|Keyboard|Headset'
+$pattern='(?i)G435|G522|G535|G733|G PRO X [23]|Logitech|SteelSeries|HyperX|Razer|Corsair|AJAZZ|NACODEX|AULA|Royal Kludge|Dark Project|Redragon|Glorious|Keychron|Wooting|Akko|Ducky|Varmilo|Epomaker|Attack Shark|Machenike|Dareu|Pulsar|Lamzu|ASUS|MSI|Cooler Master|Zowie|Roccat|Endgame Gear|Xtrfy|Cougar|A4Tech|Bloody|Genesis|Trust|Mad Catz|Madlions|Zet Gaming|Defender|Ardor|VGN|Fantech|Havit|Gigabyte|Aorus|Sennheiser|JBL|Mouse|Keyboard|Headset'
 $audio=@(Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render'|Where-Object {$_.GetValue('DeviceState') -eq 1}|ForEach-Object {
   $props=Get-Item -LiteralPath ($_.PSPath+'\Properties')
   @($props.GetValue('{b3f8fa53-0004-438e-9003-51a46e139bfc},6'),$props.GetValue('{a45c254e-df1c-4efd-8020-67d146a850e0},14')) -join ' '
@@ -24,5 +24,11 @@ $result=@(foreach($group in ($rows|Group-Object group)){
 })
 if(($audio -match 'G435') -and !($result.name -match 'G435')){
  $result+= [PSCustomObject]@{name='Logitech G435';battery=$null;link='Windows audio'}
+}
+foreach($item in ($audio | Sort-Object -Unique)){
+ if($item -match 'G435|virtual|loopback|sonar|broadcast') {continue}
+ $model=$item.Trim()
+ if($model -match '\(([^()]+)\)$'){$model=$Matches[1]}
+ if($model -and $model -notin $result.name){$result+=[PSCustomObject]@{name=$model;battery=$null;link='Windows audio'}}
 }
 ConvertTo-Json -InputObject @($result) -Compress
