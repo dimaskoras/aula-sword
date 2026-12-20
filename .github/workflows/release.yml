@@ -23,7 +23,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run dist
-      - name: Publish new stable versions only
+      - name: Check updater files and prepare release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -35,4 +35,32 @@ jobs:
           if ($last -and [version]$last.TrimStart('v') -ge [version]$v) { exit 0 }
           $exe="release/Swordry-Setup-$v.exe"
           if (!(Test-Path $exe) -or !(Test-Path release/latest.yml)) { throw 'Incomplete release' }
-          gh release create "v$v" $exe "$exe.blockmap" release/latest.yml --target "$env:GITHUB_SHA" --title "Swordry $v" --generate-notes --latest
+          if (!(Test-Path "$exe.blockmap") -or !(Get-Item "$exe.blockmap").Length) { throw 'Missing blockmap' }
+          $sha = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $exe -Algorithm SHA512).Hash))
+          $manifest = Get-Content release/latest.yml -Raw
+          if (!$manifest.Contains($sha) -or !$manifest.Contains("version: $v") -or !$manifest.Contains((Split-Path $exe -Leaf))) { throw 'Invalid latest.yml' }
+          if ($v -ne '1.2.0') {
+            gh release create "v$v" $exe "$exe.blockmap" release/latest.yml --target "$env:GITHUB_SHA" --title "Swordry $v" --generate-notes --latest
+            exit $LASTEXITCODE
+          }
+          $repo = $env:GITHUB_REPOSITORY
+          $releases = gh api "repos/$repo/releases?per_page=100" | ConvertFrom-Json
+          if ($LASTEXITCODE) { throw 'Cannot check drafts' }
+          $existing = $releases | Where-Object { $_.tag_name -eq "v$v" }
+          if ($existing) {
+            if (!$existing.draft -or $existing.target_commitish -ne $env:GITHUB_SHA) { throw 'Release already exists for another commit' }
+            gh release upload "v$v" $exe "$exe.blockmap" release/latest.yml --clobber
+          } else {
+            gh release create "v$v" $exe "$exe.blockmap" release/latest.yml --target "$env:GITHUB_SHA" --title "Swordry $v" --notes-file CHANGELOG.md --draft
+          }
+          if ($LASTEXITCODE) { throw 'Draft upload failed' }
+          $draft = gh api "repos/$repo/releases?per_page=100" | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.tag_name -eq "v$v" -and $_.draft }
+          if (!$draft -or $draft.target_commitish -ne $env:GITHUB_SHA) { throw 'Draft not found' }
+          foreach ($file in @($exe,"$exe.blockmap",'release/latest.yml')) {
+            $item = Get-Item $file
+            $asset = $draft.assets | Where-Object { $_.name -eq $item.Name -and $_.state -eq 'uploaded' }
+            if (!$asset -or $asset.size -ne $item.Length) { throw "Invalid asset $file" }
+            if ($asset.digest -and $asset.digest -ne "sha256:$((Get-FileHash $file -Algorithm SHA256).Hash)") { throw "Checksum mismatch for $file" }
+          }
+          Write-Host "Draft ready $($draft.html_url)"
+          "[$v draft]($($draft.html_url))" >> $env:GITHUB_STEP_SUMMARY
