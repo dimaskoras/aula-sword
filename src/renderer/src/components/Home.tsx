@@ -54,7 +54,7 @@ function GearCard({ d }: { d: Gear }) {
               d.id,
               d.driver === 'g403' ? { type: 'profile' } : { type: 'yjx' },
             );
-            if (active && r && typeof r === 'object' && ('stages' in r || 'dpi' in r)) setProfile(r);
+            if (active && r && typeof r === 'object' && ('stages' in r || 'dpiIndex' in r)) setProfile(r);
           } catch {}
         },
         350 + (d.pid % 500),
@@ -77,7 +77,7 @@ function GearCard({ d }: { d: Gear }) {
           type: 'yjx',
           config: { ...yjx, dpi: yxArray(yjx, value) },
         });
-        if (result && typeof result === 'object' && 'dpi' in result) setProfile(result);
+        if (result && typeof result === 'object' && 'dpiIndex' in result) setProfile(result);
       }
     } catch {
     } finally {

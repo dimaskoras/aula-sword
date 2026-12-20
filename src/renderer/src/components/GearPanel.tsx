@@ -1,3 +1,6 @@
+import { HardwarePanel, Support } from './HardwarePanel';
+import type { HardwareInfo } from '@shared/hardware';
+import { capabilities } from '@shared/capabilities';
 import { useEffect, useRef, useState } from 'react';
 import {
   Headphones,
@@ -118,6 +121,10 @@ export function GearPanel({ d }: { d: Gear }) {
   const generic = d.driver === 'generic';
   const [rgbDevice, setRgbDevice] = useState('');
   const direct = generic && rgbDevice === d.id;
+  const [hardware,setHardware]=useState<HardwareInfo>();
+  const caps=capabilities(d,hardware,direct);
+  const canExperiment=!!d.protocol || Object.values(caps).includes('experimental');
+  useEffect(()=>()=>{if(canExperiment) void window.sword.controlGear(d.id,{type:'experimental',enabled:false}).catch(()=>{});},[d.id,canExperiment]);
   const batterySupported =
     d.driver === 'g435' ||
     d.driver === 'yjx' ||
@@ -142,10 +149,15 @@ export function GearPanel({ d }: { d: Gear }) {
     note('');
     try {
       const result = await window.sword.controlGear(d.id, a);
-      if (a.type === 'openRgb' && result) {
+      if (a.type==='hardware' && result && typeof result==='object' && 'protocol' in result) {
+        setHardware(result);
+        if(result.battery!=null) level(result.battery);
+        note(a.command.op==='inspect'?t('Данные считаны','Data read'):t('Изменение подтверждено чтением','Change confirmed by read-back'));
+      } else if(a.type==='experimental') confirmModel(a.enabled);
+      else if (a.type === 'openRgb' && result) {
         setRgbDevice(d.id);
         go('lighting');
-      } else if (a.type === 'yjx' && result && typeof result === 'object' && 'dpi' in result) {
+      } else if (a.type === 'yjx' && result && typeof result === 'object' && 'dpiIndex' in result) {
         setYjx(result);
         if (a.config) note(t('Записано и проверено чтением', 'Written and verified'));
       } else if (a.type === 'profile' && result && typeof result === 'object' && 'stages' in result) {
@@ -191,6 +203,11 @@ export function GearPanel({ d }: { d: Gear }) {
           );
       } else if (a.type !== 'sound' && a.type !== 'mic') note(t('Команда отправлена', 'Command sent'));
     } catch (error) {
+      if(a.type==='hardware') {
+        setHardware(undefined);
+        note(t('Нет подтверждения от устройства. Проверьте подключение и резервную копию перед повтором.', 'Device did not confirm. Check the connection and backup before retrying.'));
+        return;
+      }
       if (a.type === 'openRgb' || (generic && a.type === 'rgb')) {
         setRgbDevice('');
         go('overview');
@@ -248,17 +265,19 @@ export function GearPanel({ d }: { d: Gear }) {
   const reason = t('Для этой модели нет подтверждённого протокола', 'No verified protocol for this model');
   const tabs = [
     ['overview', t('Обзор','Overview'), LayoutDashboard, true, true],
-    ['dpi', 'DPI', Gauge, kind === 'mouse', ['g403','aj','yjx'].includes(d.driver)],
-    ['buttons', t('Кнопки','Buttons'), MousePointer2, kind === 'mouse', ['g403','aj'].includes(d.driver)],
-    ['sound', t('Звук','Sound'), Volume2, kind === 'headset', audio],
+    ['hardware', d.protocol==='hidpp'?'HID++':d.protocol==='via'?'VIA':'G5KB', SlidersHorizontal, !!d.protocol, true],
+    ['dpi', 'DPI', Gauge, kind === 'mouse' && (!generic || !d.protocol), !!caps.dpi],
+    ['buttons', t('Кнопки','Buttons'), MousePointer2, kind === 'mouse' && (!generic || !d.protocol), !!caps.buttons],
+    ['sound', t('Звук','Sound'), Volume2, kind === 'headset', !!caps.sound],
     ['lighting', t('Подсветка','Lighting'), Lightbulb, true, lightingSupported],
-    ['keys', t('Клавиши','Keys'), Keyboard, kind === 'keyboard', d.driver === 'rk84'],
+    ['keys', t('Клавиши','Keys'), Keyboard, kind === 'keyboard' && d.protocol!=='via', !!caps.keys],
     ['macros', t('Макросы','Macros'), ListVideo, kind !== 'headset', false],
     ['config', t('Конфигурация','Configuration'), SlidersHorizontal, true, true],
     ['device', t('Устройство','Device'), Wrench, true, true],
   ] as const;
   const navigate = (id: string) => {
     go(id); note('');
+    if(id==='hardware' && !hardware) void act({type:'hardware',command:{op:'inspect'}});
     if (d.driver === 'g403' && !mouse && ['dpi','buttons'].includes(id)) void act({ type:'profile' });
     if (['dpi','config'].includes(id) && d.driver === 'yjx' && !yjx) void act({type:'yjx'});
     if (id === 'sound' && audio) void act({type:'volume',value:-1});
@@ -297,10 +316,6 @@ export function GearPanel({ d }: { d: Gear }) {
   };
   const saveDraft = () => {
     if (lightTimer.current) clearTimeout(lightTimer.current);
-    if (tab === 'lighting' && d.driver === 'g403') {
-      void act({ type: 'rgb', mode: lightMode, color, zone, persist: true });
-      return;
-    }
     localStorage.setItem(storage + preset, JSON.stringify({ ...readDraft(preset), ...savedFields }));
     setLocalDirty(false);
     note(t('Профиль сохранён на ПК', 'Profile saved locally'));
@@ -354,6 +369,11 @@ export function GearPanel({ d }: { d: Gear }) {
         <button className="btn btn-ghost btn-sm" onClick={()=>void window.sword.exportJson(`${d.name}-${activeProfile.name}`,{device:d.name,name:activeProfile.name,draft:savedFields})}><Download size={14}/>{t('Экспорт','Export')}</button>
         <button className="btn btn-ghost btn-sm" onClick={()=>void importProfile()}><Upload size={14}/>{t('Импорт','Import')}</button>
       </div>
+      {canExperiment && <label className="flex items-center gap-3 text-sm">
+        <button className="switch" type="button" role="switch" aria-checked={confirmed} data-on={confirmed} disabled={busy}
+          onClick={()=>void act({type:'experimental',enabled:!confirmed})}/>
+        {t('Экспериментальная запись до закрытия страницы','Experimental writes until leaving this page')}
+      </label>}
       <nav className="flex items-center flex-wrap" style={{ borderBottom: '1px solid var(--color-line)' }}>
         {tabs.map(
           ([id, label, Icon, show, supported]) =>
@@ -374,6 +394,7 @@ export function GearPanel({ d }: { d: Gear }) {
         )}
       </nav>
       <article className="flex flex-col gap-4 min-w-0 mb-4">
+        {tab==='overview' && <Support caps={caps} ru={ru}/>}
         {tab === 'overview' && (
           <div className="gear-overview-grid grid grid-cols-1 gap-5">
             <Card title={nickname || d.name} className="min-w-0 flex flex-col">
@@ -415,7 +436,7 @@ export function GearPanel({ d }: { d: Gear }) {
                 {d.driver === 'g403' && button(t('Считать профиль мыши', 'Read mouse profile'), { type: 'profile' })}
               </div>
               {d.driver === 'g435' && <p className="text-xs text-muted mt-3">{t('Оценка по напряжению. При проверке звук и микрофон могут прерваться на секунду.', 'Estimated from voltage. Checking can briefly interrupt playback and microphone audio.')}</p>}
-              {(generic || d.driver === 'yjx') && <p className="text-sm text-muted mt-3">{generic ? t('Прямое управление памятью устройства недоступно. Для подсветки нужен локальный сервер OpenRGB и режим Direct.', 'Onboard memory unavailable. Lighting requires the local OpenRGB server and Direct mode.') : t('Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.', 'YJX supports reading and writing DPI, sleep and scroll settings.')}</p>}
+              {((generic && !d.protocol) || d.driver === 'yjx') && <p className="text-sm text-muted mt-3">{generic ? t('Прямое управление памятью устройства недоступно. Для подсветки нужен локальный сервер OpenRGB и режим Direct.', 'Onboard memory unavailable. Lighting requires the local OpenRGB server and Direct mode.') : t('Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.', 'YJX supports reading and writing DPI, sleep and scroll settings.')}</p>}
               {['aj', 'rk84'].includes(d.driver) && <p className="text-sm text-muted mt-3">{t('Экспериментальная поддержка. Параметры на вкладках — начальные значения редактора. Программа не считывает их из памяти устройства.', 'Experimental. The editor starts with defaults, not values read from the device.')}</p>}
             </Card>
           </div>
@@ -425,6 +446,7 @@ export function GearPanel({ d }: { d: Gear }) {
             disabled={busy}
             className="flex flex-col gap-4 min-w-0"
           >
+            {tab==='hardware' && <HardwarePanel info={hardware} enabled={confirmed} ru={ru} send={command=>void act({type:'hardware',command,experimental:confirmed})}/>}
             {tab === 'sound' && <PeripheralSegmented label={t('Звук','Sound')} value={soundTab} onChange={navigateSound} options={[{value:'sound',label:t('Звук и sidetone','Sound and sidetone')},{value:'eq',label:t('Эквалайзер','Equalizer')},...(audio?[{value:'mic',label:t('Микрофон','Microphone')},{value:'mixer',label:t('Микшер','Mixer')}]:[])]}/>}
             {tab === 'sound' && (d.driver !== 'hc' || (d.capabilities && !d.capabilities.includes('sidetone'))) && <button className="btn btn-sm self-start" disabled title={reason}>Sidetone</button>}
             {tab === 'sound' && d.photo !== 'g435' && button(t('Микрофон Windows','Windows microphone'),{type:'mic'})}
@@ -495,7 +517,7 @@ export function GearPanel({ d }: { d: Gear }) {
               <Card title={t('Настройки эффекта','Effect settings')} className="min-w-0"><div className="flex flex-col gap-4 min-w-0">
                 {d.driver==='rk84'?<ExtraSettings d={d} tab={rkTab} act={act} ru={ru}/>:d.driver==='hc'?<div className="flex flex-wrap gap-2">{button(t('Включить RGB','RGB on'),{type:'lights',value:1})}{button(t('Выключить RGB','RGB off'),{type:'lights',value:0})}</div>:<>
                   {direct && <p className="text-sm text-muted">OpenRGB · Direct</p>}
-                  {!direct && d.driver!=='g403'&&<label className="flex items-center justify-between gap-2 text-sm">{t('Подтверждаю модель для экспериментальной записи','Confirm model for experimental writes')}<button type="button" className="switch" role="switch" aria-checked={confirmed} data-on={confirmed} onClick={()=>confirmModel(!confirmed)}/></label>}
+
                   {d.driver==='g403'&&<PeripheralSegmented label={t('Зона','Zone')} value={zone} options={[{value:-1,label:t('Все зоны','All zones')},{value:0,label:t('Колесо','Wheel')},{value:1,label:t('Логотип','Logo')}]} onChange={v=>{select(v);queueLight(lightMode,color,v);}}/>}
                   <PeripheralColorPicker label={t('Цвет','Color')} value={color} onChange={v=>{tint(v);queueLight(lightMode==='off'?'static':lightMode,v,zone);}}/>
                   <label className="text-sm text-muted opacity-60" title={reason}>{t('Яркость','Brightness')}<input type="range" disabled aria-label={t('Яркость','Brightness')}/></label>
@@ -627,7 +649,7 @@ export function GearPanel({ d }: { d: Gear }) {
         )}
         {((tab === 'lighting' && ['g403', 'aj'].includes(d.driver)) || (tab === 'sound' && soundTab === 'eq')) && (
           <StickyApplyBar
-            device={tab === 'lighting' && d.driver === 'g403'}
+            device={false}
             dirty={localDirty}
             ru={ru}
             save={saveDraft}

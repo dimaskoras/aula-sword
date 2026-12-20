@@ -5,6 +5,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import HID, { type Device } from 'node-hid';
 import { bands, hasLights, headsets, nativeEq, type Gear, type GearAction } from '../shared/gear';
+import { family, inspect, matrixFor, receivers } from './hid/registry';
+import { receiverName } from './hid/hidpp';
 import { openRgb } from './openRgb';
 import { catalogGear, matchPeripheral, supportPage } from './peripheralCatalog';
 import { aulaKeyboard } from '../shared/aulaCatalog';
@@ -203,20 +205,61 @@ async function physicalContainers(devices: Device[]): Promise<Map<string, string
   return list;
 }
 
+const grants = new Set<string>();
+let lane = Promise.resolve();
+function serialized<T>(fn:()=>Promise<T>) {
+  const work = lane.then(fn);
+  lane = work.then(()=>undefined,()=>undefined);
+  return work;
+}
 async function usb() {
   const groups = new Map<string, Found>();
   const devices = await HID.devicesAsync();
-  const candidates = devices.filter((d) => identify(d));
+  const candidates = devices.filter(d => d.path && !/virtual|root#|hid_device_system_vhf/i.test(d.path)
+    && !/virtual|unifying|unified/i.test(d.product ?? '') && (identify(d) || family(d)));
   const [channels, containers] = await Promise.all([rkInterfaces(candidates), physicalContainers(candidates)]);
   for (const d of candidates) {
-    const found = identify(d);
+    let found = identify(d);
+    if (!found && family(d)==='via') {
+      const row = matrixFor(d);
+      found = { id:d.vendorId+'-'+d.productId, vid:d.vendorId, pid:d.productId, device:d,
+        name:row.name, kind:'keyboard', driver:'generic', link:'USB', photo:'',protocol:'via' };
+    }
     if (!found || !d.path || (found.driver === 'rk84' && !channels.has(d.path))) continue;
     const key = containers.get(d.path) ?? physicalKey(d);
     if (key === 'virtual:lghub') continue;
     const previous = groups.get(key);
     if (!previous || (previous.driver === 'generic' && found.driver !== 'generic')) groups.set(key, found);
   }
+  // A command endpoint must belong to the same physical container and product.
   const list = new Map<string, Found>();
+  for (const d of candidates) {
+    const protocol = family(d);
+    if (!d.path || !protocol) continue;
+    const key = containers.get(d.path) ?? physicalKey(d);
+    if (key === 'virtual:lghub') continue;
+    if (protocol==='hidpp' && receivers.has(d.productId)) {
+      groups.delete(key);
+      const port=await HidPort.open(d).catch(()=>null);
+      if (!port) continue;
+      try {
+        for (const slot of [1,2]) {
+          const identity=await receiverName(port,slot).catch(()=>undefined);
+          if (!identity) continue;
+          const id='lightspeed-'+d.productId+'-'+slot+'-'+identity.name.replace(/[^a-z0-9]/gi,'');
+          list.set(id,{...identity,id,device:d,link:'LIGHTSPEED',photo:'',brand:'Logitech',
+            vid:d.vendorId,pid:d.productId,driver:'generic',protocol,slot});
+        }
+      } finally {await port.close();}
+      continue;
+    }
+    const candidate=groups.get(key);
+    if (!candidate || candidate.vid!==d.vendorId || candidate.pid!==d.productId) continue;
+    if (candidate.driver!=='generic' && candidate.driver!=='g403') continue;
+    if (protocol==='g5' && !candidate.photo.startsWith('aula-')) continue;
+    candidate.protocol=protocol;
+    candidate.device=d;
+  }
   for (const [key, found] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
     if (list.has(found.id)) found.id += '-' + Buffer.from(key).toString('base64url');
     list.set(found.id, found);
@@ -248,7 +291,7 @@ export async function scanGear(): Promise<Gear[]> {
         ]
       : [];
   await loadAdditionalModels();
-  const devices = [...(await usb()).values()].map(({ device, ...gear }) => gear);
+  const devices = [...(await serialized(usb)).values()].map(({ device, ...gear }) => gear);
   if (process.platform === 'win32') {
     try {
       await run(join(process.env.SystemRoot!, 'System32/WindowsPowerShell/v1.0/powershell.exe'), [
@@ -378,16 +421,22 @@ async function lighting(found: Found, a: Extract<GearAction, { type: 'rgb' }>) {
   }
 }
 
-let busy = false;
 export async function controlGear(id: string, a: GearAction) {
   if (process.env.AULA_SIM_ONLY) throw Error('Preview');
-  if (busy) throw Error('Busy');
-  busy = true;
-  try {
+  return serialized(async () => {
     const devices = await usb();
     const found = devices.get(id);
     const d = found ?? bluetooth.find((item) => item.id === id);
     if (!d) throw Error('Disconnected');
+    if (a.type==='experimental') {
+      if (a.enabled===true) grants.add(id); else grants.delete(id);
+      return;
+    }
+    const unsafe = (a.type==='hardware' && a.command.op!=='inspect') ||
+      (d.driver==='aj' || d.driver==='rk84') && ['ajKey','ajDpi','rkKeys','rkEffect','rkColors','rgb'].includes(a.type);
+    if (unsafe && !grants.has(id)) throw Error('Experimental control disabled');
+    if (a.type==='hardware' && found) return inspect(found.device,d,a.command);
+    if (a.type==='rgb' && a.persist) throw Error('Persistent LED writes cannot be verified');
     if (found && d.driver === 'g403' && (a.type === 'profile' || a.type === 'dpi' || a.type === 'rate')) {
       const port = await HidPort.open(found.device);
       try {
@@ -435,9 +484,11 @@ export async function controlGear(id: string, a: GearAction) {
         defaultPath: 'Swordry-device-' + d.id.replace(/[^a-z0-9-]/gi, '') + '.json',
       });
       if (result.canceled || !result.filePath) return false;
+      const response = found && d.protocol ? await inspect(found.device,d,{op:'inspect'})
+        .then(({codes,...safe})=>safe).catch(()=>({status:'unavailable'})) : undefined;
       await writeFile(
         result.filePath,
-        JSON.stringify({ name: d.name, vid: d.vid, pid: d.pid, link: d.link, interfaces }, null, 2),
+        JSON.stringify({ name: d.name, vid: d.vid, pid: d.pid, link: d.link, interfaces, response }, null, 2),
       );
       return true;
     }
@@ -562,7 +613,5 @@ export async function controlGear(id: string, a: GearAction) {
       }
     }
     throw Error('Unsupported');
-  } finally {
-    busy = false;
-  }
+  });
 }

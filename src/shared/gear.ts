@@ -2,6 +2,8 @@ export interface Gear {
   id: string;
   name: string;
   nickname?: string;
+  slot?: number;
+  protocol?: import('./hardware').Protocol;
   photo: string;
   link: 'USB' | 'LIGHTSPEED' | 'Bluetooth' | '2.4 GHz' | 'Windows audio';
   driver: 'g403' | 'rk84' | 'aj' | 'yjx' | 'g435' | 'hc' | 'bt' | 'generic';
@@ -26,6 +28,7 @@ export type MouseProfile = {
 };
 export type MixRow = { pid: number; name: string; level: number };
 export type GearResult =
+  | import('./hardware').HardwareInfo
   | number
   | boolean
   | string
@@ -34,6 +37,8 @@ export type GearResult =
   | MixRow[]
   | import('./yjx').YjxMouseConfig;
 export type GearAction =
+  | {type:'hardware'; command:import('./hardware').HardwareCommand; experimental?:boolean}
+  | {type:'experimental'; enabled:boolean}
   | { type: 'diagnostic' | 'windows' | 'aulaSupport' | 'supportPage' | 'openRgb' }
   | { type: 'yjx'; config?: import('./yjx').YjxMouseConfig }
   | { type: 'profile'; save?: MouseProfile; restore?: boolean }

@@ -1,0 +1,7 @@
+[
+  {"family":"via","usagePage":65376,"usage":97,"interface":null,"catalog":"via.json"},
+  {"family":"hidpp","vid":1133,"usagePage":65280,"usage":2,"interface":null},
+  {"family":"g5","vid":9610,"pid":268,"usagePage":65280,"interface":null,"models":["f87","f99","au75"]},
+  {"family":"aula04","vid":3141,"pid":32778,"usagePage":65299,"interface":3,"models":["s75pro","f75max","l99"]},
+  {"family":"aula04","vid":1452,"pid":591,"usagePage":65369,"interface":null,"models":["s75pro","f75max","l99"]}
+]

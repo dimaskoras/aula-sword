@@ -1,3 +1,5 @@
+import { Support } from './HardwarePanel';
+import { nativeCapabilities } from '@shared/capabilities';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Keyboard, Lightbulb, ListVideo, Monitor, MousePointer2, PlugZap, Settings2, Gauge, LayoutDashboard, Wrench } from 'lucide-react';
 import { modelById } from '@shared/models';
@@ -18,6 +20,7 @@ type Tab = 'overview' | 'lighting' | 'keys' | 'macros' | 'screen' | 'settings' |
 
 export const DevicePage = () => {
   const t = useT();
+  const ru=useStore(s=>s.prefs.language==='ru');
   const modelId = useStore((s) => s.selectedModel);
   const settings = useStore((s) => s.settings[modelId]);
   const ensure = useStore((s) => s.ensureSettings);
@@ -64,6 +67,7 @@ export const DevicePage = () => {
   return (
     <div className="p-5 flex flex-col gap-4 fade-in" key={modelId}>
       <ProfileBar modelId={modelId} />
+      {tab==='overview' && <Support caps={nativeCapabilities(model)} ru={ru}/>}
       <nav className="flex items-center flex-wrap" style={{ borderBottom: '1px solid var(--color-line)' }}>
         {tabs.filter((x) => x.show).map((x) => (
           <button key={x.id} className="tab" data-active={tab === x.id} onClick={() => setTab(x.id)}>{x.icon}{x.label}</button>
