@@ -2,6 +2,9 @@ export interface Gear {
   id: string;
   name: string;
   nickname?: string;
+  legacyId?: string;
+  physicalId?: string;
+  ambiguous?: boolean;
   slot?: number;
   protocol?: import('./hardware').Protocol;
   photo: string;

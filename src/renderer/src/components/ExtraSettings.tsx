@@ -104,7 +104,7 @@ export function ExtraSettings({
                   </button>
                   <button
                     className="btn btn-primary"
-                    onClick={() => send({ type: 'rkColors', colors: keyColors, speed, brightness, sleep })}
+                    disabled title={ru?'Нет резервного чтения':'No readable backup'} onClick={() => send({ type: 'rkColors', colors: keyColors, speed, brightness, sleep })}
                   >
                     {t('Записать подсветку', 'Write lighting')}
                   </button>
@@ -133,7 +133,7 @@ export function ExtraSettings({
                   <button className="btn" onClick={() => assign({})}>
                     {t('Заводская раскладка', 'Factory layout')}
                   </button>
-                  <button className="btn btn-primary" onClick={() => send({ type: 'rkKeys', keys: map })}>
+                  <button className="btn btn-primary" disabled title={ru?'Нет резервного чтения':'No readable backup'} onClick={() => send({ type: 'rkKeys', keys: map })}>
                     {t('Записать весь слой', 'Write entire layer')}
                   </button>
                 </div>
@@ -167,7 +167,7 @@ export function ExtraSettings({
             </label>
             <button
               className="btn btn-primary self-start"
-              onClick={() => send({ type: 'rkEffect', effect, speed, brightness, sleep, color })}
+              disabled title={ru?'Нет резервного чтения':'No readable backup'} onClick={() => send({ type: 'rkEffect', effect, speed, brightness, sleep, color })}
             >
               {t('Применить эффект', 'Apply effect')}
             </button>
@@ -220,7 +220,7 @@ export function ExtraSettings({
           </p>
           <button
             className="btn btn-primary self-start"
-            onClick={() => send({ type: 'ajKey', key: chosen, usage, slot, mods })}
+            disabled title={ru?'Нет резервного чтения':'No readable backup'} onClick={() => send({ type: 'ajKey', key: chosen, usage, slot, mods })}
           >
             {t('Записать назначение', 'Write binding')}
           </button>
@@ -263,7 +263,7 @@ export function ExtraSettings({
             >
               − DPI
             </button>
-            <button className="btn btn-primary" onClick={() => send({ type: 'ajDpi', active, slot, stages })}>
+            <button className="btn btn-primary" disabled title={ru?'Нет резервного чтения':'No readable backup'} onClick={() => send({ type: 'ajDpi', active, slot, stages })}>
               {t('Записать таблицу', 'Write stages')}
             </button>
           </div>

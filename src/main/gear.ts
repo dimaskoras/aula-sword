@@ -8,13 +8,13 @@ import { bands, hasLights, headsets, nativeEq, type Gear, type GearAction } from
 import { family, inspect, matrixFor, receivers } from './hid/registry';
 import { receiverName } from './hid/hidpp';
 import { openRgb } from './openRgb';
-import { catalogGear, matchPeripheral, supportPage } from './peripheralCatalog';
+import { ambiguousProduct, catalogGear, matchPeripheral, supportPage } from './peripheralCatalog';
 import { aulaKeyboard } from '../shared/aulaCatalog';
 import catalog from '../shared/deviceCatalog.json';
 import { modelForIds } from '../shared/models';
 import { yjx } from './hid/yjx';
 import { rkModels } from '../shared/rk';
-import { rkPackets, ajSetting } from './hid/extraGear';
+import { createHash } from 'node:crypto';
 import { hero } from './hid/hero';
 import { HidPort } from './hid/transport';
 import { ajFrame, g403, parseColor, rkFrames } from './hid/gearLighting';
@@ -41,7 +41,7 @@ async function loadAdditionalModels() {
         m.pid >= 0 &&
         m.pid <= 65535 &&
         typeof m.name === 'string' &&
-        ['generic', 'hc', 'g435', 'g403', 'yjx'].includes(m.driver) &&
+        m.driver === 'generic' &&
         ['keyboard', 'mouse', 'headset', 'other'].includes(m.kind) &&
         (!m.capabilities || Array.isArray(m.capabilities)),
     );
@@ -81,7 +81,13 @@ export function identify(d: Device): Found | undefined {
     return { ...item, id: item.id + '-' + keyboard.photo, brand: 'AULA', kind: 'keyboard' };
   }
   if (modelForIds(v, pid)) return;
-  const entry = [...catalog.models, ...additionalModels].find((m) => m.vid === v && m.pid === pid);
+  const known = catalog.models.filter(m => m.vid===v && m.pid===pid);
+  const rows = known.length ? known : additionalModels.filter(m => m.vid===v && m.pid===pid);
+  const entry = rows.length===1 ? rows[0] : rows.find(m=>m.name.toLowerCase()===d.product?.trim().toLowerCase());
+  if (!entry && (rows.length>1 || ambiguousProduct(v,pid)) && p===1 && (u===2||u===6)
+      && !matchPeripheral(d.product??'',d.manufacturer,v,pid)) {
+    return {...make('HID '+v.toString(16)+':'+pid.toString(16),'generic',''), ambiguous:true, kind:u===6?'keyboard':'mouse'};
+  }
   if (entry?.driver === 'yjx')
     return p === entry.usagePage ? make(entry.name, 'yjx', 'aj139', v === 0xa8a5 ? '2.4 GHz' : 'USB') : undefined;
   if (entry?.driver === 'g435') return make(entry.name, 'g435', entry.photo ?? 'g435', 'LIGHTSPEED');
@@ -131,9 +137,10 @@ export function identify(d: Device): Found | undefined {
 }
 
 // Windows HID collection paths share the physical parent instance, even when MI/COL differ.
-function physicalKey(d: Device): string {
+const fingerprint=(key:string)=>createHash('sha256').update(key.toLowerCase()).digest('hex').slice(0,24);
+export function physicalKey(d: Device): string {
   const serial = d.serialNumber?.trim();
-  if (serial) return `${d.vendorId}:${d.productId}:${serial}`;
+  if (serial && !/^0+$/.test(serial)) return `${d.vendorId}:${d.productId}:${serial}`;
   const path = d.path?.toLowerCase().split('#') ?? [];
   const instance = path[2]?.replace(/&[0-9a-f]{4}$/i, '');
   return `${d.vendorId}:${d.productId}:${instance ?? d.path ?? ''}`;
@@ -185,7 +192,7 @@ async function physicalContainers(devices: Device[]): Promise<Map<string, string
       $id = 'HID\\' + $parts[1] + '\\' + $parts[2]
       $props = Get-PnpDeviceProperty -InstanceId $id -KeyName DEVPKEY_Device_Parent,DEVPKEY_Device_ContainerId -ErrorAction SilentlyContinue
       $parent = ($props | Where-Object KeyName -eq 'DEVPKEY_Device_Parent').Data
-      if ($parent -like 'LGHUBDEVICE\\*') {
+      if ($parent -match '^(LGHUBDEVICE|ROOT|VHF|SWD)\\\\') {
         [PSCustomObject]@{ path=$path; container='virtual:lghub' }
         continue
       }
@@ -215,7 +222,7 @@ function serialized<T>(fn:()=>Promise<T>) {
 async function usb(requested?:string) {
   const groups = new Map<string, Found>();
   const devices = await HID.devicesAsync();
-  const candidates = devices.filter(d => d.path && !/virtual|root#|hid_device_system_vhf/i.test(d.path)
+  const candidates = devices.filter(d => d.path && !/virtual|lghubdevice|root#|hid_device_system_vhf/i.test(d.path)
     && !/virtual|unifying|unified/i.test(d.product ?? '') && (identify(d) || family(d)));
   const [channels, containers] = await Promise.all([rkInterfaces(candidates), physicalContainers(candidates)]);
   for (const d of candidates) {
@@ -233,6 +240,7 @@ async function usb(requested?:string) {
   }
   // A command endpoint must belong to the same physical container and product.
   const list = new Map<string, Found>();
+  const probed = new Set<string>();
   for (const d of candidates) {
     const protocol = family(d);
     if (!d.path || !protocol) continue;
@@ -240,6 +248,8 @@ async function usb(requested?:string) {
     if (key === 'virtual:lghub') continue;
     if (protocol==='hidpp' && receivers.has(d.productId)) {
       groups.delete(key);
+      if (probed.has(key)) continue;
+      probed.add(key);
       if(requested && !requested.startsWith('lightspeed-'+d.productId+'-')) continue;
       const port=await HidPort.open(d).catch(()=>null);
       if (!port) continue;
@@ -249,30 +259,43 @@ async function usb(requested?:string) {
           const identity=await receiverName(port,slot).catch(()=>undefined);
           if (!identity) continue;
           const base='lightspeed-'+d.productId+'-'+slot+'-'+identity.name.replace(/[^a-z0-9]/gi,'');
-          const id=base+'-'+Buffer.from(key).toString('base64url');
+          const id=base+'-'+fingerprint(key);
           const model=matchPeripheral(identity.name);
-          list.set(id,{...identity,id,device:d,link:'LIGHTSPEED',photo:model?.photo??'',brand:'Logitech',
+          list.set(id,{...identity,id,capabilities:['supportPage'],device:d,link:'LIGHTSPEED',photo:model?.photo??'',brand:'Logitech',
             vid:d.vendorId,pid:d.productId,driver:'generic',protocol,slot});
         }
       } finally {await port.close();}
       continue;
     }
     const candidate=groups.get(key);
-    if (!candidate || candidate.vid!==d.vendorId || candidate.pid!==d.productId) continue;
+    if (!candidate || candidate.ambiguous || candidate.vid!==d.vendorId || candidate.pid!==d.productId) continue;
     if (candidate.driver!=='generic' && candidate.driver!=='g403') continue;
     if (protocol==='g5' && !candidate.photo.startsWith('aula-')) continue;
     candidate.protocol=protocol;
     candidate.device=d;
   }
   for (const [key, found] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
-    if (list.has(found.id)) found.id += '-' + Buffer.from(key).toString('base64url');
+    found.physicalId=fingerprint(key);
+    found.legacyId=found.id;
+    found.id += '-' + found.physicalId;
+    if (found.driver!=='hc' && supportPage(found.name)) found.capabilities=[...new Set([...(found.capabilities??[]),'supportPage'])];
     list.set(found.id, found);
   }
   return list;
 }
 
+export function mergeDevices(devices: Gear[], extras: Gear[]) {
+  const result = [...devices];
+  for (const next of [...extras].sort((a,b)=>Number(a.link==='Windows audio')-Number(b.link==='Windows audio'))) {
+    const match = result.find(d=>next.physicalId && d.physicalId===next.physicalId ||
+      (!next.physicalId || !d.physicalId) && d.name.toLowerCase()===next.name.toLowerCase());
+    if (!match) result.push(next);
+    else if (match.battery==null && next.battery!=null) match.battery=next.battery;
+  }
+  return result;
+}
 let bluetooth: Gear[] = [];
-export async function scanGear(): Promise<Gear[]> {
+export async function scanGear(unresolved = new Map<string,boolean>()): Promise<Gear[]> {
   if (process.env.AULA_SIM_ONLY)
     return process.env.AULA_GEAR_PREVIEW
       ? [
@@ -308,13 +331,15 @@ export async function scanGear(): Promise<Gear[]> {
         join(toolsDir(), 'bluetooth.ps1'),
       ])
         .then((raw) => {
-          const rows: { name: string; battery: number | null; link: Gear['link'] }[] = JSON.parse(raw);
+          const rows: { name: string; container?:string; battery: number | null; link: Gear['link'] }[] = JSON.parse(raw);
           const known = [...catalog.models, ...additionalModels];
-          bluetooth = rows.flatMap(({ name, battery, link }, i): Gear[] => {
+          bluetooth = rows.flatMap(({ name, battery, link,container }): Gear[] => {
+            const physicalId=container?fingerprint(container):undefined;
+            const id='bt-'+(physicalId??fingerprint(name));
             const keyboard = aulaKeyboard(name);
             if (keyboard?.photo === 'aula-f75max' && link === 'Bluetooth') return [];
             if (keyboard && link === 'Bluetooth') return [{
-              id: 'bt-' + keyboard.photo + '-' + i, name: keyboard.name, brand: 'AULA', photo: keyboard.photo,
+              id,physicalId, name: keyboard.name, brand: 'AULA', photo: keyboard.photo,
               link, driver: 'generic', kind: 'keyboard', pid: 0, battery,
             }];
             const entry = known.find((m) => m.name.toLowerCase() === name.toLowerCase());
@@ -322,12 +347,12 @@ export async function scanGear(): Promise<Gear[]> {
             if (!entry && !headset) {
               const model = matchPeripheral(name);
               if (!model || (link !== 'Bluetooth' && model.kind !== 'headset')) return [];
-              return [{ ...catalogGear(model), id: 'bt-' + name + i, pid: 0, driver: 'generic', link, battery }];
+              return [{ ...catalogGear(model), id,physicalId, pid: 0, driver: 'generic', link, battery }];
             }
             const kind = entry?.kind ?? 'headset';
             if(link==='Windows audio' && kind!=='headset') return [];
             if (kind !== 'mouse' && kind !== 'keyboard' && kind !== 'headset') return [];
-            return [{ id: 'bt-' + name + i, name, photo: entry?.photo ?? (headset ? photo(headset[1]) : ''),
+            return [{ id,physicalId, name, photo: entry?.photo ?? (headset ? photo(headset[1]) : ''),
               link, driver: kind === 'headset' ? 'bt' : 'generic', kind, pid: entry?.pid ?? Number(headset?.[0]), battery }];
           });
         })
@@ -338,12 +363,12 @@ export async function scanGear(): Promise<Gear[]> {
       bluetooth = [];
     }
   }
-  return [
-    ...devices,
-    ...bluetooth.filter(
-      (d,i) => !devices.some((x) => x.name === d.name) && bluetooth.findIndex(x=>x.name===d.name)===i,
-    ),
-  ];
+  bluetooth=bluetooth.filter(d=>!d.ambiguous);
+  for(const [key,wireless] of unresolved) bluetooth.push({
+    id:'hid-'+key,name:wireless?'HID 05AC:024F':'HID 0C45:800A',driver:'generic',photo:'',
+    kind:'keyboard',ambiguous:true,link:wireless?'2.4 GHz':'USB',vid:wireless?0x05ac:0xc45,pid:wireless?0x24f:0x800a
+  });
+  return mergeDevices(devices,bluetooth);
 }
 export async function exportUnknownDevices(): Promise<boolean> {
   await loadAdditionalModels();
@@ -439,6 +464,7 @@ export async function controlGear(id: string, a: GearAction) {
       if (a.enabled===true) grants.add(id); else grants.delete(id);
       return;
     }
+    if (d.ambiguous && a.type!=='windows' && a.type!=='diagnostic') throw Error('Unknown HID model');
     const unsafe = (a.type==='hardware' && a.command.op!=='inspect') ||
       (d.driver==='aj' || d.driver==='rk84') && ['ajKey','ajDpi','rkKeys','rkEffect','rkColors','rgb'].includes(a.type);
     if (unsafe && !grants.has(id)) throw Error('Experimental control disabled');
@@ -452,27 +478,8 @@ export async function controlGear(id: string, a: GearAction) {
         await port.close();
       }
     }
-    if (found && d.driver === 'rk84' && (a.type === 'rkKeys' || a.type === 'rkEffect' || a.type === 'rkColors')) {
-      const frames = rkPackets(d.pid, a);
-      await stopRK();
-      const p = await HidPort.open(found.device);
-      try {
-        for (const frame of frames) await p.sendFeatureRaw(frame);
-      } finally {
-        await p.close();
-      }
-      return;
-    }
-    if (found && d.driver === 'aj' && (a.type === 'ajKey' || a.type === 'ajDpi')) {
-      const frame = ajSetting(a);
-      const p = await HidPort.open(found.device);
-      try {
-        await p.write(5, frame.subarray(1));
-      } finally {
-        await p.close();
-      }
-      return;
-    }
+    if (['rkKeys','rkEffect','rkColors','ajKey','ajDpi'].includes(a.type))
+      throw Error('No readable backup for this memory bank');
     if (a.type === 'rgb' && d.driver === 'rk84' && d.pid !== 0xc8) throw Error('Use RK effects');
     if (a.type === 'diagnostic') {
       const interfaces = (await HID.devicesAsync())
@@ -500,7 +507,7 @@ export async function controlGear(id: string, a: GearAction) {
       return true;
     }
     if (a.type === 'openRgb' || (a.type === 'rgb' && d.driver === 'generic')) {
-      if (d.driver !== 'generic' || (a.type === 'rgb' && !['static', 'off'].includes(a.mode))) throw Error('Unsupported');
+      if (d.ambiguous || d.driver !== 'generic' || (a.type === 'rgb' && !['static', 'off'].includes(a.mode))) throw Error('Unsupported');
       if (found && [...devices.values()].filter(x => x.vid === d.vid && x.pid === d.pid).length !== 1) throw Error('Ambiguous device');
       return openRgb(d, a.type === 'rgb' ? (a.mode === 'off' ? '#000000' : a.color) : undefined,a.type==='openRgb'?a.mode:undefined);
     }
@@ -588,6 +595,7 @@ export async function controlGear(id: string, a: GearAction) {
       return batteryValue(await run(join(toolsDir(), 'g435-tray.exe'), ['--once']), true);
     }
     if (d.driver === 'hc') {
+      if ([...devices.values()].filter(x => x.vid===d.vid && x.pid===d.pid).length!==1) throw Error('Multiple headsets');
       const hc = (...args: string[]) =>
         run(join(toolsDir(), 'hc.exe'), [
           '-d',
@@ -620,5 +628,8 @@ export async function controlGear(id: string, a: GearAction) {
       }
     }
     throw Error('Unsupported');
+  }).catch(error=>{
+    if(String(error).includes('UNKNOWN')) grants.delete(id);
+    throw error;
   });
 }

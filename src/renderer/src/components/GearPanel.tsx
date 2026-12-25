@@ -41,6 +41,17 @@ export function useGear() {
       loading = true;
       try {
         const rows = await window.sword.scanGear();
+        for(const d of rows) {
+          if(!d.legacyId || rows.filter(x=>x.legacyId===d.legacyId).length!==1) continue;
+          const old='gear-v1-'+d.legacyId+'-', fresh='gear-v1-'+d.id+'-';
+          if(localStorage.getItem(old+'migrated')) continue;
+          for(const key of Object.keys(localStorage)) {
+            const suffix=key.slice(old.length);
+            if(key.startsWith(old) && /^(profiles|nickname|[0-9]+)$/.test(suffix) && !localStorage.getItem(fresh+suffix))
+              localStorage.setItem(fresh+suffix,localStorage.getItem(key)!);
+          }
+          localStorage.setItem(old+'migrated','1');
+        }
         if (alive)
           set((prev) =>
             rows.map((d) => {
@@ -125,7 +136,7 @@ export function GearPanel({ d }: { d: Gear }) {
   const direct = generic && rgbDevice === d.id;
   const [hardware,setHardware]=useState<HardwareInfo>();
   const caps=capabilities(d,hardware,direct);
-  const canExperiment=!!d.protocol || Object.values(caps).includes('experimental');
+  const canExperiment=!!d.protocol || d.driver==='aj';
   useEffect(()=>()=>{if(canExperiment) void window.sword.controlGear(d.id,{type:'experimental',enabled:false}).catch(()=>{});},[d.id,canExperiment]);
   const batterySupported =
     d.driver === 'g435' ||
@@ -378,6 +389,7 @@ export function GearPanel({ d }: { d: Gear }) {
           onClick={()=>void act({type:'experimental',enabled:!confirmed})}/>
         {t('Экспериментальная запись до закрытия страницы','Experimental writes until leaving this page')}
       </label>}
+      {['rk84','aj'].includes(d.driver) && tab!=='overview' && <p className="text-sm text-muted">{t('Запись настроек отключена. Устройство не отдаёт данные для резервной копии.','Settings writes disabled. No readable backup.')}</p>}
       <GlassRail nav>
         {tabs.map(
           ([id, label, Icon, show, supported]) =>
@@ -426,7 +438,7 @@ export function GearPanel({ d }: { d: Gear }) {
                 </>}
               </dl>
               <div className="flex flex-wrap gap-2 mt-4">
-                {generic && button(t('Запустить или подключить OpenRGB', 'Start or connect OpenRGB'), { type: 'openRgb' })}
+                {generic && !d.ambiguous && button(t('Запустить или подключить OpenRGB', 'Start or connect OpenRGB'), { type: 'openRgb' })}
                 {generic && sdk?.id===d.id && sdk.modes.length>0 && <label className="flex items-center gap-2">OpenRGB
                   <select value="" disabled={busy} onChange={e=>void act({type:'openRgb',mode:e.target.value})}>
                     <option value="" disabled>{t('Выбрать эффект','Select effect')}</option>
@@ -445,8 +457,9 @@ export function GearPanel({ d }: { d: Gear }) {
                 {d.driver === 'g403' && button(t('Считать профиль мыши', 'Read mouse profile'), { type: 'profile' })}
               </div>
               {d.driver === 'g435' && <p className="text-xs text-muted mt-3">{t('Оценка по напряжению. При проверке звук и микрофон могут прерваться на секунду.', 'Estimated from voltage. Checking can briefly interrupt playback and microphone audio.')}</p>}
-              {((generic && !d.protocol) || d.driver === 'yjx') && <p className="text-sm text-muted mt-3">{generic ? t('Прямое управление памятью устройства недоступно. Для выбора цвета нужен локальный сервер OpenRGB и режим Direct.', 'Onboard memory unavailable. Color selection requires the local OpenRGB server and Direct mode.') : t('Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.', 'YJX supports reading and writing DPI, sleep and scroll settings.')}</p>}
-              {['aj', 'rk84'].includes(d.driver) && <p className="text-sm text-muted mt-3">{t('Экспериментальная поддержка. Параметры на вкладках — начальные значения редактора. Программа не считывает их из памяти устройства.', 'Experimental. The editor starts with defaults, not values read from the device.')}</p>}
+              {d.ambiguous && <p className="text-sm text-muted mt-3">{t('Модель не определена. Идентификатор общий. Доступны настройки Windows и диагностика. Подключите устройство по кабелю для определения модели.','Shared ID. Model unknown. Only Windows settings and diagnostics are available. Connect by cable to identify.')}</p>}
+              {((generic && !d.ambiguous && !d.protocol) || d.driver === 'yjx') && <p className="text-sm text-muted mt-3">{generic ? t('Прямое управление памятью устройства недоступно. Для выбора цвета нужен локальный сервер OpenRGB и режим Direct.', 'Onboard memory unavailable. Color selection requires the local OpenRGB server and Direct mode.') : t('Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.', 'YJX supports reading and writing DPI, sleep and scroll settings.')}</p>}
+              {['aj', 'rk84'].includes(d.driver) && <p className="text-sm text-muted mt-3">{t('Настройки редактора локальные. Запись в память отключена, поскольку исходные данные нельзя считать и восстановить.', 'Local editor only. Memory writes disabled because the original data cannot be read and restored.')}</p>}
             </Card>
           </div>
         )}

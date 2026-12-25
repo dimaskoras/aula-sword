@@ -341,7 +341,7 @@ const applyOsdPrefs = (p: AppPrefs): void =>
 
 function registerIpc(): void {
   app.on('before-quit', () => void stopRK());
-  ipcMain.handle('gear:scan', scanGear);
+  ipcMain.handle('gear:scan', () => scanGear(manager.unresolved));
   ipcMain.handle('gear:unknown-dump', exportUnknownDevices);
   ipcMain.handle('gear:control', (_event, id, action) => controlGear(id, action));
   ipcMain.handle(CH.DEVICES, () => manager.getStatuses());
@@ -465,11 +465,6 @@ function registerIpc(): void {
   let careTimer: NodeJS.Timeout | null = null;
   const scheduleCare = (): void => { if (!careTimer) careTimer = setTimeout(() => { careTimer = null; checkBatteryCare(); }, 2000); };
   setInterval(checkBatteryCare, 30e3);
-  manager.on('receiver-paired', (key: string, model: string) => {
-    if (prefs.aulaBindings?.[key] === model) return;
-    prefs = { ...prefs, aulaBindings: { ...prefs.aulaBindings, [key]: model } };
-    savePrefs(prefs);
-  });
   manager.on('attached', () => { void applyVendorBlock(); });
   // Bluetooth state comes from Windows, poll it every minute
   const pollBluetooth = (): void => {

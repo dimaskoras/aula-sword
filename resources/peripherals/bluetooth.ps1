@@ -16,10 +16,9 @@ $rows=foreach($node in $nodes){
 }
 $result=@(foreach($group in ($rows|Group-Object group)){
  $name=$group.Group[0].name
- $activeAudio=$name -match 'G435' -and ($audio -match 'G435')
- if(($group.Group.connected -contains $true) -or $activeAudio){
+ if($group.Group.connected -contains $true){
   $value=($group.Group|Where-Object {$null -ne $_.level -and $_.level -ge 0 -and $_.level -le 100}|Select-Object -First 1).level
-  [PSCustomObject]@{name=$name; battery=$value;link='Bluetooth'}
+  [PSCustomObject]@{name=$name;container=$group.Name; battery=$value;link='Bluetooth'}
  }
 })
 if(($audio -match 'G435') -and !($result.name -match 'G435')){
