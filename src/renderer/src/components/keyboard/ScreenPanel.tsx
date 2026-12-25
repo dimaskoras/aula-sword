@@ -158,7 +158,7 @@ export const ScreenPanel = ({ modelId }: { modelId: string }) => {
             {wireless
               ? <div className="flex items-center gap-2 text-sm flex-1" style={{ color: 'var(--color-warn)' }}><Cable size={16} className="shrink-0" />{t('needsCable')}</div>
               : <div className="text-sm text-muted truncate flex-1">{img && !saved ? img.name : ''}</div>}
-            <button className="btn btn-primary shrink-0" style={{ minWidth: 150 }} disabled={!dev || wireless || !img || uploading} onClick={() => void upload()}>
+            <button className="btn btn-primary shrink-0" style={{ minWidth: 150 }} disabled={model.protocol === 'aula04' || !dev || wireless || !img || uploading} onClick={() => void upload()}>
               <UploadCloud size={15} />{uploading ? `${pct ?? 0}%` : t('upload')}
             </button>
           </div>

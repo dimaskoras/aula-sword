@@ -1,4 +1,4 @@
-import {showModelScreen} from './components/keyboard/firstScreen';
+
 import { useEffect, useRef } from 'react';
 import { GearPanel, useGear } from './components/GearPanel';
 import { TitleBar } from './components/TitleBar';
@@ -25,8 +25,7 @@ export default function App() {
   const onboarded = useStore((s) => s.prefs.onboarded);
   const ready = useStore((s) => s.ready);
   const setupModel = useStore((s) => s.setupModel);
-  const known=useStore(s=>s.prefs.knownDevices);
-  useEffect(()=>{ if (ready && onboarded && !setupModel) void showModelScreen(); },[ready,onboarded,devices,known,setupModel]);
+
   const seen = useRef(new Set<string>());
 
   useEffect(() => { void init(); }, [init]);

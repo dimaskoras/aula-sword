@@ -81,7 +81,9 @@ export const DevicePage = () => {
         onChange={enabled=>void window.sword.call(key,'allowExperimental',enabled)
           .then(()=>unlock(enabled?key:undefined)).catch(()=>unlock(undefined))}/>}
       {model.protocol==='aula04' && ['keys','macros','screen','settings','lighting'].includes(tab) &&
-        <p className="text-sm text-muted">{ru?'Раскладки, макросы, экран, пользовательские цвета и параметры хранятся в профиле на ПК. Запись этих блоков отключена, пока нельзя прочитать резервную копию.':'Layouts, macros, screen data, custom colors and settings are local only. Device writes require a readable backup.'}</p>}
+        <p className="text-sm text-muted">{ru?'Редактор работает на ПК. Раскладку, макросы, TFT, настройки и пресеты RGB нельзя восстановить из памяти устройства. Запись отключена.':'Layouts, macros, screen data, custom colors and settings are local only. Device writes require a readable backup.'}</p>}
+      {modelId==='f75' && <p className="text-xs text-muted">{ru?'F75 ANSI · USB CD. Запись только после чтения и резервной копии. Макросы остаются на ПК. Для E1 доступно только чтение.':'F75 ANSI · USB CD. Backup required. Macros stay on PC. E1 is read-only.'}</p>}
+      {modelId==='sc900' && <p className="text-xs text-muted">{ru?'Профиль и макросы хранятся на ПК. Параметры мыши проверяются чтением. Светодиод приёмника не возвращает исходное состояние.':'Profiles and macros stay local. Mouse settings require read-back. Receiver LED has no baseline.'}</p>}
       {tab==='overview' && <Support caps={nativeCapabilities(model)} ru={ru}/>}
       <GlassRail nav>
         {tabs.filter((x) => x.show).map((x) => (

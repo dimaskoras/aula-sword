@@ -91,17 +91,18 @@ export class DeviceManager extends EventEmitter {
       if(args[0]===true) this.unlocked.add(d); else this.unlocked.delete(d);
       return;
     }
-    const allowed=new Set(['status','readLighting','readSettings','readAll','inspectScreen','noteLightMode',
+    const allowed=new Set(['status','readBanks','readLighting','readSettings','readAll','inspectScreen','noteLightMode',
       'syncTime','setLiveLight','setBarRgb','setIndicatorRgb','setBarLight','setUserLight','setSettings','setKeymap',
       'setMacros','setLighting','resetBindings','uploadScreen','setPolling','setDpiStages','setDpiStage',
       'setDpiCycle','setLiftOff','setToggle','setPerformance','setDebounce','setSleep','setFireKey',
       'setReceiverLed','setButton','setButtons','uploadMacro','applyProfile']);
+    if(method === 'setLiveLight' && (d.model.id !== 's75pro' || d.link !== 'usb')) throw Error('NOT_SUPPORTED: S75 Pro USB only');
     if(!allowed.has(method)) throw Error('Unsupported device method');
-    if(d.model.protocol==='aula04' && ['setKeymap','setMacros','resetBindings','uploadScreen','setSettings','setUserLight'].includes(method))
+    if(d.model.protocol==='aula04' && ['setKeymap','setMacros','resetBindings','uploadScreen','setSettings','setUserLight','setLighting','setBarLight'].includes(method))
       throw Error('Запись недоступна без чтения исходного блока памяти / Cannot back up device memory');
-    if(d.model.protocol==='incott' && ['uploadMacro','applyProfile'].includes(method))
+    if(d.model.protocol==='incott' && ['uploadMacro','applyProfile','setReceiverLed'].includes(method))
       throw Error('Cannot back up the complete mouse profile');
-    if(!d.model.verified && !['status','readLighting','readSettings','readAll','inspectScreen','noteLightMode'].includes(method)
+    if(!d.model.verified && !['status','readBanks','readLighting','readSettings','readAll','inspectScreen','noteLightMode'].includes(method)
       && !this.unlocked.has(d)) throw Error('Experimental control disabled');
     try {
       return await d.call(method, args);
@@ -216,7 +217,7 @@ export class DeviceManager extends EventEmitter {
     if (this.scanning) return;
     this.scanning = true;
     try {
-      const devices = listDevices();
+      const devices = listDevices().filter(d => !/virtual|lghubdevice|root#|hid_device_system_vhf/i.test((d.path ?? '') + ' ' + (d.product ?? '')));
       const signature = devices.map((d) => d.path + ':' + d.product + ':' + d.serialNumber).sort().join('|');
       if (!force && signature === this.lastSignature) return;
       this.lastSignature = signature;

@@ -1,3 +1,4 @@
+import { isOverridden } from '../../overrides';
 import { IndicatorGuide } from './IndicatorGuide';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { interpolate } from '@shared/colorInterp';
@@ -14,7 +15,7 @@ import { MUSIC_DEFAULTS, animationSource } from '../../liveEngine';
 import type { DeviceModel, KeyAnimation, MusicEffect } from '@shared/types';
 
 // live frames only on aula04 keyboards with per-key LEDs
-const liveCapable = (m: DeviceModel): boolean => m.protocol === 'aula04' && !!m.features.perkey;
+const liveCapable = (m: DeviceModel): boolean => m.id === 's75pro' && !!m.features.perkey;
 
 const CAP = { BRIGHTNESS: 1, SPEED: 2, DIR_LR: 4, DIR_UD: 8, COLORFUL: 16, COLOR: 32 };
 
@@ -114,6 +115,25 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
   const deviceLight = useStore((s) => s.liveLight[modelId]);
   const liveColors = useLiveColors(device?.link === 'usb' ? deviceLight : undefined);
   const anim = useStore((s) => s.settings[modelId]?.keyAnimation);
+  const [preview, setPreview] = useState(false);
+  const ru = useStore(s=>s.prefs.language==='ru');
+  const source = useRef(simulated);
+  source.current = simulated;
+  const usbPreview = modelId === 's75pro' && device?.link === 'usb' && !anim?.enabled;
+  useEffect(() => {
+    if (!preview || !usbPreview) { setPreview(false); return; }
+    let stopped = false, timer = 0;
+    const tick = async () => {
+      if (stopped) return;
+      if (!isOverridden(modelId)) {
+        try { await window.sword.call(device.key, 'setLiveLight', source.current); }
+        catch { setPreview(false); return; }
+      }
+      if (!stopped) timer = window.setTimeout(tick, 55);
+    };
+    void tick();
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [preview, usbPreview, device?.key, modelId]);
   const animPreview = useAnimationPreview(modelId, liveCapable(model) ? anim : undefined);
   if (!kb) return null;
   const perKey = kb.lighting.mode === USER_LIGHT_MODE;
@@ -129,6 +149,9 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
     <div className="grid grid-cols-1 xl:grid-cols-[1fr_380px] gap-5">
       <div className="flex flex-col gap-5">
         <Card>
+          {usbPreview && <button className="btn btn-sm mb-3" aria-pressed={preview} onClick={()=>setPreview(!preview)}>
+            {preview ? (ru?'Остановить показ':'Stop preview') : (ru?'Показать на клавишах по USB':'Preview on keys via USB')} · experimental
+          </button>}
           <KeyboardView modelId={modelId} brush={paint} setBrush={setPaint}
             keys={model.layout ?? []}
             colors={previewColors}

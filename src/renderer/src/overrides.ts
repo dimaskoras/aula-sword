@@ -28,6 +28,7 @@ function wanted(modelId: string): Look {
   const model = modelById(modelId);
   const file = s.settings[modelId];
   if (!model?.features.lighting || !file) return 'base';
+  if (model.protocol === 'aula04' && (modelId !== 's75pro' || s.deviceFor(modelId)?.link !== 'usb')) return 'base';
   if (displayOff && model.features.displayBlackout && file.displayBlackout !== false) return 'dark';
   const usb = s.deviceFor(modelId)?.link === 'usb' && model.protocol === 'aula04';
   if (mediaPlaying && file.music?.enabled) return (file.music.kind ?? 'rhythm') === 'rhythm' && usb ? 'rhythm' : 'effect';
@@ -47,6 +48,10 @@ async function show(modelId: string, look: Look, force = false): Promise<void> {
   if (look !== 'base') shown.set(modelId, look);
   const file = s.settings[modelId];
   try {
+    if (model.protocol === 'aula04' && look === 'dark') {
+      await s.call(modelId, 'setLiveLight', {});
+      return;
+    }
     if (look === 'dark') {
       // S75 Pro: brightness 0 turns the strip back on and mode 0 is ignored, so the bar goes first and
       // then an all-black per-key layout at brightness 1.
@@ -57,7 +62,7 @@ async function show(modelId: string, look: Look, force = false): Promise<void> {
       return;
     }
     // bar first, see above
-    if (was === 'dark' && model.features.bar && k.barMode !== undefined) await s.call(modelId, 'setBarLight', k.barMode);
+    if (model.protocol !== 'aula04' && was === 'dark' && model.features.bar && k.barMode !== undefined) await s.call(modelId, 'setBarLight', k.barMode);
     if (look === 'rhythm' && file?.music) {
       if (!(await acquireAudio())) s.toast(s.t('audioUnavailable'), 'error');
       startLive(modelId, rhythmSource(modelId, file.music));
@@ -68,6 +73,15 @@ async function show(modelId: string, look: Look, force = false): Promise<void> {
       if (source) { startLive(modelId, source); return; }
       shown.delete(modelId); // deleted from the library
       look = 'base';
+    }
+    if (model.protocol === 'aula04') {
+      if (look === 'base') shown.delete(modelId);
+      if (modelId === 's75pro' && s.deviceFor(modelId)?.link === 'usb') {
+        const frame = k.lighting.mode === USER_LIGHT_MODE ? k.perKey : Object.fromEntries(
+          (model.layout ?? []).map(key => [key.code, k.lighting.mode === 0 ? [0,0,0] : k.lighting.color]));
+        await s.call(modelId, 'setLiveLight', frame);
+      }
+      return;
     }
     if (look === 'effect' && file?.music) await s.call(modelId, 'setLighting', { ...k.lighting, mode: file.music.mode, speed: file.music.speed });
     else if (k.lighting.mode === USER_LIGHT_MODE) await s.call(modelId, 'setUserLight', k.perKey, k.lighting.brightness);

@@ -1,4 +1,3 @@
-import {queueModelScreen} from './keyboard/firstScreen';
 import { useEffect, useState } from 'react';
 import { ArrowRight, BatteryMedium, Cable, Check, Loader2, Moon, Radio } from 'lucide-react';
 import { modelById } from '@shared/models';
@@ -35,7 +34,6 @@ export const DeviceSetup = ({ modelId }: { modelId: string }) => {
   };
   useEffect(() => { if (step === 2 && readOk === null) void read(); }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [showTitle, setShowTitle]=useState(true);
   const finish = async (): Promise<void> => {
     if (nick.trim()) s.setNickname(modelId, nick.trim());
     if (choice === 'recommended') {
@@ -45,7 +43,6 @@ export const DeviceSetup = ({ modelId }: { modelId: string }) => {
       }, null);
       await applyProfile(modelId);
     }
-    if (showTitle) queueModelScreen(modelId);
     s.finishSetup(modelId);
   };
 
@@ -107,7 +104,6 @@ export const DeviceSetup = ({ modelId }: { modelId: string }) => {
             {step === 2 && (
               <>
                 <h2 className="text-2xl font-bold tracking-tight">{t('setupInitial')}</h2>
-                {modelId==='s75pro' && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={showTitle} onChange={e=>setShowTitle(e.target.checked)}/>При подключении по USB показать модель на TFT. Если в приложении нет сохранённой картинки, заставка заменит изображение на клавиатуре.</label>}
                 {reading ? (
                   <div className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" />{t('setupReading')}</div>
                 ) : readOk === false ? (

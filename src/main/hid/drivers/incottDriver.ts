@@ -1,3 +1,5 @@
+import { incottSnapshot } from '../incottSnapshot';
+import { hardwareTransaction } from '../transaction';
 // Transport + sequencing for the PixArt 8K platform (AULA SC900 series).
 import type { Device } from 'node-hid';
 import type { DeviceModel, DeviceStatus, KeyAction, Link, MacroStep, MouseProfile } from '@shared/types';
@@ -119,7 +121,24 @@ export class IncottDriver implements Driver {
     });
   }
 
-  private write(frame: Uint8Array): Promise<void> {
+  private pending: Promise<void> = Promise.resolve();
+  private blocked = false;
+  private write(...frames: Uint8Array[]): Promise<void> {
+    const run = this.pending.then(async () => {
+      if (this.blocked) throw Error('UNKNOWN: inspect backup and reconnect');
+      const blocks = [];
+      for (const after of frames) {
+        const cmd = after[1] | 0x80;
+        const read = async () => incottSnapshot(after, await this.query(cmd, P.SUB_ECHOING.includes(cmd) ? after[2] : 0));
+        blocks.push({before: await read(), after, read, write: (b: Uint8Array) => this.send(b)});
+      }
+      await hardwareTransaction('sc900-' + frames[0][1], blocks);
+    });
+    this.pending = run.catch(err => { if (String(err).includes('UNKNOWN:')) this.blocked = true; });
+    return run;
+  }
+
+  private send(frame: Uint8Array): Promise<void> {
     return this.port.exclusive(async () => {
       this.ctx.log('→', hex(frame));
       await this.port.sendFeatureRaw(frame);
@@ -194,13 +213,9 @@ export class IncottDriver implements Driver {
   }
 
   async setDpiStages(stages: number[]): Promise<number[]> {
-    const out: number[] = [];
-    for (let i = 0; i < Math.min(stages.length, P.DPI_STAGES); i++) {
-      await this.write(P.setDpiStage(i, stages[i]));
-      const v = P.decodeDpiStage((await this.query(P.CMD.Q_DPI_VALUE, i)) ?? new Uint8Array(), i);
-      out.push(v ?? stages[i]);
-    }
-    return out;
+    if (!stages.length || stages.length > P.DPI_STAGES) throw Error('Invalid stage count');
+    await this.write(...stages.map((dpi, i) => P.setDpiStage(i, dpi)));
+    return stages;
   }
 
   async setDpiStage(stage: number, dpi: number, axis = 0): Promise<number | null> {
@@ -211,6 +226,7 @@ export class IncottDriver implements Driver {
   async setDpiCycle(count: number, active: number, ledEffect?: number, extra?: [number, number]): Promise<{ count: number; active: number; ledEffect: number; extra: [number, number] } | null> {
     // The block carries three more bytes; keep whatever the device reports unless the caller sets them.
     const cur = P.decodeDpiCycle((await this.query(P.CMD.Q_DPI_CYCLE)) ?? new Uint8Array());
+    if (!cur) throw Error('No SC900 cycle baseline');
     await this.write(P.setDpiCycle(count, active, ledEffect ?? cur?.ledEffect ?? 0, extra ?? cur?.extra ?? [1, 1]));
     return P.decodeDpiCycle((await this.query(P.CMD.Q_DPI_CYCLE)) ?? new Uint8Array());
   }
@@ -260,7 +276,13 @@ export class IncottDriver implements Driver {
   }
 
   async setButtons(buttons: Record<number, KeyAction>): Promise<void> {
-    for (let slot = 0; slot < P.BUTTON_COUNT; slot++) await this.setButton(slot, buttons[slot] ?? { type: 'default' });
+    const frames = Array.from({length:P.BUTTON_COUNT}, (_,slot) => {
+      const action = buttons[slot] ?? {type:'default'};
+      const code = P.encodeButton(action, P.DEFAULT_BUTTON_CODES[slot]);
+      if (code === null || action.type === 'macro') throw Error('Unsupported mouse action');
+      return P.setButton(slot, code);
+    });
+    await this.write(...frames);
   }
 
   /** Uploads one macro into an on-device buffer (0-9). loop: 0 until release, 1 until any key, 2 cycle N. */

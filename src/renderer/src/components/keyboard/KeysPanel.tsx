@@ -15,7 +15,15 @@ export const KeysPanel = ({ modelId }: { modelId: string }) => {
   const resetting=useStore(s=>s.busy[modelId+':resetBindings']);
   const online=useStore(s=>!!s.deviceFor(modelId));
   const isF75 = modelId === 'f75';
+  const [banks, setBanks] = useState<{code:number;base:string;fn:string;color:number[]}[]>([]);
+  const [reading, setReading] = useState(false);
+  const readBanks = async () => {
+    setReading(true);
+    try { setBanks(await useStore.getState().call<typeof banks>(modelId, 'readBanks')); }
+    catch { setBanks([]); } finally { setReading(false); }
+  };
   const reset=async()=>{
+    if (!isF75) return;
     const prompt = isF75
       ? (ru ? 'Восстановить назначения клавиш, изменённые Swordry с момента подключения?' : 'Restore bindings changed by Swordry since this keyboard was connected?')
       : (ru ? 'Сбросить назначения всех клавиш, Fn, макросов и колёсика во всех профилях этой клавиатуры и записать заводские назначения в память?' : 'Reset all key, Fn, macro and knob bindings in every profile and write factory assignments to the keyboard?');
@@ -70,10 +78,15 @@ export const KeysPanel = ({ modelId }: { modelId: string }) => {
           </div>
         }
       >
+        {isF75 && <div className="flex items-center flex-wrap gap-2 mb-3">
+          <button className="btn btn-sm" disabled={reading || !online} onClick={readBanks}>{reading ? '…' : (ru?'Считать слои и RGB':'Read layers and RGB')}</button>
+          {banks.length > 0 && <span className="text-sm">{ru?'Снимок USB':'USB snapshot'} · {banks.length}</span>}
+          {banks.filter(row => row.code === sel).map(row => <code key={row.code}>{layer} · {row[layer]} · RGB {row.color.join(', ')}</code>)}
+        </div>}
         <KeyboardView key={layer} modelId={modelId} layer={layer} keys={model.layout ?? []} colors={colors} labels={labels} selected={sel !== null ? new Set([sel]) : undefined} onKey={(c) => { showKnob(false); setSel(c); }} onKnob={openKnob} knobSelected={knobSelected} />
         <div className="flex items-center gap-3 mt-3">
           {openKnob && <button className="btn btn-sm" aria-pressed={knobSelected} onClick={openKnob}>Колёсико</button>}
-          <button type="button" className="btn btn-sm" title="Ctrl+Shift+F9" disabled={!online||resetting} onClick={()=>void reset()}><RotateCcw size={14}/>{isF75 ? (ru ? 'Восстановить назначения' : 'Restore bindings') : (ru?'Сбросить все бинды':'Reset all bindings')}</button>
+          <button type="button" className="btn btn-sm" title="Ctrl+Shift+F9" disabled={!isF75||!online||resetting} onClick={()=>void reset()}><RotateCcw size={14}/>{isF75 ? (ru ? 'Восстановить назначения' : 'Restore bindings') : (ru?'Сбросить все бинды':'Reset all bindings')}</button>
           <span className="text-xs text-muted">{t('pickKeys')}</span>
         </div>
       </Card>

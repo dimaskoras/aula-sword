@@ -54,7 +54,7 @@ export class G5kbDriver implements Driver {
   async call(method: string, args: unknown[]): Promise<unknown> {
     const fn = (this as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[method];
     if (typeof fn !== 'function' || ![
-      'status', 'setLighting', 'readLighting', 'readSettings', 'setSettings', 'setUserLight',
+      'status', 'readBanks', 'setLighting', 'readLighting', 'readSettings', 'setSettings', 'setUserLight',
       'setMacros', 'setKeymap', 'resetBindings', 'resetKeyboard', 'factoryReset',
     ].includes(method)) throw new Error(`Unknown method ${method}`);
     return fn.apply(this, args);
@@ -77,6 +77,7 @@ export class G5kbDriver implements Driver {
   }
 
   private async commit(label: string, pages: HardwareBlock[]): Promise<void> {
+    if (this.password !== '03 00 00 00 00 cd') throw Error('NOT_SUPPORTED: unconfirmed F75 revision');
     if (this.writesBlocked) throw Error('UNKNOWN: reconnect and inspect the hardware backup before writing again');
     try {
       await hardwareTransaction('f75-' + label, pages);
@@ -129,6 +130,17 @@ export class G5kbDriver implements Driver {
     });
   }
 
+  readBanks() {
+    return this.port.exclusive(async () => {
+      const base = await this.matrix(0), fn = await this.matrix(1);
+      const colors = await this.read(P.CMD.COLOR_GROUP, 0, P.PER_KEY_SIZE);
+      return this.keys.filter(k => k.idx >= 0 && k.idx < 126).map(({code,idx}) => ({
+        code, base: hex(base.slice(idx*4, idx*4+4)), fn: hex(fn.slice(idx*4,idx*4+4)),
+        color: [colors[idx], colors[idx+126], colors[idx+252]],
+      }));
+    });
+  }
+
   readSettings(): Promise<Record<string, number>> {
     return this.port.exclusive(async () => {
       const page = await this.ledPage();
@@ -140,6 +152,8 @@ export class G5kbDriver implements Driver {
     return this.port.exclusive(async () => {
       const before = await this.ledPage();
       const page = Uint8Array.from(before);
+      if ((s.debounce != null && ![1,2,3,4].includes(s.debounce)) ||
+          (s.sleep != null && ![0,2,3,4,6,8,10,20,30,40].includes(s.sleep))) throw Error('Unsupported F75 settings');
       if (s.debounce != null) page[3] = s.debounce;
       if (s.sleep != null) page[0x18] = s.sleep;
       await this.commit('settings', [this.block(P.CMD.LED, 0, before, page)]);

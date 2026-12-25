@@ -20,24 +20,7 @@ export async function backup(label: string, data: Uint8Array, root?: string) {
 // A timeout is not proof of failure. Re-read before deciding whether rollback is needed.
 export async function transaction(label: string, before: Uint8Array, next: Uint8Array,
   read: () => Promise<Uint8Array>, write: (data: Buffer) => Promise<void>, root?: string) {
-  const old = Buffer.from(before), target = Buffer.from(next);
-  if (!old.length || old.length !== target.length) throw Error('Invalid settings block');
-  if (old.equals(target)) return;
-  await backup(label, old, root);
-  if (!old.equals(await read())) throw Error('Device changed since backup');
-  try {
-    await write(target);
-    if (!target.equals(await read())) throw Error('Read-back mismatch');
-  } catch (error) {
-    try {
-      const current = await read().catch(() => null);
-      if (!current || !old.equals(current)) {
-        await write(old);
-        if (!old.equals(await read())) throw Error('Rollback mismatch');
-      }
-    } catch { throw Error('Rollback unconfirmed. Stop and restore the backup.'); }
-    throw error;
-  }
+  return hardwareTransaction(label, [{ before, after: next, read, write: bytes => write(Buffer.from(bytes)) }], root);
 }
 
 export interface HardwareBlock {
