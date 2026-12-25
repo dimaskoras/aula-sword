@@ -68,7 +68,7 @@ async function push(modelId: string, sections: Set<Section>): Promise<void> {
         }
       }
       if (!isBarOverridden(modelId) && has('bar') && model.features.bar && k.barMode !== undefined) await s.call(modelId, 'setBarLight', k.barMode);
-      if (all && model.features.clock) await s.call(modelId, 'syncTime', 1).catch(() => undefined);
+      if (all && modelId !== 'l99' && model.features.clock) await s.call(modelId, 'syncTime', 1).catch(() => undefined);
     }
     if (model.kind === 'mouse' && p.mouse) {
       const m = p.mouse;
@@ -115,10 +115,11 @@ export async function resetAllBindings(modelId: string): Promise<'verified'|'ack
     if(!file||!state.deviceFor(modelId))throw Error('Disconnected');
     const result=await state.call<'verified'|'ack-only'>(modelId,'resetBindings');
     if(result!=='verified'&&result!=='ack-only')throw Error('Unknown reset result');
+    for(const section of ['keymap','fnKeymap','macros'] as const)pending[modelId]?.delete(section);
+    if (modelId === 'f75') return result;
     // Clear stored macros and assignments in every profile so an old profile cannot restore a binding.
     const profiles=file.profiles.map(p=>p.keyboard?{...p,keyboard:{...p.keyboard,keymap:{},fnKeymap:{}}}:p);
     useStore.setState(s=>({settings:{...s.settings,[modelId]:{...file,profiles,macros:[]}}}));
-    for(const section of ['keymap','fnKeymap','macros'] as const)pending[modelId]?.delete(section);
     await state.save(modelId);
     if(modelId==='s75pro')await state.setPrefs({knob:{}});
     return result;

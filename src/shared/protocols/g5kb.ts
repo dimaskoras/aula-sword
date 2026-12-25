@@ -7,7 +7,7 @@
 // Protocol knowledge: reverse-engineered from OemDrv.exe by the open-aula and AulaSofwareLinux projects
 // and verified on F75 hardware there.
 
-import type { KeyAction, LightingState, Macro } from '../types';
+import type { KeyAction, KeyDef, LightingState, Macro } from '../types';
 import { isModifier, modifierBit } from '../keycodes';
 
 export const REPORT_ID = 6;
@@ -15,6 +15,8 @@ export const REPORT_SIZE = 0x208; // including the report id
 export const CHUNK = 0x200;
 export const LED_SIZE = 0x80;
 export const RGB_TAB_SIZE = 0x200;
+const RGB_PLANE_SIZE = 126;
+export const PER_KEY_SIZE = RGB_PLANE_SIZE * 3;
 export const SIGNATURE = [0x5a, 0xa5] as const;
 export const CMD = { MATRIX: 0x03, LED: 0x04, MACRO: 0x05, COLOR_GROUP: 0x06, RGB_TAB: 0x0a, RESET: 0x11, INFO: 0x02, POWER: 0x07 } as const;
 export const READ = 0x80;
@@ -117,6 +119,39 @@ export function macroBlock(macros: Macro[], used: number[]): Uint8Array {
 }
 
 export const checkSignature = (buf: Uint8Array, at: number): boolean => buf[at] === SIGNATURE[0] && buf[at + 1] === SIGNATURE[1];
+
+/** Wired ANSI records. Preserve the layout markers and firmware-controlled function row. */
+export function encodeF75Binding(source: G5Key, action: KeyAction): Uint8Array {
+  if (source.idx === 53 || source.idx === 59 || (source.code >= 0x3a && source.code <= 0x45)) {
+    throw Error('NOT_SUPPORTED: protected F75 key');
+  }
+  if (action.type === 'key') {
+    if (!Number.isInteger(action.code) || action.code < 0 || action.code > 0xe7 ||
+        !Number.isInteger(action.mods) || action.mods < 0 || action.mods > 255 || !(action.code || action.mods)) {
+      throw Error('Invalid F75 key assignment');
+    }
+    if (!isModifier(action.code)) return Uint8Array.of(0, action.mods, 0, action.code);
+    return Uint8Array.of(0, action.mods | modifierBit(action.code), 0, 0);
+  }
+  if (action.type === 'media' && Number.isInteger(action.usage) && action.usage > 0 && action.usage <= 0xffff) {
+    return Uint8Array.of(2, 0, action.usage >> 8, action.usage);
+  }
+  if (action.type === 'mouse' && [1, 2, 3, 7, 8].includes(action.id)) return Uint8Array.from(encodeKey(action)!);
+  throw Error('NOT_SUPPORTED: this F75 assignment has no verified restore path');
+}
+
+export function patchPerKey(before: Uint8Array, keys: KeyDef[], colors: Record<number, [number, number, number]>): Uint8Array {
+  const next = Uint8Array.from(before);
+  for (const { code, light } of keys) {
+    const rgb = colors[code] ?? [0, 0, 0];
+    if (light < 0 || light >= RGB_PLANE_SIZE || rgb.length !== 3 ||
+        rgb.some(channel => !Number.isInteger(channel) || channel < 0 || channel > 255)) {
+      throw Error('Invalid F75 per-key colour');
+    }
+    rgb.forEach((channel, plane) => { next[light + plane * RGB_PLANE_SIZE] = channel; });
+  }
+  return next;
+}
 
 export const nearestColor = (c: [number, number, number]): number => {
   let best = 0, bestD = Infinity;

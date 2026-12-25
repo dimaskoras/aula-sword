@@ -49,7 +49,8 @@ export class Aula04Driver implements Driver {
     const ports: Ports = { screenCandidates: [] };
 
     // USB: the collection that owns the 64-byte feature report (report id 0).
-    const usb = devices.filter((d) => match(d, 'usb') && (model.id !== 'f75max' || d.usagePage === 0xff13 || d.usagePage === 0xff68));
+    const usb = devices.filter((d) => match(d, 'usb') && (model.id !== 'f75max' ||
+      (pathIface(d) === 3 && d.usagePage === 0xff13 && d.usage === 1)));
     if (usb.length) {
       const pref = usb.slice().sort((a, b) => score(a, match(a, 'usb')!.iface) - score(b, match(b, 'usb')!.iface));
       for (const d of pref) {
@@ -381,14 +382,54 @@ export class Aula04Driver implements Driver {
     });
   }
 
-  syncTime(slot = 1): Promise<void> {
-    return this.port.exclusive(async () => {
-      const p = P.timePayload(new Date(), slot);
-      if (this.link === '2.4g') { await this.radio(P.dongleShort(P.DONGLE_CMD.TIME, p)); return; }
-      await this.cmd(P.OP.BEGIN);
-      await this.cmd(P.OP.TIME, 0, 1);
-      await this.feature(p, true);
-      await this.cmd(P.OP.END);
+  syncTime(slot = 1): Promise<'ack-only'> {
+    return this.port.exclusive<'ack-only'>(async () => {
+      if (!Number.isInteger(slot) || slot < 1 || slot > 255) throw Error('Invalid clock view');
+      const now = new Date();
+      const p = P.timePayload(now, slot);
+      if (!this.model.features.clock) throw Error('NOT_SUPPORTED: no clock on this model');
+      if (this.link === '2.4g') {
+        const frame = P.dongleShort(P.DONGLE_CMD.TIME, p);
+        const reply = await radioOnce(this.ports.dongle!, frame, false);
+        if (!reply || reply.length !== frame.length ||
+            reply[31] !== (reply.subarray(0, 31).reduce((sum, byte) => sum + byte, 0) & 0xff)) {
+          throw Error('UNKNOWN: no valid clock acknowledgement');
+        }
+        return 'ack-only';
+      }
+
+      const port = this.ports.main!;
+      const max = this.model.id === 'f75max';
+      const l99 = this.model.id === 'l99';
+      if (!this.model.productMatch || !new RegExp(this.model.productMatch, 'i').test(port.info.product ?? '') ||
+          pathIface(port.info) !== 3 || port.info.usagePage !== 0xff13 || port.info.usage !== 1) {
+        throw Error('NOT_SUPPORTED: no matching USB clock interface');
+      }
+      // The F75 Max USB capture uses view 1 and a constant 05 at offset 10.
+      if (max) { p[1] = 1; p[10] = 0x05; }
+      const ack = async (op: number, count = 0) => {
+        await sleep(P.CMD_DELAY_MS);
+        await port.sendFeature(0, P.command(op, 0, count));
+        await sleep(P.CMD_DELAY_MS);
+        const reply = await port.getFeature(0, 65);
+        if (reply.length !== 65 || reply[0] !== 0 || reply[1] !== 4 || reply[2] !== op || reply[4] !== 1) {
+          throw Error('UNKNOWN: clock command was not acknowledged');
+        }
+      };
+      await ack(P.OP.BEGIN);
+      await ack(P.OP.TIME, 1);
+      await sleep(P.CMD_DELAY_MS);
+      await port.sendFeature(0, p);
+      if (!l99) {
+        await sleep(P.CMD_DELAY_MS);
+        const reply = await port.getFeature(0, 65);
+        if (max && (reply[0] !== 0 || !Buffer.from(p).equals(reply.subarray(1)))) {
+          throw Error('UNKNOWN: F75 Max clock payload echo did not match');
+        }
+      }
+      await ack(P.OP.END);
+      if (l99) await ack(P.OP.APPLY); // closes the L99 session after commit (0x02)
+      return 'ack-only';
     });
   }
 
@@ -504,9 +545,13 @@ function score(d: Device, iface?: number): number {
   return s;
 }
 
-async function radioOnce(port: HidPort, frame: Uint8Array): Promise<Buffer | null> {
+async function radioOnce(port: HidPort, frame: Uint8Array, retry = true): Promise<Buffer | null> {
   port.flushInput();
-  try { await port.write(0, frame); } catch { await sleep(10); await port.write(0, frame); }
+  try { await port.write(0, frame); } catch (error) {
+    if (!retry) throw error;
+    await sleep(10);
+    await port.write(0, frame);
+  }
   await sleep(5);
   const deadline = Date.now() + 300;
   while (Date.now() < deadline) {

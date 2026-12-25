@@ -7,6 +7,8 @@ vi.mock('../src/main/hid/transport', () => ({
 import { selectS75Screen } from '../src/shared/screenInterface';
 import { Aula04Driver } from '../src/main/hid/drivers/aula04Driver';
 import { S75PRO } from '../src/shared/models/s75pro';
+import { F75MAX } from '../src/shared/models/f75max';
+import { L99 } from '../src/shared/models/l99';
 
 const main = { path: 'mi_03', vendorId: 0x0c45, productId: 0x800a, release: 1, interface: 3, usagePage: 0xff13, usage: 1 };
 const screen = { path: 'mi_02', vendorId: 0x0c45, productId: 0x800a, release: 1, interface: 2, usagePage: 0xff68, usage: 0x61 };
@@ -62,7 +64,6 @@ it('preserves the pre-weather GIF priming and full transfer sequence even if a p
 });
 
 it('keeps the F75 Max square display separate from an attached S75 Pro', async () => {
-  const { F75MAX } = await import('../src/shared/models/f75max');
   const product = 'AULA F75Max';
   const output = vi.fn(async (_id: number, _bytes: Uint8Array) => undefined);
   const opened: string[] = [];
@@ -81,5 +82,37 @@ it('keeps the F75 Max square display separate from an attached S75 Pro', async (
   expect(output).toHaveBeenCalledTimes(9);
   expect([...output.mock.calls[0][1].slice(0, 3)]).toEqual([1, 50, 0]);
   expect(output.mock.calls[0][1][256]).toBe(7);
+  await driver!.close();
+});
+
+it.each([
+  [S75PRO, 'AULA-S75Pro', [0x18, 0x28, 1, 0x02]],
+  [F75MAX, 'AULA F75Max', [0x18, 0x28, 1, 0x02]],
+  [L99, 'AULA L99', [0x18, 0x28, 1, 0x02, 0xf0]],
+] as const)('checks $id clock acknowledgement without calling it clock readback', async (model, product, ops) => {
+  let command = Buffer.alloc(64);
+  let rejectFinal = false;
+  const sendFeature = vi.fn(async (_id: number, data: Uint8Array) => { command = Buffer.from(data); });
+  mocks.feature.mockResolvedValue(true);
+  mocks.open.mockImplementation(async info => ({
+    info, path: info.path, exclusive: (fn: () => Promise<unknown>) => fn(), close: async () => undefined,
+    sendFeature,
+    getFeature: async () => {
+      const reply = Buffer.concat([Buffer.of(0), command]);
+      if (command[0] === 4) reply[4] = rejectFinal && command[1] === 2 ? 0xff : 1;
+      return reply;
+    },
+  }));
+  const driver = await Aula04Driver.attach({ ...model, features: { ...model.features, perkey: false } },
+    [{ ...main, product }], { log: vi.fn(), onStatus: () => undefined });
+  expect(await driver!.syncTime()).toBe('ack-only');
+  expect(sendFeature.mock.calls.map(([, bytes]) => bytes[1])).toEqual(ops);
+  const data = sendFeature.mock.calls[2][1];
+  expect(data.slice(62)).toEqual(Uint8Array.of(0xaa, 0x55));
+  if (model.id === 'f75max') expect(data[10]).toBe(0x05);
+  sendFeature.mockClear();
+  rejectFinal = true;
+  await expect(driver!.syncTime()).rejects.toThrow('UNKNOWN');
+  expect(sendFeature).toHaveBeenCalledTimes(4);
   await driver!.close();
 });

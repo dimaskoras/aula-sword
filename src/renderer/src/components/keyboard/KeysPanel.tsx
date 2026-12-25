@@ -14,8 +14,12 @@ export const KeysPanel = ({ modelId }: { modelId: string }) => {
   const ru=useStore(s=>s.prefs.language==='ru');
   const resetting=useStore(s=>s.busy[modelId+':resetBindings']);
   const online=useStore(s=>!!s.deviceFor(modelId));
+  const isF75 = modelId === 'f75';
   const reset=async()=>{
-    if(!window.confirm(ru?'Сбросить назначения всех клавиш, Fn, макросов и колёсика во всех профилях этой клавиатуры и записать заводские назначения в память?':'Reset all key, Fn, macro and knob bindings in every profile and write factory assignments to the keyboard?'))return;
+    const prompt = isF75
+      ? (ru ? 'Восстановить назначения клавиш, изменённые Swordry с момента подключения?' : 'Restore bindings changed by Swordry since this keyboard was connected?')
+      : (ru ? 'Сбросить назначения всех клавиш, Fn, макросов и колёсика во всех профилях этой клавиатуры и записать заводские назначения в память?' : 'Reset all key, Fn, macro and knob bindings in every profile and write factory assignments to the keyboard?');
+    if(!window.confirm(prompt))return;
     try{
        const result=await resetAllBindings(modelId);
        useStore.getState().toast(result==='verified'?(ru?'Бинды сброшены и проверены чтением':'Bindings reset and verified'):(ru?'Сброс записан. Чтение раскладки этой прошивкой не поддерживается. Проверьте клавиши.':'Reset sent. This firmware cannot read keymaps; test the keys.'),'ok');
@@ -29,7 +33,7 @@ export const KeysPanel = ({ modelId }: { modelId: string }) => {
     };
     window.addEventListener('keydown',onShortcut,true);
     return ()=>window.removeEventListener('keydown',onShortcut,true);
-  },[modelId,online,resetting,ru]);
+  },[modelId,isF75,online,resetting,ru]);
   const model = modelById(modelId)!;
   const profile = useStore((s) => activeProfile(s, modelId));
   const macros = useStore((s) => s.settings[modelId]?.macros ?? []);
@@ -69,7 +73,7 @@ export const KeysPanel = ({ modelId }: { modelId: string }) => {
         <KeyboardView key={layer} modelId={modelId} layer={layer} keys={model.layout ?? []} colors={colors} labels={labels} selected={sel !== null ? new Set([sel]) : undefined} onKey={(c) => { showKnob(false); setSel(c); }} onKnob={openKnob} knobSelected={knobSelected} />
         <div className="flex items-center gap-3 mt-3">
           {openKnob && <button className="btn btn-sm" aria-pressed={knobSelected} onClick={openKnob}>Колёсико</button>}
-          <button type="button" className="btn btn-sm" title="Ctrl+Shift+F9" disabled={!online||resetting} onClick={()=>void reset()}><RotateCcw size={14}/>{ru?'Сбросить все бинды':'Reset all bindings'}</button>
+          <button type="button" className="btn btn-sm" title="Ctrl+Shift+F9" disabled={!online||resetting} onClick={()=>void reset()}><RotateCcw size={14}/>{isF75 ? (ru ? 'Восстановить назначения' : 'Restore bindings') : (ru?'Сбросить все бинды':'Reset all bindings')}</button>
           <span className="text-xs text-muted">{t('pickKeys')}</span>
         </div>
       </Card>

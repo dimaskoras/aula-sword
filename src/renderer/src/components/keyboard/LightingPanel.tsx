@@ -117,7 +117,7 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
   const animPreview = useAnimationPreview(modelId, liveCapable(model) ? anim : undefined);
   if (!kb) return null;
   const perKey = kb.lighting.mode === USER_LIGHT_MODE;
-  const caps = perKey ? CAP.BRIGHTNESS : cur?.caps ?? 0;
+  const caps = perKey ? (modelId === 'f75' ? 0 : CAP.BRIGHTNESS) : cur?.caps ?? 0;
   const animating = !!anim?.enabled && device?.link === 'usb' && liveCapable(model);
   const showLive = !!liveColors && device?.link === 'usb' && (!perKey || animating);
 
