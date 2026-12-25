@@ -19,11 +19,6 @@ export function GearLink({ d, small = false }: { d: Gear; small?: boolean }) {
         'flex items-center text-left w-full ' + (small ? 'gap-3 p-2.5 rounded-2xl' : 'panel p-5 gap-5 mb-4')
       }
       aria-current={active ? 'page' : undefined}
-      style={
-        small && active
-          ? { background: 'var(--color-panel-2)', boxShadow: 'inset 0 0 0 1px var(--color-line-2)' }
-          : undefined
-      }
       onClick={() => useStore.setState({ page: 'gear', selectedGear: d.id })}
     >
       {src ? (

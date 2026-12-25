@@ -1,3 +1,4 @@
+import { GlassRail } from './Glass';
 import { useEffect, useState, type MouseEvent } from 'react';
 import { AlertTriangle, BatteryCharging } from 'lucide-react';
 import type { BatteryStats } from '@shared/ipc';
@@ -151,22 +152,19 @@ export const BatteryCard = ({ modelId }: { modelId: string }) => {
           <div className="flex-[2] min-w-0 flex flex-col">
             <div className="flex items-center gap-2 mb-1.5 text-[10px] h-5">
               <span className={`flex-1 min-w-0 truncate tabular-nums ${hb ? 'font-semibold text-[11px]' : 'font-semibold uppercase tracking-wider text-muted'}`}>{chartLabel}</span>
-              <div className="flex shrink-0 rounded-md p-0.5 gap-0.5" role="group" style={{ background: 'var(--color-bg-2)', border: '1px solid var(--color-line)' }}>
+              <GlassRail className="segments chart-period shrink-0">
                 {(['day', 'days', 'all'] as const).map((v) => (
                   <button
                     key={v}
                     type="button"
                     aria-pressed={chartView === v}
                     onClick={() => { setView(v); setHoverBar(null); setHoverAt(null); }}
-                    className="h-4 px-2 rounded text-[10px] font-medium leading-none transition-colors"
-                    style={chartView === v
-                      ? { background: 'var(--color-panel-2)', color: 'var(--color-text)', boxShadow: 'inset 0 0 0 1px var(--color-line-2)' }
-                      : { color: 'var(--color-muted)' }}
+                    className="tab px-2 py-0.5 text-[10px] font-medium"
                   >
                     {t(v === 'day' ? 'batteryLast24h' : v === 'days' ? 'batteryLast10d' : 'batteryLast30d')}
                   </button>
                 ))}
-              </div>
+              </GlassRail>
             </div>
             <div className="flex gap-2 flex-1" style={{ minHeight: 52 }}>
               <div className="flex flex-col justify-between text-[10px] text-muted py-0.5 tabular-nums">

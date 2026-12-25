@@ -1,3 +1,4 @@
+import { GlassRail } from './Glass';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronUp, ChevronDown, Minus, Plus } from 'lucide-react';
 import { RgbPicker, type RGB } from './RgbPicker';
@@ -120,11 +121,11 @@ export function PeripheralSegmented<T extends string | number>({
   label: string;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-1">
+    <GlassRail label={label} className="segments">
       {options.map((o) => (
         <button
           type="button"
-          className={'btn btn-sm ' + (o.value === value ? 'btn-primary' : '')}
+          className="tab px-2.5 py-1.5 text-xs font-medium"
           key={o.value}
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
@@ -132,7 +133,7 @@ export function PeripheralSegmented<T extends string | number>({
           {o.label}
         </button>
       ))}
-    </div>
+    </GlassRail>
   );
 }
 export function StageCard({

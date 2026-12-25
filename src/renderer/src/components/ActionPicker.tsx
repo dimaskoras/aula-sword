@@ -84,7 +84,6 @@ export const ActionPicker = ({ value, onChange, macros, kinds, macroModes, showI
         {kinds.map((k) => {
           const Icon = icons[k as keyof typeof icons];
           return <button key={k} className="chip" aria-pressed={kind === k}
-            style={kind === k ? { color: 'var(--color-accent-2)', borderColor: 'var(--color-accent)' } : undefined}
             onClick={() => pick(k)}>{showIcons && Icon && <Icon size={13} aria-hidden="true"/>}{labels[k]}</button>;
         })}
       </div>
@@ -93,7 +92,7 @@ export const ActionPicker = ({ value, onChange, macros, kinds, macroModes, showI
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap gap-1.5">
             {MODIFIERS.slice(0, 4).map(([n, bit]) => (
-              <button key={n} className="chip" style={mods & bit ? { color: 'var(--color-accent-2)', borderColor: 'var(--color-accent)' } : undefined} onClick={() => { const m = mods ^ bit; setMods(m); if (code) onChange({ type: 'key', code, mods: m }); }}>{n}</button>
+              <button key={n} className="chip" aria-pressed={!!(mods & bit)} onClick={() => { const m = mods ^ bit; setMods(m); if (code) onChange({ type: 'key', code, mods: m }); }}>{n}</button>
             ))}
           </div>
           <button className="btn" style={capturing ? { borderColor: 'var(--color-accent)', color: 'var(--color-accent-2)' } : undefined} onClick={() => setCapturing(true)}>

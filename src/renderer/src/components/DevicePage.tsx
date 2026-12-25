@@ -1,3 +1,4 @@
+import { GlassRail } from './Glass';
 import { Toggle } from './ui';
 import { Support } from './HardwarePanel';
 import { nativeCapabilities } from '@shared/capabilities';
@@ -63,10 +64,10 @@ export const DevicePage = () => {
     return (
       <div className="p-5 flex flex-col gap-4 fade-in" key={modelId}>
         <div className="chip chip-warn self-start"><PlugZap size={13} />{t('connectToConfigure')}</div>
-        <nav className="flex items-center" style={{ borderBottom: '1px solid var(--color-line)' }}>
-          <button className="tab" data-active={tab !== 'device'} onClick={() => setTab('overview')}><LayoutDashboard size={16} />{t('overview')}</button>
-          <button className="tab" data-active={tab === 'device'} onClick={() => setTab('device')}><Wrench size={16} />{t('deviceTab')}</button>
-        </nav>
+        <GlassRail nav>
+          <button className="tab" aria-pressed={tab !== 'device'} onClick={() => setTab('overview')}><LayoutDashboard size={16} />{t('overview')}</button>
+          <button className="tab" aria-pressed={tab === 'device'} onClick={() => setTab('device')}><Wrench size={16} />{t('deviceTab')}</button>
+        </GlassRail>
         {tab === 'device' ? <DeviceSettingsPanel modelId={modelId} /> : <Overview modelId={modelId} />}
       </div>
     );
@@ -82,11 +83,11 @@ export const DevicePage = () => {
       {model.protocol==='aula04' && ['keys','macros','screen','settings','lighting'].includes(tab) &&
         <p className="text-sm text-muted">{ru?'Раскладки, макросы, экран, пользовательские цвета и параметры хранятся в профиле на ПК. Запись этих блоков отключена, пока нельзя прочитать резервную копию.':'Layouts, macros, screen data, custom colors and settings are local only. Device writes require a readable backup.'}</p>}
       {tab==='overview' && <Support caps={nativeCapabilities(model)} ru={ru}/>}
-      <nav className="flex items-center flex-wrap" style={{ borderBottom: '1px solid var(--color-line)' }}>
+      <GlassRail nav>
         {tabs.filter((x) => x.show).map((x) => (
-          <button key={x.id} className="tab" data-active={tab === x.id} onClick={() => setTab(x.id)}>{x.icon}{x.label}</button>
+          <button key={x.id} className="tab" aria-pressed={tab === x.id} onClick={() => setTab(x.id)}>{x.icon}{x.label}</button>
         ))}
-      </nav>
+      </GlassRail>
       <div key={tab} className="fade-in">
         {tab === 'overview' && <Overview modelId={modelId} />}
         {tab === 'lighting' && <LightingPanel modelId={modelId} />}

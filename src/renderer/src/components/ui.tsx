@@ -1,3 +1,4 @@
+import { GlassRail } from './Glass';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
@@ -64,7 +65,7 @@ export const Dropdown = <T extends string | number>({ value, options, onChange, 
         <ChevronDown size={14} className="shrink-0 opacity-70 transition-transform" style={{ transform: open ? 'rotate(180deg)' : undefined }} />
       </button>
       {open && createPortal(
-        <ul ref={menuRef} className="dd-menu fade-in" role="listbox" style={{ position: 'fixed', left: pos.left, top: pos.up ? undefined : pos.top, bottom: pos.up ? window.innerHeight - pos.top : undefined, minWidth: pos.width, zIndex: 1000 }}>
+        <ul data-up={pos.up} ref={menuRef} className="dd-menu" role="listbox" style={{ position: 'fixed', left: pos.left, top: pos.up ? undefined : pos.top, bottom: pos.up ? window.innerHeight - pos.top : undefined, minWidth: pos.width, zIndex: 1000 }}>
           {options.map((o) => (
             <li key={String(o.value)} role="option" aria-selected={o.value === value} className="dd-item" data-active={o.value === value} onClick={() => { onChange(o.value); setOpen(false); }}>
               <span className="flex-1 truncate">{o.label}</span>
@@ -121,7 +122,7 @@ export const Modal = ({ title, onClose, children, width = 520 }: { title: ReactN
 
 /** A settings entry that opens a dialog: icon, title, hint and a chevron. */
 export const NavRow = ({ icon, title, hint, onClick }: { icon: ReactNode; title: string; hint?: string; onClick: () => void }) => (
-  <button type="button" className="panel w-full flex items-center gap-4 px-5 py-4 text-left transition-colors hover:brightness-110" onClick={onClick}>
+  <button type="button" className="panel w-full flex items-center gap-4 px-5 py-4 text-left" onClick={onClick}>
     <span className="text-accent-2 shrink-0">{icon}</span>
     <span className="flex flex-col flex-1 min-w-0">
       <span className="text-sm font-semibold">{title}</span>
@@ -137,19 +138,19 @@ export const OptionRow = ({ children }: { children: ReactNode }) => (
 );
 
 export const Segmented =<T extends string | number>({ value, options, onChange }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void }) => (
-  <div className="inline-flex rounded-xl p-1 gap-1" style={{ background: 'var(--color-bg-2)', border: '1px solid var(--color-line)' }}>
+  <GlassRail className="segments">
     {options.map((o) => (
       <button
         key={String(o.value)}
         type="button"
         onClick={() => onChange(o.value)}
-        className="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
-        style={value === o.value ? { background: 'var(--color-panel-2)', boxShadow: 'inset 0 0 0 1px var(--color-line-2)' } : { color: 'var(--color-muted)' }}
+        className="tab px-3 py-1.5 text-sm font-medium"
+        aria-pressed={value === o.value}
       >
         {o.label}
       </button>
     ))}
-  </div>
+  </GlassRail>
 );
 
 export const rgbToHex = (c: [number, number, number]): string => '#' + c.map((x) => Math.max(0, Math.min(255, x | 0)).toString(16).padStart(2, '0')).join('');

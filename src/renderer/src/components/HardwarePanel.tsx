@@ -36,7 +36,7 @@ export function HardwarePanel({info,send,enabled,ru}:{info?:HardwareInfo;send:(c
       </div>
       <div className="overflow-x-auto mt-4">{[...new Set(layout.map(k=>k.row))].map(row=>
         <div key={row} className="flex gap-1 mb-1 min-w-[560px]">{layout.map((k,i)=>k.row===row &&
-          <button className="btn btn-sm min-w-0 px-1" key={k.id} style={{flex:k.width,borderBottom:'4px solid '+colors[i]}}
+          <button className="keycap btn btn-sm min-w-0 px-1" key={k.id} style={{flex:k.width,borderBottom:'4px solid '+colors[i]}}
             onClick={()=>setColors(colors.map((c,n)=>n===i?paint:c))}>{hidName(k.usage)||k.id}</button>)}</div>)}</div>
     </Card>}
     <Card title={t('Возможности устройства','Device features')}>
@@ -63,7 +63,7 @@ export function HardwarePanel({info,send,enabled,ru}:{info?:HardwareInfo;send:(c
     {info?.codes && <Card title={t('Матрица клавиш','Key matrix')}>
       <div className="flex flex-wrap gap-2 mb-3">{Array.from({length:info.layers??1},(_,layer)=><button key={layer} className={'chip '+(layer===info.layer?'chip-accent':'')} onClick={()=>{select(0);send({op:'inspect',layer});}}>{t('Слой','Layer')} {layer}</button>)}</div>
       <div className="overflow-x-auto"><div className="grid gap-1" style={{gridTemplateColumns:'repeat('+cols+', minmax(52px,1fr))'}}>
-        {info.codes.map((code,i)=><button key={i} title={Math.floor(i/cols)+','+i%cols} className={'btn btn-sm '+(selected===i?'btn-primary':'')} disabled={code<4||code>101} onClick={()=>select(i)}>{hidName(code)}</button>)}
+        {info.codes.map((code,i)=><button key={i} title={Math.floor(i/cols)+','+i%cols} className={'keycap btn btn-sm '+(selected===i?'btn-primary':'')} disabled={code<4||code>101} onClick={()=>select(i)}>{hidName(code)}</button>)}
       </div></div>
       <div className="flex flex-wrap gap-2 mt-4 items-center">{hidName(previous)} →
         <select className="input" value={key} onChange={e=>setKey(+e.target.value)}>{Array.from({length:98},(_,i)=><option key={i} value={4+i}>{hidName(4+i)}</option>)}</select>

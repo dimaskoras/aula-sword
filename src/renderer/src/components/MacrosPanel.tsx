@@ -47,7 +47,7 @@ export const MacrosPanel = ({ modelId }: { modelId: string }) => {
       <Card title={t('macros')} right={<button className="btn btn-sm" onClick={add}><Plus size={14} />{t('newMacro')}</button>}>
         <div className="flex flex-col gap-1">
           {macros.map((m, i) => (
-            <button key={m.id} onClick={() => { setSelId(m.id); setRecording(false); }} className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm" style={{ background: selId === m.id ? 'var(--color-panel-2)' : 'transparent', boxShadow: selId === m.id ? 'inset 0 0 0 1px var(--color-line-2)' : undefined }}>
+            <button key={m.id} onClick={() => { setSelId(m.id); setRecording(false); }} className="glass-option flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm" aria-pressed={selId === m.id}>
               <span className="chip" style={{ padding: '0 6px' }}>M{i + 1}</span>
               <span className="truncate flex-1">{m.name}</span>
               <span className="text-xs text-muted">{m.steps.length}</span>
@@ -65,7 +65,7 @@ export const MacrosPanel = ({ modelId }: { modelId: string }) => {
             <button className={`btn btn-sm ${recording ? '' : 'btn-primary'}`} style={recording ? { borderColor: 'var(--color-danger)', color: 'var(--color-danger)' } : undefined} onClick={() => { lastT.current = 0; setRecording(!recording); }}>
               {recording ? <Square size={14} /> : <Circle size={14} />}{recording ? t('stopRecording') : t('record')}
             </button>
-            <button className="btn btn-ghost btn-icon" onClick={() => remove(sel.id)}><Trash2 size={15} /></button>
+            <button className="btn btn-ghost btn-icon" aria-label={t('delete')} onClick={() => remove(sel.id)}><Trash2 size={15} /></button>
           </div>
         )}
       >
@@ -88,13 +88,14 @@ export const MacrosPanel = ({ modelId }: { modelId: string }) => {
 };
 
 const StepChip = ({ step, onChange, onRemove }: { step: MacroStep; onChange: (s: MacroStep) => void; onRemove: () => void }) => {
+  const t = useT();
   if (step.kind === 'delay') {
     return (
       <span className="chip" style={{ color: 'var(--color-warn)' }}>
         <Clock size={11} />
         <input className="bg-transparent w-12 outline-none text-right font-mono" value={step.ms ?? 0} onChange={(e) => onChange({ kind: 'delay', ms: Math.max(0, Number(e.target.value) || 0) })} />
         ms
-        <button onClick={onRemove} className="opacity-60 hover:opacity-100"><X size={11} /></button>
+        <button onClick={onRemove} aria-label={t('delete')} className="glass-option rounded-full"><X size={11} /></button>
       </span>
     );
   }
@@ -103,7 +104,7 @@ const StepChip = ({ step, onChange, onRemove }: { step: MacroStep; onChange: (s:
   return (
     <span className="chip" style={{ color: down ? 'var(--color-ok)' : 'var(--color-muted)' }}>
       {down ? '↓' : '↑'} {name}
-      <button onClick={onRemove} className="opacity-60 hover:opacity-100"><X size={11} /></button>
+      <button onClick={onRemove} aria-label={t('delete')} className="glass-option rounded-full"><X size={11} /></button>
     </span>
   );
 };
