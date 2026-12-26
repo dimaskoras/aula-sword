@@ -11,6 +11,7 @@ import { applyTheme, initTheme } from './theme';
 export interface Toast { id: number; text: string; kind: 'ok' | 'error' | 'info' }
 
 interface State {
+  auto:Record<string,{base:string;previous?:string}>;
   devices: DeviceStatus[];
   selectedModel: string;
   settings: Record<string, DeviceSettingsFile>;
@@ -68,6 +69,7 @@ export const useStore = create<State>((set, get) => ({
   devices: [],
   selectedModel: MODELS[0].id,
   settings: {},
+  auto: {},
   prefs: DEFAULT_PREFS,
   log: [],
   toasts: [],
@@ -248,7 +250,9 @@ export const useStore = create<State>((set, get) => ({
 
   async save(modelId) {
     const data = get().settings[modelId];
-    if (data) await window.sword.saveSettings(modelId, data);
+    const auto=get().auto[modelId];
+    if (data) await window.sword.saveSettings(modelId, auto && data.activeProfile===auto.previous && data.profiles.some(p=>p.id===auto.base)
+      ? {...data,activeProfile:auto.base} : data);
   },
 
   toast(text, kind = 'info') {

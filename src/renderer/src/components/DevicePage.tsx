@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { Keyboard, Lightbulb, ListVideo, Monitor, MousePointer2, PlugZap, Settings2, Gauge, LayoutDashboard, Wrench } from 'lucide-react';
 import { modelById } from '@shared/models';
 import { useStore, useT } from '../store';
+import {ProfileRules} from './ProfileRules';
 import { ProfileBar } from './ProfileBar';
 import { Overview } from './Overview';
 import { LightingPanel } from './keyboard/LightingPanel';
@@ -76,6 +77,7 @@ export const DevicePage = () => {
   return (
     <div className="p-5 flex flex-col gap-4 fade-in" key={modelId}>
       <ProfileBar modelId={modelId} />
+      {tab==='overview' && <NativeRules id={modelId}/>}
       {!model.verified && key && <Toggle on={unlocked===key}
         label={ru?'Экспериментальная запись до закрытия страницы':'Experimental writes until leaving this page'}
         onChange={enabled=>void window.sword.call(key,'allowExperimental',enabled)
@@ -105,3 +107,8 @@ export const DevicePage = () => {
     </div>
   );
 };
+
+function NativeRules({id}:{id:string}){
+  const file=useStore(s=>s.settings[id]);
+  return file?<ProfileRules device={id} profiles={file.profiles} active={file.activeProfile}/>:null;
+}

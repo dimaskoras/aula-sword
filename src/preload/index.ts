@@ -4,6 +4,8 @@ import type { DeviceStatus, LogEntry } from '@shared/types';
 import type { BluetoothState, CliRequest, CliResult, DeviceProgress, DevNavigate, DisplayPowerState, HwEvent, LiveLight, MediaPlaybackState, OsdPayload, UpdateState } from '@shared/ipc';
 
 const api: SwordApi = {
+  chooseApp:()=>ipcRenderer.invoke('profiles:choose'),
+  runningApps:paths=>ipcRenderer.invoke('profiles:running',paths),
   scanGear: () => ipcRenderer.invoke('gear:scan'),
   exportUnknownDevices: () => ipcRenderer.invoke('gear:unknown-dump'),
   controlGear: (id, action) => ipcRenderer.invoke('gear:control', id, action),

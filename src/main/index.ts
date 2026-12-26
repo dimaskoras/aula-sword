@@ -1,4 +1,5 @@
 import './elevatedHelper'; // must stay first
+import {registerProfileRules} from './profileRules';
 import {appId,repairPin} from './taskbar';
 import { scanGear, controlGear, stopRK, exportUnknownDevices } from './gear';
 import { refreshKnob, startKnob, stopKnob } from './knob';
@@ -341,6 +342,7 @@ const applyOsdPrefs = (p: AppPrefs): void =>
   configureOsd({ onTop: p.osdOnTop, allDisplays: p.osdAllDisplays, position: p.osdPosition, duration: p.osdDuration });
 
 function registerIpc(): void {
+  registerProfileRules();
   app.on('before-quit', () => void stopRK());
   ipcMain.handle('gear:scan', () => scanGear(manager.unresolved));
   ipcMain.handle('gear:unknown-dump', exportUnknownDevices);

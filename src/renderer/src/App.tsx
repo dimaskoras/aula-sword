@@ -1,5 +1,6 @@
 
 import { useEffect, useRef } from 'react';
+import {useApplicationProfiles} from './components/ProfileRules';
 import { GearPanel, useGear } from './components/GearPanel';
 import { TitleBar } from './components/TitleBar';
 import { Sidebar } from './components/Sidebar';
@@ -17,6 +18,7 @@ import { registerBridges } from './bridges';
 export default function App() {
   const init = useStore((s) => s.init);
   const gear=useGear();
+  useApplicationProfiles();
   const selectedGear=useStore(s=>s.selectedGear);
   const current=gear.find(d=>d.id===selectedGear);
   const page = useStore((s) => s.page);

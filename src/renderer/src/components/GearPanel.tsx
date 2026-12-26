@@ -1,3 +1,4 @@
+import {ProfileRules,useGearRule} from './ProfileRules';
 import { GlassRail } from './Glass';
 import { HardwarePanel, Support } from './HardwarePanel';
 import type { HardwareInfo } from '@shared/hardware';
@@ -347,6 +348,7 @@ export function GearPanel({ d }: { d: Gear }) {
     setLightMode(saved.lightMode ?? 'static');
     if (savedMouse) setMouse(saved.mouse ? { ...saved.mouse, crc: savedMouse.crc, mask: savedMouse.mask } : savedMouse);
   };
+  useGearRule(d.id,profiles,preset,busy||localDirty,load);
   const updateProfiles = (next: typeof profiles) => { setProfiles(next); localStorage.setItem(storage + 'profiles', JSON.stringify(next)); };
   const addProfile = (name: string, draft: object = {}) => {
     const id = Date.now(); localStorage.setItem(storage + id, JSON.stringify(draft)); updateProfiles([...profiles,{id,name}]); load(id);
@@ -409,6 +411,7 @@ export function GearPanel({ d }: { d: Gear }) {
         )}
       </GlassRail>
       <article className="flex flex-col gap-4 min-w-0 mb-4">
+        {tab==='overview' && <ProfileRules device={d.id} profiles={profiles} active={preset}/>}
         {tab==='overview' && <Support caps={caps} ru={ru}/>}
         {tab === 'overview' && (
           <div className="gear-overview-grid grid grid-cols-1 gap-5">

@@ -21,6 +21,8 @@ export function schedule(modelId: string, section: Section): void {
   armWrite(modelId);
 }
 
+export const canSwitchProfile=(id:string)=>!pending[id]?.size && !scheduledWrites.has(id) && !bindingResets.has(id);
+
 function armWrite(modelId: string): void {
   const sections = pending[modelId];
   if (!sections?.size || scheduledWrites.has(modelId) || bindingResets.has(modelId)) return;

@@ -127,6 +127,8 @@ export const DEFAULT_PREFS: AppPrefs = { language: 'ru', autostart: 'off', minim
 
 export interface SwordApi {
   exportUnknownDevices(): Promise<boolean>;
+  chooseApp():Promise<string|null>;
+  runningApps(paths:string[]):Promise<string[]>;
   scanGear(): Promise<import('./gear').Gear[]>;
   controlGear(id: string, action: import('./gear').GearAction): Promise<import('./gear').GearResult>;
   getDevices(): Promise<DeviceStatus[]>;
