@@ -1,6 +1,6 @@
 import { modelById } from '@shared/models';
 import type { MouseProfile } from '@shared/types';
-import { LOD_OPTIONS, PERFORMANCE_MODES, RECEIVER_LED_MODES, SLEEP_OPTIONS } from '@shared/protocols/incott';
+import { LOD_OPTIONS, PERFORMANCE_MODES, SLEEP_OPTIONS } from '@shared/protocols/incott';
 import { activeProfile, useStore, useT, useTn } from '../../store';
 import { Card, Segmented, Select, Slider, Toggle } from '../ui';
 import { Plus, X } from 'lucide-react';
@@ -50,7 +50,7 @@ export const PerformancePanel = ({ modelId }: { modelId: string }) => {
       <Card title={t('settings')}>
         <Slider label={t('debounce')} min={0} max={30} value={m.debounce} onChange={(v) => set((mp) => { mp.debounce = v; })} format={(v) => `${v} ms`} />
         <Select label={t('sleep')} value={m.sleep} options={SLEEP_OPTIONS.map((s) => ({ value: s, label: s >= 60 ? `${s / 60} ${t('min')}` : `${s} ${t('sec')}` }))} onChange={(v) => set((mp) => { mp.sleep = v; })} />
-        <Select label={t('receiverLed')} value={m.receiverLed} options={RECEIVER_LED_MODES.map((l, i) => ({ value: i, label: tn(l) }))} onChange={(v) => set((mp) => { mp.receiverLed = v; })} />
+
       </Card>
       <Card title={t('fireKey')}>
         <div className="py-2 flex items-center justify-between">

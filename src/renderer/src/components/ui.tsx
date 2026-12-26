@@ -50,6 +50,9 @@ export const Dropdown = <T extends string | number>({ value, options, onChange, 
   useEffect(() => {
     if (!open) return;
     place();
+    const selected=menuRef.current?.querySelector<HTMLElement>('[aria-selected=true]') ?? menuRef.current?.querySelector<HTMLElement>('[role=option]');
+    selected?.focus({preventScroll:true});
+    selected?.scrollIntoView?.({block:'nearest'});
     const close = (e: MouseEvent): void => { if (!ref.current?.contains(e.target as Node) && !menuRef.current?.contains(e.target as Node)) setOpen(false); };
     const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') setOpen(false); };
     const re = (): void => place();
@@ -60,14 +63,23 @@ export const Dropdown = <T extends string | number>({ value, options, onChange, 
   }, [open]);
   return (
     <div ref={ref} className={`relative ${className}`} style={{ minWidth }}>
-      <button type="button" className="dd-trigger" data-open={open} onClick={() => setOpen(!open)} aria-haspopup="listbox" aria-expanded={open}>
+      <button type="button" className="dd-trigger" onKeyDown={e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();setOpen(true)}}} data-open={open} onClick={() => setOpen(!open)} aria-haspopup="listbox" aria-expanded={open}>
         <span className="truncate">{cur?.label ?? String(value)}</span>
         <ChevronDown size={14} className="shrink-0 opacity-70 transition-transform" style={{ transform: open ? 'rotate(180deg)' : undefined }} />
       </button>
       {open && createPortal(
-        <ul data-up={pos.up} ref={menuRef} className="dd-menu" role="listbox" style={{ position: 'fixed', left: pos.left, top: pos.up ? undefined : pos.top, bottom: pos.up ? window.innerHeight - pos.top : undefined, minWidth: pos.width, zIndex: 1000 }}>
+        <ul data-up={pos.up} ref={menuRef} className="dd-menu" role="listbox" onKeyDown={e=>{
+          const items=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role=option]'));
+          const i=items.indexOf(e.target as HTMLElement);
+          if(e.key==='Tab'){setOpen(false);ref.current?.querySelector('button')?.focus();return}
+          if(!['ArrowDown','ArrowUp','Home','End','Enter',' ','Escape'].includes(e.key)) return;
+          e.preventDefault(); e.stopPropagation();
+          if(e.key==='Escape'){setOpen(false);ref.current?.querySelector('button')?.focus()}
+          else if(e.key==='Enter'||e.key===' ') items[i]?.click();
+          else items[e.key==='Home'?0:e.key==='End'?items.length-1:(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus();
+        }} style={{ position: 'fixed', left: pos.left, top: pos.up ? undefined : pos.top, bottom: pos.up ? window.innerHeight - pos.top : undefined, minWidth: pos.width, zIndex: 1000 }}>
           {options.map((o) => (
-            <li key={String(o.value)} role="option" aria-selected={o.value === value} className="dd-item" data-active={o.value === value} onClick={() => { onChange(o.value); setOpen(false); }}>
+            <li key={String(o.value)} role="option" tabIndex={-1} aria-selected={o.value === value} className="dd-item" data-active={o.value === value} onClick={() => { onChange(o.value); setOpen(false); ref.current?.querySelector("button")?.focus(); }}>
               <span className="flex-1 truncate">{o.label}</span>
               {o.hint && <span className="text-[11px] text-muted">{o.hint}</span>}
               {o.value === value && <Check size={14} />}

@@ -163,3 +163,39 @@ button:is(.btn, .tab, .chip, .glass-option, .switch, .panel, .dd-trigger, aside 
   }
   .switch::after { background: ButtonText; }
 }
+
+.eq-bands {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(52px,1fr));
+  gap: 12px 4px;
+}
+.eq-bands label { display:grid; justify-items:center; gap:8px; }
+.eq-bands input[type=range] {
+  writing-mode:vertical-lr;
+  direction:rtl;
+  appearance:auto;
+  height:112px;
+  width:24px;
+  background:none;
+  accent-color:var(--color-accent);
+}
+.dd-item:focus-visible { outline:2px solid var(--color-accent); outline-offset:-2px; }
+.dd-item[data-active=true] { color:var(--color-text); font-weight:600; }
+.working { display:inline-flex; align-items:center; gap:12px; }
+.working::before {
+  content:"";
+  width:4px;
+  height:4px;
+  margin:6px;
+  border-radius:50%;
+  box-shadow:0 -6px currentColor,5px 3px currentColor,-5px 3px currentColor;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .working::before { animation:orbit .95s linear infinite; }
+  .motion-pane { animation:panel-in .19s var(--glass-ease); }
+  .toast { transform-origin:bottom right; animation:toast-enter .23s var(--glass-ease); }
+  details.panel[open] > :not(summary) { animation:panel-in .16s ease-out; }
+  @keyframes orbit { to { transform:rotate(360deg); } }
+  @keyframes panel-in { from { opacity:0; transform:translateY(5px); } }
+  @keyframes toast-enter { from { opacity:0; transform:translateY(6px) scale(.93); } }
+}

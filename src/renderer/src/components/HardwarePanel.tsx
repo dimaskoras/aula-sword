@@ -9,6 +9,7 @@ const names:Record<Capability,string> = {dpi:'DPI',buttons:'Кнопки',rgb:'�
 export function Support({caps,ru}:{caps:Capabilities;ru:boolean}) {
   return <details className="text-sm text-muted min-w-0">
     <summary className="cursor-pointer py-2">{ru?'Поддержка функций':'Feature support'}</summary>
+    <p className="my-1 text-xs">{ru?'Статус относится к доступной операции, включая чтение и локальное редактирование.':'Status applies to available operations, including reads and local editing.'}</p>
     <dl className="grid gap-x-6 gap-y-1 py-2" style={{gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,240px),1fr))'}}>
       {Object.entries(caps).map(([name,value])=><div key={name} className="flex items-center justify-between gap-2">
         <dt>{ru?names[name as Capability]:name}</dt><dd className="text-xs">{value}</dd>

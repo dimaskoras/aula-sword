@@ -7,6 +7,7 @@ import { SoftwarePanel } from './SoftwarePanel';
 import { useStore, useT, useTn } from '../store';
 import { ACCENTS } from '../theme';
 import { LANGUAGES } from '../i18n';
+import {Equalizer} from './Equalizer';
 import { Card, Dropdown, NavRow, Segmented, Select, Toggle } from './ui';
 import { BackupSettings, NotificationSettings } from './SettingsDialogs';
 
@@ -20,9 +21,9 @@ export const AppSettings = () => {
   const [cliPath, setCliPath] = useState('');
   const toast = useStore((st) => st.toast);
   useEffect(() => { void window.sword.buildInfo().then((b) => setCliPath(b.cliPath)); }, []);
-  const [tab, setTab] = useState<'general' | 'software' | 'updates' | 'about'>('general');
+  const [tab, setTab] = useState<'general' | 'audio' | 'software' | 'updates' | 'about'>('general');
   useEffect(() => {
-    const h = (e: Event): void => setTab((e as CustomEvent<'general' | 'software' | 'updates' | 'about'>).detail);
+    const h = (e: Event): void => setTab((e as CustomEvent<'general' | 'audio' | 'software' | 'updates' | 'about'>).detail);
     const d = (e: Event): void => setDialog((e as CustomEvent<'notifications' | 'backup' | null>).detail);
     window.addEventListener('aula:settings-tab', h);
     window.addEventListener('aula:settings-dialog', d);
@@ -31,11 +32,11 @@ export const AppSettings = () => {
 
   return (
     <div className="p-6 flex flex-col gap-5 max-w-3xl fade-in">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap gap-3 items-center justify-between">
         <h1 className="h1">{tab === 'about' ? t('about') : tab === 'updates' ? t('updates') : tab === 'software' ? t('softwareControl') : t('settings')}</h1>
-        <Segmented value={tab} onChange={setTab} options={[{ value: 'general', label: t('general') }, { value: 'software', label: t('softwareControl') }, { value: 'updates', label: t('updates') }, { value: 'about', label: t('about') }]} />
+        <Segmented value={tab} onChange={setTab} options={[{ value: 'general', label: t('general') }, { value:'audio',label:prefs.language==='ru'?'Звук':'Audio' }, { value: 'software', label: t('softwareControl') }, { value: 'updates', label: t('updates') }, { value: 'about', label: t('about') }]} />
       </div>
-      {tab === 'about' ? <About /> : tab === 'updates' ? <UpdatesPanel /> : tab === 'software' ? <SoftwarePanel /> : <>
+      {tab==='audio'? <Equalizer ru={prefs.language==='ru'}/> : tab === 'about' ? <About /> : tab === 'updates' ? <UpdatesPanel /> : tab === 'software' ? <SoftwarePanel /> : <>
       <Card title={t('general')}>
         <div className="py-2 flex items-center justify-between">
           <span className="text-sm">{t('language')}</span>

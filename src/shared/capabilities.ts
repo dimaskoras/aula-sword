@@ -44,5 +44,9 @@ export function nativeCapabilities(model:DeviceModel) {
   if(f.macros) result.macros=status;
   if(f.screen) result.screen=status;
   if(f.battery) result.battery=status;
+  if(model.protocol==='aula04'){
+    if(f.lighting) result.rgb='experimental';
+    if(f.perkey) result.perKeyRgb='experimental';
+  }
   return result;
 }

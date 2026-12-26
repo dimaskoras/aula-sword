@@ -257,7 +257,7 @@ export const useStore = create<State>((set, get) => ({
 
   toast(text, kind = 'info') {
     const id = ++toastId;
-    set((s) => ({ toasts: [...s.toasts, { id, text, kind }] }));
+    set((s) => ({ toasts: [...s.toasts.filter(t=>t.text!==text || t.kind!==kind).slice(-2), { id, text, kind }] }));
     setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), kind === 'error' ? 6000 : 3000);
   },
 
@@ -272,7 +272,8 @@ export const useStore = create<State>((set, get) => ({
     try {
       return (await window.sword.call(dev.key, method, ...args)) as T;
     } catch (e) {
-      get().toast(friendlyError(get().t, (e as Error).message), 'error');
+      const message=String(e);
+      get().toast(message.includes('UNKNOWN:') ? (get().prefs.language==='ru'?'Не удалось подтвердить восстановление. Проверьте устройство и резервную копию.':'Recovery unconfirmed. Check the device and backup.') : friendlyError(get().t, message), 'error');
       throw e;
     } finally {
       get().setBusy(key, false);

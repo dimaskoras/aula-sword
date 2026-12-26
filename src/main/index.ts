@@ -205,8 +205,10 @@ function createWindow(): void {
   const target = new BrowserWindow({
     width: 1360,
     height: 780,
-    resizable: false,
-    maximizable: false,
+    minWidth: 960,
+    minHeight: 620,
+    resizable: true,
+    maximizable: true,
     fullscreenable: false,
     show: false,
     frame: false,

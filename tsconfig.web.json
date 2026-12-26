@@ -14,5 +14,5 @@
     "baseUrl": ".",
     "paths": { "@shared/*": ["src/shared/*"], "@/*": ["src/renderer/src/*"] }
   },
-  "include": ["tests/studio.test.ts", "tests/gear-ui.test.ts", "tests/glass.test.ts", "src/renderer/src/**/*", "src/shared/**/*", "src/preload/*.d.ts"]
+  "include": ["tests/studio.test.ts", "tests/gear-ui.test.ts", "tests/glass.test.ts", "tests/equalizer130.test.ts", "src/renderer/src/**/*", "src/shared/**/*", "src/preload/*.d.ts"]
 }

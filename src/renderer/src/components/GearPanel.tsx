@@ -1,3 +1,4 @@
+import {Equalizer} from './Equalizer';
 import {ProfileRules,useGearRule} from './ProfileRules';
 import { GlassRail } from './Glass';
 import { HardwarePanel, Support } from './HardwarePanel';
@@ -410,7 +411,7 @@ export function GearPanel({ d }: { d: Gear }) {
             ),
         )}
       </GlassRail>
-      <article className="flex flex-col gap-4 min-w-0 mb-4">
+      <article key={tab} className="motion-pane flex flex-col gap-4 min-w-0 mb-4">
         {tab==='overview' && <ProfileRules device={d.id} profiles={profiles} active={preset}/>}
         {tab==='overview' && <Support caps={caps} ru={ru}/>}
         {tab === 'overview' && (
@@ -480,7 +481,7 @@ export function GearPanel({ d }: { d: Gear }) {
               <Card title={t('Профиль','Profile')}><p className="text-sm text-muted mb-3">{activeProfile.name}</p><button className="btn" onClick={saveDraft}>{t('Сохранить профиль на ПК','Save profile locally')}</button></Card>
             </div>}
             {tab === 'device' && <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-              <Card title={t('Имя устройства','Device name')}><input className="input w-full" value={nickname} placeholder={d.name} maxLength={24} onChange={e=>{setNickname(e.target.value);localStorage.setItem(storage+'nickname',e.target.value);window.dispatchEvent(new Event('gear:rescan'));}}/></Card>
+              <Card title={t('Имя устройства','Device name')}><input className="input w-full" aria-label={t('Имя устройства','Device name')} value={nickname} placeholder={d.name} maxLength={24} onChange={e=>{setNickname(e.target.value);localStorage.setItem(storage+'nickname',e.target.value);window.dispatchEvent(new Event('gear:rescan'));}}/></Card>
               <Card title={t('Сброс настроек','Reset settings')}><p className="text-sm text-muted mb-3">{t('Сброс локального профиля.','Reset local profile.')}</p><button className="btn" onClick={()=>{if(window.confirm(t('Сбросить профиль?','Reset profile?'))){localStorage.removeItem(storage+preset);load(preset);}}}><RotateCcw size={14}/>{t('Сбросить','Reset')}</button></Card>
               <Card title={t('Сброс к заводским','Factory reset')}><p className="text-sm text-muted mb-3">{reason}</p><button className="btn" disabled><AlertTriangle size={14}/>{t('Сброс к заводским','Factory reset')}</button></Card>
               <Card title={t('Удалить устройство','Remove device')}><p className="text-sm text-muted mb-3">{t('Отключите устройство, чтобы убрать его из списка.','Disconnect the device to remove it from the list.')}</p><button className="btn" disabled><Trash2 size={14}/>{t('Удалить устройство','Remove device')}</button></Card>
@@ -616,6 +617,7 @@ export function GearPanel({ d }: { d: Gear }) {
                 )}
               </>
             )}
+            {tab==='sound' && soundTab==='eq' && <Equalizer ru={ru} device={d.id} initial={gains} onGains={next=>{adjust(next);setLocalDirty(true)}}/>}
             {tab === 'sound' && soundTab === 'eq' && (
               <section>
                 <h2 className="h2 mb-4">
@@ -624,29 +626,11 @@ export function GearPanel({ d }: { d: Gear }) {
                 {!(d.driver === 'hc' && nativeEq(d.pid)) && (
                   <p className="text-sm text-muted mt-2">
                     {t(
-                      'Для обработки звука нужен Equalizer APO. Выберите гарнитуру в Configurator и подключите сохранённый файл через Include в Configuration Editor.',
-                      'Requires Equalizer APO. Select the headset in Configurator and include the saved file in Configuration Editor.',
+                      'Для системного эквалайзера нужен Equalizer APO. Выберите гарнитуру в Configurator и подключите сохранённый файл через Include в Configuration Editor.',
+                      'System-wide processing requires Equalizer APO. Select the headset in Configurator and include the saved file in Configuration Editor.',
                     )}
                   </p>
                 )}
-                <div className="grid gap-3 grid-cols-2 lg:grid-cols-5 my-4">
-                  {bands.map((hz, i) => (
-                    <label key={hz} className="text-sm tabular-nums">
-                      {hz >= 1000 ? hz / 1000 + 'k' : hz} Hz · {gains[i]} dB
-                      <input
-                        className="block w-full mt-2"
-                        type="range"
-                        min="-6"
-                        max="6"
-                        value={gains[i]}
-                        onChange={(e) => {
-                          adjust(gains.map((v, j) => (j === i ? +e.target.value : v)));
-                          setLocalDirty(true);
-                        }}
-                      />
-                    </label>
-                  ))}
-                </div>
                 <div className="flex gap-2 flex-wrap">
                   {(d.driver === 'hc' && nativeEq(d.pid)) &&
                     button(t('Применить на гарнитуре', 'Apply to headset'), { type: 'eq', gains }, true)}
@@ -682,7 +666,7 @@ export function GearPanel({ d }: { d: Gear }) {
           />
         )}
         <div role="status" className="text-sm mt-2">
-          {busy ? t('Выполняется…', 'Working…') : msg}
+          {busy ? <span className="working">{t('Выполняется…', 'Working…')}</span> : msg}
         </div>
       </article>
     </div>

@@ -92,7 +92,7 @@ export const DevicePage = () => {
           <button key={x.id} className="tab" aria-pressed={tab === x.id} onClick={() => setTab(x.id)}>{x.icon}{x.label}</button>
         ))}
       </GlassRail>
-      <div key={tab} className="fade-in">
+      <div key={tab} className="motion-pane">
         {tab === 'overview' && <Overview modelId={modelId} />}
         {tab === 'lighting' && <LightingPanel modelId={modelId} />}
         {tab === 'keys' && <KeysPanel modelId={modelId} />}
