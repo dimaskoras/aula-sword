@@ -117,7 +117,7 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
   const animPreview = useAnimationPreview(modelId, liveCapable(model) ? anim : undefined);
   if (!kb) return null;
   const perKey = kb.lighting.mode === USER_LIGHT_MODE;
-  const caps = perKey ? CAP.BRIGHTNESS : cur?.caps ?? 0;
+  const caps = perKey ? (modelId === 'f75' ? 0 : CAP.BRIGHTNESS) : cur?.caps ?? 0;
   const animating = !!anim?.enabled && device?.link === 'usb' && liveCapable(model);
   const showLive = !!liveColors && device?.link === 'usb' && (!perKey || animating);
 
@@ -150,11 +150,8 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
                   if(file.music?.enabled) state.setMusic(modelId,{...file.music,enabled:false});
                   setL({mode:m.mode});
                 }}
-                className="rounded-full px-3 py-1.5 text-[13px] transition-colors flex items-center gap-1.5 whitespace-nowrap"
-                style={{
-                  background: kb.lighting.mode === m.mode ? 'color-mix(in srgb, var(--color-accent) 22%, var(--color-panel-2))' : 'var(--color-bg-2)',
-                  border: `1px solid ${kb.lighting.mode === m.mode ? 'var(--color-accent)' : 'var(--color-line)'}`,
-                }}
+                className="glass-option rounded-full px-3 py-1.5 text-[13px] flex items-center gap-1.5 whitespace-nowrap"
+                aria-pressed={kb.lighting.mode === m.mode}
               >
                 {m.mode === USER_LIGHT_MODE ? <Paintbrush size={13} /> : null}
                 {tn(m.name)}

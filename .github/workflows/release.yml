@@ -39,7 +39,7 @@ jobs:
           $sha = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $exe -Algorithm SHA512).Hash))
           $manifest = Get-Content release/latest.yml -Raw
           if (!$manifest.Contains($sha) -or !$manifest.Contains("version: $v") -or !$manifest.Contains((Split-Path $exe -Leaf))) { throw 'Invalid latest.yml' }
-          if ($v -ne '1.2.0') {
+          if ($v -notin @('1.2.0', '1.2.1')) {
             gh release create "v$v" $exe "$exe.blockmap" release/latest.yml --target "$env:GITHUB_SHA" --title "Swordry $v" --generate-notes --latest
             exit $LASTEXITCODE
           }

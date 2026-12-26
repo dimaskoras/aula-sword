@@ -25,6 +25,16 @@ const lighten = (hex: string, amt = 0.22): string => {
   return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
 };
 
+// Choose ink against the actual accent, including custom and Windows colours.
+export function accentInk(hex: string): string {
+  const rgb = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [rgb >> 16, (rgb >> 8) & 255, rgb & 255].map(v => {
+    const c = v / 255;
+    return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+  });
+  return .2126 * r + .7152 * g + .0722 * b > .179 ? '#050a10' : '#fff';
+}
+
 export function applyTheme(p: AppPrefs): void {
   const root = document.documentElement;
   const resolve = (): void => {
@@ -38,5 +48,6 @@ export function applyTheme(p: AppPrefs): void {
   const r = rgb >> 16, g = (rgb >> 8) & 255, b = rgb & 255;
   const hex = r > g && g > b && r - b > 28 ? '#60CDFF' : preferred;
   root.style.setProperty('--color-accent', hex);
+  root.style.setProperty('--accent-ink', accentInk(hex));
   root.style.setProperty('--color-accent-2', lighten(hex));
 }

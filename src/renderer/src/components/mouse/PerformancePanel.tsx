@@ -26,7 +26,7 @@ export const PerformancePanel = ({ modelId }: { modelId: string }) => {
           {(model.pollingRates ?? []).map((r) => {
             const enabled = rates.includes(r);
             return (
-              <button key={r} disabled={!enabled} onClick={() => set((mp) => { mp.polling = r; })} className="rounded-xl py-3 font-mono text-sm transition-all disabled:opacity-35" style={{ background: m.polling === r ? 'var(--color-accent)' : 'var(--color-bg-2)', color: m.polling === r ? '#fff' : undefined, border: `1px solid ${m.polling === r ? 'transparent' : 'var(--color-line)'}` }}>
+              <button key={r} disabled={!enabled} onClick={() => set((mp) => { mp.polling = r; })} className="glass-option rounded-xl py-3 font-mono text-sm disabled:opacity-35" aria-pressed={m.polling === r}>
                 {r >= 1000 ? `${r / 1000}K` : r} Hz
               </button>
             );

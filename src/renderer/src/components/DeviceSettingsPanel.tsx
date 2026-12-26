@@ -26,7 +26,7 @@ export const DeviceSettingsPanel = ({ modelId }: { modelId: string }) => {
               const sel = (variant ?? model.variants![0].id) === v.id;
               return (
                 <button key={v.id} onClick={() => setVariant(modelId, v.id)} className="flex flex-col items-center gap-2">
-                  <div className="h-24 w-24 rounded-2xl overflow-hidden transition-all p-2" style={{ boxShadow: sel ? '0 0 0 2px var(--color-accent)' : '0 0 0 1px var(--color-line)', background: 'var(--color-bg-2)' }}>
+                  <div className="h-24 w-24 rounded-2xl overflow-hidden transition-shadow p-2" style={{ boxShadow: sel ? '0 0 0 2px var(--color-accent)' : '0 0 0 1px var(--color-line)', background: 'var(--color-bg-2)' }}>
                     <img src={imageFor(v.image)} alt="" className="h-full w-full object-contain" draggable={false} />
                   </div>
                   <span className="text-xs" style={{ color: sel ? 'var(--color-accent-2)' : 'var(--color-muted)' }}>{tn(v.name)}</span>
@@ -37,7 +37,7 @@ export const DeviceSettingsPanel = ({ modelId }: { modelId: string }) => {
         </Card>
       )}
       <Card title={t('nickname')}>
-        <input className="input w-full" placeholder={model.name} value={nickname} maxLength={24} onChange={(e) => setNickname(modelId, e.target.value)} />
+        <input className="input w-full" aria-label={t('nickname')} placeholder={model.name} value={nickname} maxLength={24} onChange={(e) => setNickname(modelId, e.target.value)} />
         <div className="text-xs text-muted mt-2">{t('nicknameHint')}</div>
       </Card>
       {model.kind === 'keyboard' && (

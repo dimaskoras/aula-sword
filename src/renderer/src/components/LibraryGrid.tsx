@@ -52,7 +52,7 @@ export const LibraryGrid = ({ selectedId, onPick, disabled, bare }: { selectedId
   const body = (
     <>
       {items && !items.length && (
-        <button className="w-full rounded-xl py-8 text-sm text-muted flex flex-col items-center gap-2" style={{ border: '1px dashed var(--color-line)' }} disabled={disabled} onClick={() => void add()}>
+        <button className="glass-option w-full rounded-xl py-8 text-sm text-muted flex flex-col items-center gap-2" style={{ border: '1px dashed var(--color-line)' }} disabled={disabled} onClick={() => void add()}>
           <ImagePlus size={22} />{t('libraryEmpty')}
         </button>
       )}
@@ -61,7 +61,7 @@ export const LibraryGrid = ({ selectedId, onPick, disabled, bare }: { selectedId
           {items.map((it) => (
             <div key={it.id} className="group relative" onMouseEnter={() => void enter(it)} onMouseLeave={() => leave(it)}>
               <button
-                className="w-full aspect-square rounded-xl overflow-hidden flex items-center justify-center transition-all"
+                className="w-full aspect-square rounded-xl overflow-hidden flex items-center justify-center transition-colors"
                 style={{ background: '#000', border: `2px solid ${it.id === selectedId ? 'var(--color-accent)' : 'var(--color-line)'}` }}
                 disabled={disabled}
                 title={it.name}
@@ -73,7 +73,7 @@ export const LibraryGrid = ({ selectedId, onPick, disabled, bare }: { selectedId
               </button>
               {it.frames > 1 && <span className="absolute left-1.5 bottom-1.5 chip text-[10px] px-1.5 py-0" style={{ background: 'color-mix(in srgb, #000 70%, transparent)' }}>GIF · {it.frames}</span>}
               <button
-                className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full items-center justify-center hidden group-hover:flex"
+                className="glass-option absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full items-center justify-center hidden group-hover:flex"
                 style={{ background: 'var(--color-panel-2)', border: '1px solid var(--color-line)' }}
                 title={t('libraryRemove')}
                 disabled={disabled}

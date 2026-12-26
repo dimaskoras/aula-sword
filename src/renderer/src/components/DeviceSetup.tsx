@@ -89,7 +89,7 @@ export const DeviceSetup = ({ modelId }: { modelId: string }) => {
                     <div className="flex gap-2">
                       {model.variants.map((v) => (
                         <button key={v.id} onClick={() => s.setVariant(modelId, v.id)} className="flex flex-col items-center gap-1">
-                          <span className="h-9 w-9 rounded-full border-2 transition-all" style={{ background: v.swatch, borderColor: variant === v.id ? 'var(--color-accent)' : 'var(--color-line-2)', boxShadow: variant === v.id ? '0 0 0 3px color-mix(in srgb, var(--color-accent) 30%, transparent)' : undefined }} />
+                          <span className="h-9 w-9 rounded-full border-2 transition-colors" style={{ background: v.swatch, borderColor: variant === v.id ? 'var(--color-accent)' : 'var(--color-line-2)', boxShadow: variant === v.id ? '0 0 0 3px color-mix(in srgb, var(--color-accent) 30%, transparent)' : undefined }} />
                           <span className="text-[11px] text-muted">{tn(v.name)}</span>
                         </button>
                       ))}
@@ -124,7 +124,7 @@ export const DeviceSetup = ({ modelId }: { modelId: string }) => {
                 )}
                 <div className="flex flex-col gap-2 mt-2">
                   {(['keep', 'recommended'] as const).map((c) => (
-                    <button key={c} onClick={() => setChoice(c)} className="text-left rounded-xl p-3 transition-all" style={{ border: `1px solid ${choice === c ? 'var(--color-accent)' : 'var(--color-line)'}`, background: choice === c ? 'color-mix(in srgb, var(--color-accent) 10%, transparent)' : 'var(--color-bg-2)' }}>
+                    <button key={c} onClick={() => setChoice(c)} className="glass-option text-left rounded-xl p-3" aria-pressed={choice === c} style={{ border: `1px solid ${choice === c ? 'var(--color-accent)' : 'var(--color-line)'}`, background: choice === c ? 'color-mix(in srgb, var(--color-accent) 10%, transparent)' : 'var(--color-bg-2)' }}>
                       <div className="text-sm font-medium flex items-center gap-2">{choice === c && <Check size={14} className="text-accent-2" />}{c === 'keep' ? t('setupKeep') : t('setupRecommended')}</div>
                       <div className="text-xs text-muted mt-0.5">{c === 'keep' ? t('setupKeepHint') : t('setupRecommendedHint')}</div>
                     </button>

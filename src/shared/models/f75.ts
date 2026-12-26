@@ -24,7 +24,7 @@ export const F75: DeviceModel = {
     { label: 'Switches', value: 'Hot-swappable 3/5-pin' },
     { label: 'Lighting', value: 'RGB · 18 effects' },
   ],
-  features: { lighting: true, keymap: true, fnLayer: true, macros: true, settings: true },
+  features: { lighting: true, perkey: true, keymap: true, fnLayer: true, macros: true, settings: true },
   layout: F75_KEYS,
   lightRange: { brightness: 9, speed: 4 },
   // mode = UI index, hw = value written to the firmware (from the vendor KB.ini LedOpt table).

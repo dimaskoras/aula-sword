@@ -9,6 +9,7 @@ export const KbSettingsPanel = ({ modelId }: { modelId: string }) => {
   const profile = useStore((s) => activeProfile(s, modelId));
   const update = useStore((s) => s.updateProfile);
   const call = useStore((s) => s.call);
+  const ru = useStore((s) => s.prefs.language === 'ru');
   const dev = useStore((s) => s.deviceFor(modelId));
   const blackout = useStore((s) => s.settings[modelId]?.displayBlackout !== false);
   const setBlackout = useStore((s) => s.setDisplayBlackout);
@@ -34,7 +35,15 @@ export const KbSettingsPanel = ({ modelId }: { modelId: string }) => {
       {model.features.clock && (
         <Card title={t('syncClock')}>
           <p className="text-sm text-muted mb-3">{new Date().toLocaleString()}</p>
-          <button className="btn" disabled={!dev} onClick={() => void call(modelId, 'syncTime', 1)}>{t('syncClock')}</button>
+          {modelId === 'l99' && <p className="text-sm text-muted mb-3">{ru
+            ? 'Синхронизация может очистить показания системы и погоды на экране.'
+            : 'Syncing can clear system and weather readings on the keyboard screen.'}</p>}
+          <button className="btn" disabled={!dev} onClick={() => {
+            void call<'ack-only'>(modelId, 'syncTime', 1).then(result => {
+              if (result === 'ack-only') useStore.getState().toast(
+                ru ? 'Клавиатура приняла команду. Сверьте время на экране.' : 'Keyboard acknowledged the command. Check the time on its screen.', 'ok');
+            }).catch(() => undefined);
+          }}>{t('syncClock')}</button>
         </Card>
       )}
     </div>

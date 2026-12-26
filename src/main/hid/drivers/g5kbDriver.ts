@@ -2,9 +2,8 @@
 import type { Device } from 'node-hid';
 import type { DeviceModel, DeviceStatus, KeyAction, KeyDef, LightingState, Link, Macro } from '@shared/types';
 import * as P from '@shared/protocols/g5kb';
-import { transaction } from '../transaction';
-import { F75_EXTRA } from '@shared/models/f75.layout';
-import { HidPort, hex, sleep } from '../transport';
+import { hardwareTransaction, type HardwareBlock } from '../transaction';
+import { HidPort, hex, pathIface, sleep } from '../transport';
 import type { Driver, DriverContext } from './types';
 
 type Effects = { mode: number; hw: number }[];
@@ -12,7 +11,8 @@ type Effects = { mode: number; hw: number }[];
 export class G5kbDriver implements Driver {
   readonly key: string;
   readonly link: Link = 'usb';
-  private macros: Macro[] = [];
+  private writesBlocked = false;
+  private readonly edits = new Map<number, Map<number, { before: Uint8Array; after: Uint8Array }>>();
   private password = '';
 
   private constructor(readonly model: DeviceModel, private port: HidPort, private ctx: DriverContext) {
@@ -26,8 +26,8 @@ export class G5kbDriver implements Driver {
 
   static async attach(model: DeviceModel, devices: Device[], ctx: DriverContext): Promise<G5kbDriver | null> {
     const cands = devices
-      .filter((d) => model.usb.some((u) => u.vendorId === d.vendorId && u.productId === d.productId))
-      .sort((a, b) => ((a.usagePage ?? 0) === 0xff00 ? 0 : 1) - ((b.usagePage ?? 0) === 0xff00 ? 0 : 1));
+      .filter((d) => pathIface(d) === 1 && model.usb.some((u) =>
+        u.vendorId === d.vendorId && u.productId === d.productId && u.usagePage === d.usagePage));
     for (const d of cands) {
       let port: HidPort | null = null;
       try {
@@ -53,46 +53,49 @@ export class G5kbDriver implements Driver {
 
   async call(method: string, args: unknown[]): Promise<unknown> {
     const fn = (this as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[method];
-    if (typeof fn !== 'function' || ['call', 'close', 'read', 'write'].includes(method)) throw new Error(`Unknown method ${method}`);
+    if (typeof fn !== 'function' || ![
+      'status', 'setLighting', 'readLighting', 'readSettings', 'setSettings', 'setUserLight',
+      'setMacros', 'setKeymap', 'resetBindings', 'resetKeyboard', 'factoryReset',
+    ].includes(method)) throw new Error(`Unknown method ${method}`);
     return fn.apply(this, args);
   }
 
   async close(): Promise<void> { await this.port.close(); }
 
   // ---- transport ----
-  private async set(p: Uint8Array): Promise<void> {
-    this.ctx.log('→', hex(p, 24));
-    await sleep(20);
-    for (let tries = 0; ; tries++) {
-      try { await this.port.sendFeatureRaw(p); return; } catch (e) { if (tries >= 2) throw e; await sleep(70); }
-    }
+  private block(cmd: number, sub: number, before: Uint8Array, after: Uint8Array): HardwareBlock {
+    return {
+      before, after,
+      read: cmd === P.CMD.MATRIX ? () => this.matrix(sub) : () => this.read(cmd, sub, before.length),
+      write: async (data) => {
+        for (const packet of P.writePackets(cmd, sub, data)) {
+          await this.port.sendFeatureRaw(packet);
+          await sleep(400); // firmware settles before accepting the next request
+        }
+      },
+    };
   }
 
-  private async write(cmd: number, sub: number, data: Uint8Array): Promise<void> {
-    if (cmd === P.CMD.RESET) throw Error('Reset lacks a restorable snapshot');
-    const read = () => this.read(cmd, sub, data.length);
-    await transaction(this.model.id + '-' + cmd + '-' + sub, await read(), data, read, async block => {
-      for (const p of P.writePackets(cmd, sub, block)) {
-        await sleep(20);
-        await this.port.sendFeatureRaw(p);
-      }
-    });
+  private async commit(label: string, pages: HardwareBlock[]): Promise<void> {
+    if (this.writesBlocked) throw Error('UNKNOWN: reconnect and inspect the hardware backup before writing again');
+    try {
+      await hardwareTransaction('f75-' + label, pages);
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('UNKNOWN:')) this.writesBlocked = true;
+      throw error;
+    }
   }
 
   private async read(cmd: number, sub: number, size: number): Promise<Uint8Array> {
-    const total = Math.max(1, Math.ceil(size / P.CHUNK));
-    const buf = new Uint8Array(size);
-    for (let i = 0; i < total; i++) {
-      const n = Math.min(P.CHUNK, size - i * P.CHUNK);
-      await this.set(P.header(cmd | P.READ, sub, total, i, n));
-      await sleep(20);
-      const r = new Uint8Array(await this.port.getFeature(P.REPORT_ID, P.REPORT_SIZE));
-      this.ctx.log('←', hex(r, 24));
-      if (r[1] !== (cmd | P.READ)) throw new Error(`device answered 0x${r[1].toString(16)}, expected 0x${(cmd | P.READ).toString(16)}`);
-      if (r.length < 8 + n) throw Error('Truncated response');
-      buf.set(r.subarray(8, 8 + n), i * P.CHUNK);
+    const request = P.header(cmd | P.READ, sub, 1, 0, size);
+    await this.port.sendFeatureRaw(request);
+    await sleep(20);
+    const reply = await this.port.getFeature(P.REPORT_ID, P.REPORT_SIZE);
+    if ((reply.length !== 8 + size && reply.length !== P.REPORT_SIZE)
+      || !reply.subarray(0, 8).equals(Buffer.from(request.subarray(0, 8)))) {
+      throw Error('Unexpected F75 feature response');
     }
-    return buf;
+    return Uint8Array.from(reply.subarray(8, 8 + size));
   }
 
   private async ledPage(): Promise<Uint8Array> {
@@ -104,14 +107,17 @@ export class G5kbDriver implements Driver {
   // ---- public API ----
   setLighting(l: LightingState): Promise<void> {
     return this.port.exclusive(async () => {
-      const { page, slot } = P.patchLed(await this.ledPage(), this.effects, l);
-      await this.write(P.CMD.LED, 0, page);
+      const before = await this.ledPage();
+      const { page, slot } = P.patchLed(before, this.effects, l);
+      const pages = [];
       const caps = this.model.lightModes?.[slot]?.caps ?? 0;
       if (caps & 0x20 && !l.colorful) {
         const tab = await this.read(P.CMD.RGB_TAB, 0, P.RGB_TAB_SIZE);
         if (!P.checkSignature(tab, 0x1fa)) throw new Error('Unexpected colour table from keyboard (signature mismatch)');
-        await this.write(P.CMD.RGB_TAB, 0, P.patchRgbTab(tab, slot, l.color));
+        pages.push(this.block(P.CMD.RGB_TAB, 0, tab, P.patchRgbTab(tab, slot, l.color)));
       }
+      pages.push(this.block(P.CMD.LED, 0, before, page));
+      await this.commit(pages.length === 2 ? 'palette-config' : 'lighting-config', pages);
     });
   }
 
@@ -132,40 +138,100 @@ export class G5kbDriver implements Driver {
 
   setSettings(s: Record<string, number>): Promise<void> {
     return this.port.exclusive(async () => {
-      const page = Uint8Array.from(await this.ledPage());
+      const before = await this.ledPage();
+      const page = Uint8Array.from(before);
       if (s.debounce != null) page[3] = s.debounce;
       if (s.sleep != null) page[0x18] = s.sleep;
-      await this.write(P.CMD.LED, 0, page);
+      await this.commit('settings', [this.block(P.CMD.LED, 0, before, page)]);
     });
   }
 
-  /** Macros live inside the matrix write on this firmware; keep them for the next keymap write. */
-  async setMacros(macros: Macro[]): Promise<void> { this.macros = macros; }
+  setUserLight(colors: Record<number, [number, number, number]>, _brightness?: number): Promise<void> {
+    return this.port.exclusive(async () => {
+      await this.matrix(0); // confirm the ANSI layout before using its LED indices
+      const palette = await this.read(P.CMD.COLOR_GROUP, 0, P.PER_KEY_SIZE);
+      const config = await this.ledPage();
+      const next = P.patchPerKey(palette, this.keys, colors);
+      const active = Uint8Array.from(config);
+      // Effect 32 displays the stored custom table on the wired F75.
+      active[10] = 32;
+      await this.commit('per-key', [
+        this.block(P.CMD.COLOR_GROUP, 0, palette, next),
+        this.block(P.CMD.LED, 0, config, active),
+      ]);
+    });
+  }
+
+  // Profile macros are local until the capacity and complete wired pool read are established.
+  async setMacros(_macros: Macro[]): Promise<'local-only'> { return 'local-only'; }
+
+  private async matrix(layer: number): Promise<Uint8Array> {
+    if (this.password !== '03 00 00 00 00 cd') throw Error('NOT_SUPPORTED: F75 ANSI identity required');
+    const page = await this.read(P.CMD.MATRIX, layer, P.CHUNK);
+    if (!P.checkSignature(page, 510) || (layer === 0 && (
+      !Buffer.from(page.subarray(53 * 4, 54 * 4)).equals(Buffer.of(13, 0, 0, 0))
+      || !Buffer.from(page.subarray(59 * 4, 60 * 4)).equals(Buffer.of(0, 16, 0, 0))
+    ))) throw Error('F75 ANSI matrix signature or control records do not match');
+    return page;
+  }
 
   setKeymap(layer: 'base' | 'fn', actions: Record<number, KeyAction>): Promise<void> {
     return this.port.exclusive(async () => {
-      const used = [...new Set(Object.values(actions).filter((a) => a?.type === 'macro').map((a) => (a as { index: number }).index))];
-      const ids = new Map(used.map((idx, i) => [idx, i]));
-      await this.write(P.CMD.MATRIX, layer === 'fn' ? 1 : 0, P.matrixBlock(this.keys, actions, ids, 128, F75_EXTRA));
-      if (used.length) await this.write(P.CMD.MACRO, 0, P.macroBlock(this.macros, used));
+      if (layer !== 'base' && layer !== 'fn') throw Error('Invalid keymap layer');
+      const index = layer === 'fn' ? 1 : 0;
+      if (index === 1) await this.matrix(0);
+      const before = await this.matrix(index);
+      const after = Uint8Array.from(before);
+      const previous = this.edits.get(index) ?? new Map();
+      const next = new Map(previous);
+      for (const key of this.keys) {
+        const action = actions[key.code];
+        const edit = previous.get(key.idx);
+        if ((!action || action.type === 'default') && !edit) continue;
+        const at = key.idx * 4;
+        const current = before.slice(at, at + 4);
+        if (edit && !Buffer.from(current).equals(edit.after)) throw Error('F75 binding changed outside Swordry');
+        const original = edit?.before ?? current;
+        if (!action || action.type === 'default') {
+          after.set(original, at);
+          next.delete(key.idx);
+        } else {
+          const encoded = P.encodeF75Binding(key, action);
+          after.set(encoded, at);
+          if (Buffer.from(encoded).equals(original)) next.delete(key.idx);
+          else next.set(key.idx, { before: original, after: encoded });
+        }
+      }
+      await this.commit(layer, [this.block(P.CMD.MATRIX, index, before, after)]);
+      this.edits.set(index, next);
     });
   }
 
-  async resetBindings(): Promise<'verified'> {
-    await this.setMacros([]);
-    for (const layer of ['base', 'fn'] as const) {
-      if(layer==='fn'&&!this.model.features.fnLayer) continue;
-      await this.setKeymap(layer,{});
-      const expected=P.matrixBlock(this.keys,{},new Map(),128,F75_EXTRA);
-      const actual=await this.port.exclusive(()=>this.read(P.CMD.MATRIX, layer==='fn'?1:0,expected.length));
-      if(!Buffer.from(actual).equals(Buffer.from(expected)))throw new Error('Keymap read-back mismatch');
-    }
-    return 'verified';
+  resetBindings(): Promise<'verified'> {
+    return this.port.exclusive<'verified'>(async () => {
+      const pages: HardwareBlock[] = [];
+      await this.matrix(0);
+      for (const [layer, edits] of [...this.edits].sort(([a], [b]) => a - b)) {
+        if (!edits.size) continue;
+        const before = await this.matrix(layer);
+        const after = Uint8Array.from(before);
+        for (const [index, edit] of edits) {
+          const at = index * 4;
+          if (!Buffer.from(before.subarray(at, at + 4)).equals(edit.after)) {
+            throw Error('F75 binding changed outside Swordry');
+          }
+          after.set(edit.before, at);
+        }
+        pages.push(this.block(P.CMD.MATRIX, layer, before, after));
+      }
+      if (!pages.length) throw Error('NOT_SUPPORTED: no bindings changed during this connection');
+      const label = pages.length === 2 ? 'base-fn-restore' : this.edits.get(0)?.size ? 'base-restore' : 'fn-restore';
+      await this.commit(label, pages);
+      this.edits.clear();
+      return 'verified';
+    });
   }
 
-  /** Restores the factory configuration (the vendor's "reset keyboard"). */
-  resetKeyboard(): Promise<void> {
-    return this.port.exclusive(() => this.write(P.CMD.RESET, 0, Uint8Array.of(1)));
-  }
+  async resetKeyboard(): Promise<void> { throw Error('NOT_SUPPORTED: no complete F75 factory snapshot'); }
   factoryReset(): Promise<void> { return this.resetKeyboard(); }
 }

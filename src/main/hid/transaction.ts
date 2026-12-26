@@ -9,9 +9,11 @@ export async function backup(label: string, data: Uint8Array, root?: string) {
   await mkdir(dir, {recursive:true});
   const file = join(dir, Date.now() + '-' + randomUUID() + '.bin');
   const hash = checksum(data);
-  await writeFile(file, data, {flag:'wx'});
-  await writeFile(file + '.sha256', hash, {flag:'wx'});
-  if (checksum(await readFile(file)) !== hash) throw Error('Backup verification failed');
+  await writeFile(file, data, { flag: 'wx', flush: true, mode: 0o600 });
+  await writeFile(file + '.sha256', hash, { flag: 'wx', flush: true, mode: 0o600 });
+  if (checksum(await readFile(file)) !== hash || await readFile(file + '.sha256', 'utf8') !== hash) {
+    throw Error('Backup verification failed');
+  }
   return file;
 }
 
@@ -34,6 +36,51 @@ export async function transaction(label: string, before: Uint8Array, next: Uint8
         if (!old.equals(await read())) throw Error('Rollback mismatch');
       }
     } catch { throw Error('Rollback unconfirmed. Stop and restore the backup.'); }
+    throw error;
+  }
+}
+
+export interface HardwareBlock {
+  before: Uint8Array;
+  after: Uint8Array;
+  read: () => Promise<Uint8Array>;
+  write: (data: Uint8Array) => Promise<void>;
+}
+
+/** Caller holds the device lock. A backup contains the blocks in commit order. */
+export async function hardwareTransaction(label: string, blocks: HardwareBlock[], root?: string): Promise<void> {
+  const pages = blocks.map(block => ({ ...block, before: Buffer.from(block.before), after: Buffer.from(block.after) }));
+  if (pages.some(p => !p.before.length || p.before.length !== p.after.length)) throw Error('Invalid settings block');
+  if (pages.every(p => p.before.equals(p.after))) return;
+  const file = await backup(label, Buffer.concat(pages.map(p => p.before)), root);
+  for (const p of pages) {
+    if (!p.before.equals(await p.read())) throw Error('Device changed since backup');
+  }
+
+  const attempted: typeof pages = [];
+  try {
+    for (const p of pages) {
+      if (p.before.equals(p.after)) continue;
+      attempted.push(p);
+      await p.write(p.after);
+    }
+    for (const p of pages) {
+      if (!p.after.equals(await p.read())) throw Error('Read-back mismatch');
+    }
+  } catch (error) {
+    try {
+      // Reconcile every affected bank before rollback. Stop if the device cannot be read.
+      const current = [];
+      for (const p of pages) current.push({ p, bytes: await p.read() });
+      for (const { p, bytes } of current.reverse()) {
+        if (attempted.includes(p) && !p.before.equals(bytes)) await p.write(p.before);
+      }
+      for (const p of pages) {
+        if (!p.before.equals(await p.read())) throw Error('Rollback mismatch');
+      }
+    } catch {
+      throw Error(`UNKNOWN: hardware rollback unconfirmed. Backup: ${file}`);
+    }
     throw error;
   }
 }

@@ -1,3 +1,4 @@
+import { GlassRail } from './Glass';
 import { HardwarePanel, Support } from './HardwarePanel';
 import type { HardwareInfo } from '@shared/hardware';
 import { capabilities } from '@shared/capabilities';
@@ -377,7 +378,7 @@ export function GearPanel({ d }: { d: Gear }) {
           onClick={()=>void act({type:'experimental',enabled:!confirmed})}/>
         {t('Экспериментальная запись до закрытия страницы','Experimental writes until leaving this page')}
       </label>}
-      <nav className="flex items-center flex-wrap" style={{ borderBottom: '1px solid var(--color-line)' }}>
+      <GlassRail nav>
         {tabs.map(
           ([id, label, Icon, show, supported]) =>
             show && (
@@ -386,7 +387,6 @@ export function GearPanel({ d }: { d: Gear }) {
                 disabled={busy || !supported}
                 title={supported ? undefined : reason}
                 className={"tab " + (supported ? "" : "opacity-50")}
-                data-active={id === tab}
                 aria-pressed={id === tab}
                 onClick={() => navigate(id)}
               >
@@ -395,7 +395,7 @@ export function GearPanel({ d }: { d: Gear }) {
               </button>
             ),
         )}
-      </nav>
+      </GlassRail>
       <article className="flex flex-col gap-4 min-w-0 mb-4">
         {tab==='overview' && <Support caps={caps} ru={ru}/>}
         {tab === 'overview' && (

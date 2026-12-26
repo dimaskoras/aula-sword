@@ -40,7 +40,7 @@ export default function App() {
       setTimeout(() => {
         void useStore.getState().ensureSettings(d.modelId).then(() => pullFromDevice(d.modelId)).then(() => {
           // not store.call(): no toast if it fails
-          if (modelById(d.modelId)?.features.clock) return window.sword.call(d.key, 'syncTime', 1).catch(() => undefined);
+          if (d.modelId !== 'l99' && modelById(d.modelId)?.features.clock) return window.sword.call(d.key, 'syncTime', 1).catch(() => undefined);
         });
       }, 500);
     }

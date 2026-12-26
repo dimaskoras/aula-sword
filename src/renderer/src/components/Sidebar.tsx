@@ -29,12 +29,9 @@ export const Sidebar = ({gear=[]}:{gear?:Gear[]}) => {
     return (
       <button
         onClick={() => select(id)}
-        className="w-full flex items-center gap-3 rounded-2xl p-2.5 text-left transition-all"
-        style={{
-          background: active ? 'var(--color-panel-2)' : 'transparent',
-          boxShadow: active ? 'inset 0 0 0 1px var(--color-line-2)' : undefined,
-          opacity: online || bt ? 1 : 0.55,
-        }}
+        className="w-full flex items-center gap-3 rounded-2xl p-2.5 text-left"
+        aria-current={active ? 'page' : undefined}
+        style={{ opacity: online || bt ? 1 : 0.55 }}
       >
         <div className="h-12 w-12 rounded-xl overflow-hidden shrink-0 flex items-center justify-center">
           <img src={imageFor(img)} alt={name} className="h-full w-full object-contain" draggable={false} />
@@ -58,7 +55,7 @@ export const Sidebar = ({gear=[]}:{gear?:Gear[]}) => {
 
   return (
     <aside className="w-64 shrink-0 p-3 flex flex-col gap-2 overflow-y-auto" style={{ borderRight: '1px solid var(--color-line)' }}>
-      <button onClick={() => setPage('home')} className="w-full flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left font-medium transition-all" style={{ background: page === 'home' ? 'var(--color-panel-2)' : 'transparent', boxShadow: page === 'home' ? 'inset 0 0 0 1px var(--color-line-2)' : undefined }}>
+      <button onClick={() => setPage('home')} className="w-full flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left font-medium" aria-current={page === 'home' ? 'page' : undefined}>
         <HomeIcon size={16} />{t('home')}
       </button>
       <div className="label px-2 pt-3">{t('devices')}</div>
