@@ -45,8 +45,13 @@ export function HardwarePanel({info,send,enabled,ru}:{info?:HardwareInfo;send:(c
         {info?.slot!==undefined && info.slot!==255 && <span>LIGHTSPEED · {info.slot}</span>}
         {info?.battery!=null && <span>{t('Заряд','Battery')} · {info.battery}%</span>}
         {info?.profileCount!=null && <span>{t('Профили','Profiles')} · {info.profileCount}</span>}
+        {info?.profileMode && <span>{info.profileMode==='host'?t('Программный режим','Host mode'):t('Память устройства','Onboard mode')} {info.currentProfile && '· '+info.currentProfile}</span>}
+        {info?.profileStages && <span>DPI · {info.profileStages.join(' / ')}</span>}
+        {info?.macroSlots && <span>{t('Макросы','Macros')} · {info.macroSlots} / {info.macroBytes} B</span>}
         {info?.zones!=null && <span>RGB · {info.zones}</span>}
       </div>
+      {info?.protocol==='hidpp' && <p className="text-sm text-muted mt-3">{t('HID++ показывает доступные функции. Для записи макросов и выбора встроенного профиля нужен G HUB. Управление RGB доступно отдельно для совместимых моделей.','Use G HUB for macros and onboard profile selection. RGB control is separate on supported models.')}</p>}
+      {info?.macroSlots && <p className="text-sm text-muted mt-3">{t('Доступен размер памяти. Запись макросов требует проверки формата и восстановления буфера.','Capacity only. Macro writes require buffer format and recovery support.')}</p>}
       {info && <p className="mt-3 text-xs text-muted break-words">{info.features.join(' · ')}</p>}
       <p className="mt-3 text-sm text-muted">{t('Чтение по протоколу. Запись экспериментальная. Для неё включите переключатель над вкладками.','Protocol-based reads. Enable experimental writes above the tabs to edit.')}</p>
     </Card>

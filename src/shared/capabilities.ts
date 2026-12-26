@@ -24,6 +24,8 @@ export function capabilities(d:Gear, live?: HardwareInfo, direct=false) {
   if(live?.choices?.length && !result.dpi) result.dpi='experimental';
   if(live?.intervals?.length && !result.pollRate) result.pollRate='experimental';
   if(live?.controls?.length && !result.buttons) result.buttons='experimental';
+  if(live?.profileCount && !result.onboardMemory) result.onboardMemory='protocol-based';
+  if(live?.macroSlots) result.macros='protocol-based';
   if(live?.layers) {result.layers='protocol-based';result.keys=result.onboardMemory='experimental';}
   if(d.protocol==='hero68') result.perKeyRgb='experimental';
   if(live?.effects?.length) result.rgb=result.onboardMemory='experimental';

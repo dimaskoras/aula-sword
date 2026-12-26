@@ -42,6 +42,16 @@ export async function via(port: PacketPort, matrix:{rows:number;cols:number}, co
     });
     next.copy(page);
   }
-  return {protocol:'via',features:['VIA '+version],rows,cols,layers,layer,
+  let macros={};
+  if(command.op==='inspect') {
+    try {
+      const macroSlots=(await query([0x0c]))[1];
+      if(macroSlots) {
+        const macroBytes=(await query([0x0d])).readUInt16BE(1);
+        if(macroBytes>=macroSlots) macros={macroSlots,macroBytes};
+      }
+    } catch { /* Optional dynamic macros. Never request macro contents. */ }
+  }
+  return {protocol:'via',...macros,features:['VIA '+version],rows,cols,layers,layer,
     codes:Array.from({length:size/2},(_,i)=>page.readUInt16BE(2*i))};
 }

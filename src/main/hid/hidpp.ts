@@ -1,4 +1,5 @@
 import { features, validInt, type HardwareCommand, type HardwareInfo } from '../../shared/hardware';
+import { checkSector } from './hero';
 import { Exchange, transaction, type PacketPort } from './transaction';
 
 const word = (v:number) => [v >>> 8, v & 255];
@@ -46,6 +47,26 @@ export async function receiverName(port:PacketPort,slot:number) {
   if (!name || /receiver|virtual|dongle/i.test(name)) return;
   return {name:/^logitech /i.test(name)?name:'Logitech '+name,kind};
 }
+async function onboard(query:ReturnType<typeof client>,idx:number,info:HardwareInfo) {
+  const caps=await query(idx,0);
+  info.profileCount=caps[3];
+  const mode=(await query(idx,0x20))[0];
+  if (mode===2) info.profileMode='host';
+  if (mode!==1) return;
+  info.profileMode='onboard';
+  const sector=(await query(idx,0x40)).readUInt16BE();
+  if (!sector || sector>caps[3]) return;
+  info.currentProfile=sector;
+  // Only decode the known five-stage, 256 byte profile format. Do not read macros.
+  if (caps[0]!==1 || caps[1]!==2 || caps.readUInt16BE(7)!==256 || sector>=caps[6]) return;
+  const parts=[];
+  for(let i=0;i<256;i+=16) parts.push(await query(idx,0x50,[...word(sector),...word(i)]));
+  const bytes=checkSector(Buffer.concat(parts));
+  if((await query(idx,0x40)).readUInt16BE()!==sector) return;
+  const stages=Array.from({length:5},(_,i)=>bytes.readUInt16LE(3+i*2)).filter(Boolean);
+  if(stages.length && stages.every(n=>n>=50 && n<0xe000)) info.profileStages=stages;
+}
+
 export async function hidpp20(port:PacketPort, command:HardwareCommand, slot=255) {
   const query=client(port,slot);
   const info:HardwareInfo = {protocol:'hidpp',slot,features:[]};
@@ -62,43 +83,48 @@ export async function hidpp20(port:PacketPort, command:HardwareCommand, slot=255
   const dpi=indexes.get(0x2201), rate=indexes.get(0x8060), battery=indexes.get(0x1004) || indexes.get(0x1000);
   const controls=indexes.get(0x1b04), led=indexes.get(0x8070), profiles=indexes.get(0x8100);
   if (command.op==='dpi' && !dpi || command.op==='rate' && !rate || command.op==='remap' && !controls ||
-      command.op==='key' || command.op==='light') throw Error('Unavailable');
+      !['inspect','remap','dpi','rate'].includes(command.op)) throw Error('Unavailable');
   if (dpi) {
-    const chunks:Buffer[]=[];
-    for (let i=0;i<16;i++) {
-      const page = await query(dpi,16,[0,0,i]);
-      if (page[0]!==0) throw Error('Sensor mismatch');
-      chunks.push(page.subarray(1));
-      if (page.readUInt16BE(14)===0) break;
-    }
-    info.choices = decodeDpi(Buffer.concat(chunks));
-    const read = async () => {
+    const page=await query(dpi,16,[0]);
+    if(page[0]!==0) throw Error('Sensor mismatch');
+    info.choices=decodeDpi(page.subarray(1,15));
+    const read=async()=>{
       const r=await query(dpi,32,[0]);
-      return r.readUInt16BE(1) || r.readUInt16BE(3);
+      if(r[0]!==0) throw Error('Sensor mismatch');
+      return r.subarray(1,3);
     };
-    if (command.op==='dpi') {
-      if (!info.choices.includes(command.value)) throw Error('DPI unsupported');
-      await query(dpi,48,[0,...word(command.value)],true);
+    const before=await read();
+    info.dpi=before.readUInt16BE();
+    if(command.op==='dpi') {
+      if(!info.choices.includes(command.value) || !info.choices.includes(info.dpi)) throw Error('DPI unsupported');
+      await transaction('HIDPP-dpi',before,Buffer.from(word(command.value)),read,
+        async data=>{await query(dpi,48,[0,...data],true);});
+      info.dpi=command.value;
     }
-    info.dpi = await read();
-    if (command.op==='dpi' && info.dpi!==command.value) throw Error('DPI mismatch');
+    if(!info.choices.includes(info.dpi)) info.choices=[];
   }
   if (rate) {
     const mask=(await query(rate,0))[0];
     info.intervals=Array.from({length:8},(_,i)=>i+1).filter(i=>mask & (1<<(i-1)));
+    const read=async()=> (await query(rate,16)).subarray(0,1);
+    const before=await read();
+    info.rate=before[0];
     if (command.op==='rate') {
-      if (!info.intervals.includes(command.value)) throw Error('Rate unsupported');
-      await query(rate,32,[command.value],true);
+      if (!info.intervals.includes(command.value) || !info.intervals.includes(info.rate)) throw Error('Rate unsupported');
+      await transaction('HIDPP-rate',before,Buffer.of(command.value),read,
+        async data=>{await query(rate,32,[data[0]],true);});
+      info.rate=command.value;
     }
-    info.rate=(await query(rate,16))[0];
-    if (command.op==='rate' && info.rate!==command.value) throw Error('Rate mismatch');
+    if(!info.intervals.includes(info.rate)) info.intervals=[];
   }
   if (battery) {
     const value=(await query(battery,indexes.has(0x1004)?16:0))[0];
     if (value>0 && value<=100) info.battery=value;
   }
-  if (profiles) info.profileCount=(await query(profiles,0))[3];
-  if (led) info.zones=(await query(led,0))[0];
+  if (profiles) await onboard(query,profiles,info).catch(()=>undefined);
+  const rgb=indexes.get(0x8071);
+  if (led) info.zones=(await query(led,0).catch(()=>undefined))?.[0];
+  else if(rgb) info.zones=(await query(rgb,0,[255,255,0]).catch(()=>undefined))?.[2];
   if (controls) {
     const total=validInt((await query(controls,0))[0],0,96);
     const list=[];
@@ -117,7 +143,7 @@ export async function hidpp20(port:PacketPort, command:HardwareCommand, slot=255
       };
       const before=await read();
       if (command.op==='remap' && command.cid===cid) {
-        if (!targets.includes(command.target)) throw Error('Incompatible control');
+        if (!targets.includes(before.readUInt16BE()) || !targets.includes(command.target)) throw Error('Incompatible control');
         await transaction('HIDPP-controls',before,Buffer.from(word(command.target)),read,
           async data=>{await query(controls,48,[...word(cid),0,...data],true);});
       }

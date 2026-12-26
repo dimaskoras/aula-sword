@@ -10,7 +10,8 @@ export type HardwareInfo = {
   controls?: {cid:number; current:number; targets:number[]}[];
   layers?:number; rows?:number; cols?:number; codes?: number[]; layer?:number;
   effect?:number; brightness?:number; speed?:number; effects?:number[];
-  zones?:number; profileCount?:number;
+  zones?:number; profileCount?:number; profileMode?:'onboard'|'host';
+  currentProfile?: number; profileStages?: number[]; macroSlots?:number; macroBytes?:number;
 };
 export type HardwareCommand =
   | {op:'paint'; colors:string[]}
