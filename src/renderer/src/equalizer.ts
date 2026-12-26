@@ -4,7 +4,7 @@ export const presets=[bands.map(()=>0),[3,4,3,1,0,0,0,0,0,0],[-3,-2,-1,0,1,2,3,1
 export function validGains(data:unknown):data is number[]{
   return Array.isArray(data) && data.length===bands.length && bands.every((_,i)=>Number.isInteger(data[i])&&Math.abs(data[i])<=6);
 }
-export function audioGraph(ctx:AudioContext,audio:HTMLMediaElement){
+export function audioGraph(ctx:AudioContext,audio:HTMLMediaElement,meter?:AnalyserNode){
   const source=ctx.createMediaElementSource(audio);
   const input=ctx.createGain();
   source.connect(input);
@@ -18,6 +18,7 @@ export function audioGraph(ctx:AudioContext,audio:HTMLMediaElement){
     tail=f;
     return f;
   });
+  if(meter) tail.connect(meter);
   tail.connect(ctx.destination);
   return (gains:number[],enabled:boolean)=>{
     const values=enabled && validGains(gains)?gains:presets[0];

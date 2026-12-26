@@ -25,13 +25,13 @@ export const DpiPanel = ({ modelId }: { modelId: string }) => {
             const inCycle = i < m.dpiCount;
             const active = i === m.dpiActive;
             return (
-              <div key={i} className="rounded-2xl p-4 transition-all" style={{ background: active ? 'color-mix(in srgb, var(--color-accent) 12%, var(--color-bg-2))' : 'var(--color-bg-2)', border: `1px solid ${active ? 'var(--color-accent)' : 'var(--color-line)'}`, opacity: inCycle ? 1 : 0.5 }}>
+              <div key={i} className="dpi-stage rounded-2xl p-4" style={{ background: active ? 'color-mix(in srgb, var(--color-accent) 12%, var(--color-bg-2))' : 'var(--color-bg-2)', border: `1px solid ${active ? 'var(--color-accent)' : 'var(--color-line)'}`, opacity: inCycle ? 1 : 0.5 }}>
                 <div className="flex items-center gap-3">
                   <button className="h-8 w-8 rounded-full font-bold text-sm shrink-0" style={{ background: rgbToHex(m.dpiColors[i] ?? [255, 255, 255]), color: '#111', boxShadow: active ? '0 0 0 3px color-mix(in srgb, var(--color-accent) 50%, transparent)' : undefined }} onClick={() => set((mp) => { mp.dpiActive = i; })} title={t('activeStage')}>{i + 1}</button>
                   <input type="number" className="input w-28 font-mono" min={d.min} max={max} step={d.step} value={v} onChange={(e) => set((mp) => { mp.dpiStages[i] = clamp(Number(e.target.value), d.min, max, d.step); })} />
-                  <div className="flex-1"><Slider min={d.min} max={max} step={d.step} value={v} onChange={(nv) => set((mp) => { mp.dpiStages[i] = nv; })} /></div>
+                  <div className="dpi-ruler flex-1" style={{backgroundPositionX:-(v/d.step)*3+'px'}}><Slider label={'DPI '+(i+1)} min={d.min} max={max} step={d.step} value={v} onChange={(nv) => set((mp) => { mp.dpiStages[i] = nv; })} /></div>
                   <div className="flex gap-1">
-                    {[400, 800, 1600, 3200, 6400].map((q) => <button key={q} className="chip" onClick={() => set((mp) => { mp.dpiStages[i] = q; })}>{q}</button>)}
+                    {[400, 800, 1600, 3200, 6400].map((q) => <button key={q} className="chip" aria-pressed={q===v} disabled={q<d.min||q>max||(q-d.min)%d.step!==0} onClick={() => set((mp) => { mp.dpiStages[i] = q; })}>{q}</button>)}
                   </div>
                 </div>
               </div>

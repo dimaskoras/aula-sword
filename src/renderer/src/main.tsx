@@ -6,6 +6,7 @@ import { Osd } from './Osd';
 import { GlassOptics } from './components/Glass';
 import './styles.css';
 import './glass.css';
+import './motion.css';
 
 // The same bundle serves the main window and the tray hover flyout; the hash selects which.
 const view = window.location.hash;

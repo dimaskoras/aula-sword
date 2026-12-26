@@ -21,10 +21,10 @@ export const Slider = ({ value, min, max, step = 1, onChange, label, format, sho
     {label && (
       <div className="flex justify-between mb-2">
         <span className="text-sm">{label}</span>
-        <span className="text-xs font-mono text-muted">{format ? format(value) : value}</span>
+        <span key={value} className="slider-value text-xs font-mono text-muted">{format ? format(value) : value}</span>
       </div>
     )}
-    <input className={showScale ? "brightness-scale" : undefined} aria-label={label} aria-valuetext={format?.(value)} style={showScale ? { "--brightness-fill": ((value - min) / (max - min)) * 100 + "%" } as CSSProperties : undefined} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    <input className="brightness-scale" aria-label={label} aria-valuetext={format?.(value)} style={{ "--brightness-fill": (value-min)/Math.max(1,max-min)*100+'%' } as CSSProperties} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
     {showScale && <div className="brightness-labels" aria-hidden="true">
       {Array.from({ length: Math.floor((max - min) / step) + 1 }, (_, index) => min + index * step).map(tick =>
         <span key={tick}>{format ? format(tick) : tick}</span>

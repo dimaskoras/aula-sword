@@ -36,13 +36,18 @@ import type { MouseProfile, MixRow } from '@shared/gear';
 export function useGear() {
   const [list, set] = useState<Gear[]>([]);
   useEffect(() => {
-    let alive = true,
-      loading = false;
-    const scan = async () => {
-      if (loading) return;
-      loading = true;
+    let alive=true, loading:Promise<void>|undefined;
+    let known:Set<string>|undefined;
+    const run = async () => {
       try {
         const rows = await window.sword.scanGear();
+        if(alive && known) for(const d of rows) {
+          if(known.has(d.id)||d.ambiguous||d.link==='Windows audio') continue;
+          const state=useStore.getState();
+          const photo=['png','jpg','webp'].map(ext=>photos['../assets/gear/'+d.photo+'.'+ext]).find(Boolean);
+          state.toast(d.name+' · '+(state.prefs.language==='ru'?'Обнаружено':'Detected'),'info',{photo});
+        }
+        known=new Set(rows.map(d=>d.id));
         for(const d of rows) {
           if(!d.legacyId || rows.filter(x=>x.legacyId===d.legacyId).length!==1) continue;
           const old='gear-v1-'+d.legacyId+'-', fresh='gear-v1-'+d.id+'-';
@@ -64,11 +69,12 @@ export function useGear() {
                 : d;
             }),
           );
-      } catch {
-        if (alive) set([]);
-      } finally {
-        loading = false;
-      }
+      } finally { loading=undefined; }
+    };
+    const scan = (event?:Event) => {
+      const job=loading??=run();
+      if(event instanceof CustomEvent && Array.isArray(event.detail)) event.detail.push(job);
+      else void job.catch(()=>{});
     };
     const onBattery = (event: Event) => {
       const { id, battery, measured } = (event as CustomEvent<Gear>).detail;

@@ -30,6 +30,7 @@ export const ScreenPanel = ({ modelId }: { modelId: string }) => {
   const [saved, setSaved] = useState(true);
   const [mode, setMode] = useState<FitMode>('cover');
   const [pos, setPos] = useState<CropPos>(CENTRE);
+  const [moving,showGuides]=useState(false);
   const drag = useRef<{ px: number; py: number; pos: CropPos } | null>(null);
   const [count, setCount] = useState(scr.maxFrames);
   const [pct, setPct] = useState<number | null>(null);
@@ -91,20 +92,21 @@ export const ScreenPanel = ({ modelId }: { modelId: string }) => {
   const movable = room.x > 0.5 || room.y > 0.5;
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>): void => {
     if (!movable) return;
+    showGuides(true);
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { px: e.clientX, py: e.clientY, pos };
   };
   const onMove = (e: React.PointerEvent<HTMLCanvasElement>): void => {
     const d = drag.current;
     if (!d) return;
-    const clamp = (v: number): number => Math.max(0, Math.min(1, v));
+    const clamp = (v:number)=>Math.abs(v-.5)<.018 ? .5 :Math.max(0,Math.min(1,v));
     setPos({
       x: room.x > 0 ? clamp(d.pos.x - (e.clientX - d.px) / (room.x * SCALE)) : 0.5,
       y: room.y > 0 ? clamp(d.pos.y - (e.clientY - d.py) / (room.y * SCALE)) : 0.5,
     });
     setSaved(false);
   };
-  const onUp = (): void => { drag.current = null; };
+  const onUp = (): void => { drag.current = null; showGuides(false); };
 
   const upload = async (): Promise<void> => {
     if (!img) return;
@@ -138,11 +140,14 @@ export const ScreenPanel = ({ modelId }: { modelId: string }) => {
       <Card title={t('screenTitle')}>
         <div className="flex justify-center">
           <div className="rounded-2xl p-3" style={{ background: '#000', border: '6px solid #1c1f27', boxShadow: '0 20px 50px -20px #000' }}>
+            <div className="relative">
             <canvas
               ref={canvas} width={scr.width} height={scr.height}
-              onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+              onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onLostPointerCapture={onUp}
               style={{ width: scr.width * SCALE, height: scr.height * SCALE, background: '#000', display: 'block', outline: '1px solid #2a2f3a', cursor: movable ? (drag.current ? 'grabbing' : 'grab') : undefined, touchAction: 'none' }}
             />
+            {moving&&<div className="crop-guides" data-x={pos.x===.5} data-y={pos.y===.5} aria-hidden="true"/>}
+            </div>
           </div>
         </div>
         <div className="flex justify-center mt-4">

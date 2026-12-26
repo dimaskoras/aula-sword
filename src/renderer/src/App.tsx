@@ -1,3 +1,4 @@
+import {Notices} from './components/Motion';
 
 import { useEffect, useRef } from 'react';
 import {useApplicationProfiles} from './components/ProfileRules';
@@ -60,13 +61,7 @@ export default function App() {
           {page === 'settings' ? <AppSettings /> : page === 'gear' && current ? <GearPanel key={current.id} d={current} /> : page === 'device' ? <DevicePage /> : <Home gear={gear} />}
         </main>
       </div>
-      <div aria-live="polite" className="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none">
-        {toasts.map((t) => (
-          <div key={t.id} className="toast" style={{ borderColor: t.kind === 'error' ? 'var(--color-danger)' : t.kind === 'ok' ? 'var(--color-ok)' : undefined }}>
-            {t.text}
-          </div>
-        ))}
-      </div>
+      <Notices items={toasts}/>
     </div>
   );
 }

@@ -77,7 +77,7 @@ export const DevicePage = () => {
   return (
     <div className="p-5 flex flex-col gap-4 fade-in" key={modelId}>
       <ProfileBar modelId={modelId} />
-      {tab==='overview' && <NativeRules id={modelId}/>}
+      {tab==='overview' && settings && <ProfileRules device={modelId} profiles={settings.profiles} active={settings.activeProfile}/>}
       {!model.verified && key && <Toggle on={unlocked===key}
         label={ru?'Экспериментальная запись до закрытия страницы':'Experimental writes until leaving this page'}
         onChange={enabled=>void window.sword.call(key,'allowExperimental',enabled)
@@ -107,8 +107,3 @@ export const DevicePage = () => {
     </div>
   );
 };
-
-function NativeRules({id}:{id:string}){
-  const file=useStore(s=>s.settings[id]);
-  return file?<ProfileRules device={id} profiles={file.profiles} active={file.activeProfile}/>:null;
-}

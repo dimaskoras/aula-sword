@@ -5,7 +5,7 @@ import {
   ArrowRight,
   BatteryCharging,
   BatteryMedium,
-  RefreshCw,
+
   Usb,
   Mouse,
   Keyboard,
@@ -18,6 +18,8 @@ import { activeProfile, useStore, useT, useTn } from '../store';
 import { Dropdown } from './ui';
 import { Wordmark } from './Wordmark';
 import { photos } from './GearControls';
+import {ScanButton,useScan} from './Motion';
+import {QuickSettings,useDeck} from './DeviceDeck';
 import { StepperField } from './PeripheralUI';
 
 const greetKey = (): 'greetNight' | 'greetMorning' | 'greetDay' | 'greetEvening' => {
@@ -34,7 +36,7 @@ const kindOf = (d: Gear) =>
         ? 'headset'
         : 'other');
 
-function GearCard({ d }: { d: Gear }) {
+function GearCard({ d,deck }: { d: Gear; deck:ReturnType<typeof useDeck> }) {
   const ru = useStore((s) => s.prefs.language === 'ru');
   const [profile, setProfile] = useState<MouseProfile | YjxMouseConfig | null>(null);
   const [busy, lock] = useState(false);
@@ -114,13 +116,11 @@ function GearCard({ d }: { d: Gear }) {
   const name = d.nickname || d.name;
   return (
     <article className="panel p-4 flex flex-col gap-3 min-h-[305px]">
-      <div className="h-28 flex justify-center items-center">
-        {img ? (
+      {deck.toggle(d.id,name,img ? (
           <img src={img} className="h-full max-w-full object-contain" alt="" />
         ) : (
           <Icon size={56} className="text-muted" />
-        )}
-      </div>
+        ))}
       <div>
         <p className="text-xs text-muted">{d.brand || name.split(' ')[0]}</p>
         <h3 className="font-semibold text-lg leading-tight">{name}</h3>
@@ -152,7 +152,11 @@ function GearCard({ d }: { d: Gear }) {
                   ? 'Параметры в разделе устройства'
                   : 'Settings on device page'}
       </div>
-      <div className="flex flex-wrap items-center gap-2 mt-auto">
+      <QuickSettings open={deck.opened===d.id}>
+        <div className="flex flex-wrap items-center gap-2 pt-2">
+        {hero && <span className="text-xs w-full">DPI · {hero.stages.filter(Boolean).join(' / ')}</span>}
+        {kind==='headset' && <button className="btn btn-sm" onClick={()=>void window.sword.controlGear(d.id,{type:'sound'}).catch(()=>useStore.getState().toast(ru?'Звук недоступен':'Audio unavailable','error'))}>{ru?'Звук Windows':'Windows sound'}</button>}
+        {!hero&&!yjx&&kind!=='headset'&&<span className="text-xs text-muted">{d.protocol?.toUpperCase()??d.brand??name} · {d.link}</span>}
         {(hero || yjx) && (
           <fieldset disabled={busy}>
             <StepperField
@@ -172,6 +176,9 @@ function GearCard({ d }: { d: Gear }) {
               {ru ? 'Заряд' : 'Battery'}
             </button>
           )}
+        </div>
+      </QuickSettings>
+      <div className="flex mt-auto">
         <button
           className="btn btn-primary btn-sm ml-auto"
           onClick={() => useStore.setState({ page: 'gear', selectedGear: d.id })}
@@ -207,6 +214,15 @@ export const Home = ({ gear = [] }: { gear?: Gear[] }) => {
   const grid = 'grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))]';
   const kinds = ['keyboard', 'mouse', 'headset', 'other'] as const;
   const [showSupport, setSupport] = useState(false);
+  const scanning=useScan(s=>s.busy);
+  const deck=useDeck(kinds.flatMap(k=>[...connected.filter(m=>m.kind===k).map(m=>m.id),...gear.filter(d=>kindOf(d)===k).map(d=>d.id)]),ru);
+  function card(id:string){
+    const model=connected.find(m=>m.id===id);
+    const d=gear.find(g=>g.id===id);
+    if(model)return deck.tile(id,model.name,aulaCard(model));
+    if(d)return deck.tile(id,d.nickname||d.name,<GearCard d={d} deck={deck}/>);
+    return null;
+  }
   function aulaCard(m: (typeof MODELS)[number]) {
     const dev = s.devices.find((d) => d.modelId === m.id),
       bt = dev ? undefined : s.bluetooth[m.id],
@@ -221,9 +237,7 @@ export const Home = ({ gear = [] }: { gear?: Gear[] }) => {
     const mouse = prof?.mouse;
     return (
       <article key={m.id} className="panel p-4 flex flex-col gap-3 min-h-[305px]">
-        <div className="h-28 flex justify-center">
-          <img src={imageFor(img)} alt="" className="h-full max-w-full object-contain" draggable={false} />
-        </div>
+        {deck.toggle(m.id,file?.nickname||m.name,<img src={imageFor(img)} alt="" className="h-full max-w-full object-contain" draggable={false} />)}
         <div>
           <p className="text-xs text-muted">{m.brand}</p>
           <h3 className="font-semibold text-lg">{file?.nickname || m.name}</h3>
@@ -246,7 +260,10 @@ export const Home = ({ gear = [] }: { gear?: Gear[] }) => {
               ? [effect, prof?.name].filter(Boolean).join(' · ')
               : ''}
         </div>
-        <div className="flex flex-wrap items-center gap-2 mt-auto">
+        <QuickSettings open={deck.opened===m.id}>
+          <div className="flex flex-wrap gap-2 items-center pt-2">
+          {mouse && <span className="text-xs w-full">DPI · {mouse.dpiStages.slice(0,mouse.dpiCount).join(' / ')}</span>}
+          {!dev && <span className="text-xs">{t('connectToConfigure')}</span>}
           {file && dev && (
             <Dropdown
               value={file.activeProfile}
@@ -255,6 +272,9 @@ export const Home = ({ gear = [] }: { gear?: Gear[] }) => {
               minWidth={130}
             />
           )}
+          </div>
+        </QuickSettings>
+        <div className="flex mt-auto">
           <button className="btn btn-primary btn-sm ml-auto" onClick={() => s.select(m.id)}>
             {t('configure')}
             <ArrowRight size={14} />
@@ -264,7 +284,7 @@ export const Home = ({ gear = [] }: { gear?: Gear[] }) => {
     );
   }
   return (
-    <div className="peripheral-view p-6 flex flex-col gap-5 fade-in max-w-7xl">
+    <div ref={deck.root} className="peripheral-view p-6 flex flex-col gap-5 fade-in max-w-7xl">
       <header className="flex gap-3 items-center">
         <Wordmark size={21} logo />
         <div className="flex-1" />
@@ -280,17 +300,8 @@ export const Home = ({ gear = [] }: { gear?: Gear[] }) => {
                   : 'устройств'
             : 'devices'}
         </span>
-        <button
-          className="btn btn-icon"
-          title={ru ? 'Сканировать снова' : 'Rescan'}
-          aria-label={ru ? 'Сканировать снова' : 'Rescan'}
-          onClick={() => {
-            void window.sword.rescan();
-            window.dispatchEvent(new Event('gear:rescan'));
-          }}
-        >
-          <RefreshCw size={17} />
-        </button>
+        {deck.edit}
+        <ScanButton/>
       </header>
       <h1 className="text-2xl font-semibold">
         {greeting}
@@ -298,7 +309,7 @@ export const Home = ({ gear = [] }: { gear?: Gear[] }) => {
       </h1>
       {count === 0 ? (
         <div className="panel text-center p-10">
-          <Usb className="mx-auto mb-4 text-muted" size={40} />
+          <div className="search-photo mx-auto mb-4" data-busy={scanning}><Usb className="text-muted" size={40}/></div>
           <h2 className="h2">{ru ? 'Подключите устройство' : 'Connect a device'}</h2>
           <button className="btn mt-4" onClick={() => setSupport(!showSupport)}>
             {ru ? 'Поддерживаемые устройства' : 'Supported devices'}
@@ -307,7 +318,7 @@ export const Home = ({ gear = [] }: { gear?: Gear[] }) => {
             <p className="mt-3 text-muted">AULA, Logitech, Royal Kludge, AJAZZ, HyperX, SteelSeries</p>
           )}
         </div>
-      ) : count > 3 ? (
+      ) : count > 3 && !deck.custom && !deck.arranging ? (
         kinds.map((kind) => {
           const a = connected.filter((m) => m.kind === kind),
             g = gear.filter((d) => kindOf(d) === kind);
@@ -319,9 +330,9 @@ export const Home = ({ gear = [] }: { gear?: Gear[] }) => {
             <section key={kind}>
               <h2 className="h2 mb-3">{name}</h2>
               <div className={grid}>
-                {a.map(aulaCard)}
+                {a.map(m=>card(m.id))}
                 {g.map((d) => (
-                  <GearCard key={d.id} d={d} />
+                  card(d.id)
                 ))}
               </div>
             </section>
@@ -329,10 +340,7 @@ export const Home = ({ gear = [] }: { gear?: Gear[] }) => {
         })
       ) : (
         <div className={grid}>
-          {kinds.flatMap((k) => [
-            ...connected.filter((m) => m.kind === k).map(aulaCard),
-            ...gear.filter((d) => kindOf(d) === k).map((d) => <GearCard key={d.id} d={d} />),
-          ])}
+          {deck.ids.map(card)}
         </div>
       )}
       {connected.length > 0 && (

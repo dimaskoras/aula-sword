@@ -124,6 +124,10 @@ export const BatteryCard = ({ modelId }: { modelId: string }) => {
     const l = levelAt(Math.min(tt, t1));
     return l && { ...l, tt };
   })();
+  const inspected=chartView==='all'?lineHover:chartView==='day' && hb?.value!=null
+    ? {pct:hb.value,tt:hb.from,est:hb.est,chg:hb.chg}:null;
+  const forecast=inspected && !inspected.chg && st.minutesPerPct
+    ? inspected.pct*st.minutesPerPct.value : undefined;
   const onLineMove = (e: MouseEvent<HTMLDivElement>): void => {
     const r = e.currentTarget.getBoundingClientRect();
     setHoverAt(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)));
@@ -138,10 +142,11 @@ export const BatteryCard = ({ modelId }: { modelId: string }) => {
     >
       <div className="flex gap-6 items-stretch">
         <dl className="grid grid-cols-3 gap-x-4 gap-y-2 flex-[3] min-w-0">
-          <Stat label={t('batteryNow')} value={level} note={levelNote} />
+          <Stat label={inspected?new Date(inspected.tt).toLocaleString(locale,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):t('batteryNow')}
+            value={inspected?(inspected.est?'≈ ':'')+pct(inspected.pct):level} note={inspected?inspected.chg?t('batteryCharging'):undefined:levelNote} />
           <Stat label={t('batteryInUse')} value={st.minutesPerPct ? `≈ ${dur(st.minutesPerPct.value)}` : collecting} note={st.minutesPerPct ? range(st.minutesPerPct, dur) : undefined} />
           <Stat label={t('batteryDrain')} value={st.drainPerDay ? `≈ ${pct(st.drainPerDay.value, 1)} / ${t('day')}` : collecting} note={st.drainPerDay ? range(st.drainPerDay, (v) => pct(v, 1)) : undefined} />
-          <Stat label={t('batteryRemaining')} value={lv?.charging ? '—' : st.remainingHours ? `≈ ${dur(st.remainingHours.value * 60)}` : collecting} note={!lv?.charging && st.remainingHours ? range(st.remainingHours, (v) => dur(v * 60)) : undefined} />
+          <Stat label={t('batteryRemaining')} value={inspected?(forecast==null?'—':forecast<=0?'0':('≈ '+dur(forecast))):lv?.charging ? '—' : st.remainingHours ? `≈ ${dur(st.remainingHours.value * 60)}` : collecting} note={!inspected && !lv?.charging && st.remainingHours ? range(st.remainingHours, (v) => dur(v * 60)) : undefined} />
           <Stat label={t('batteryChargeTime')} value={st.chargeMinutes ? `≈ ${dur(st.chargeMinutes.value)}` : collecting} />
           <Stat label={t('batteryHealth')} value={st.health ? `≈ ${pct(st.health.value)}` : collecting} />
           <Stat label={t('batteryCycles')} value={num(st.cycles, 2)} />
@@ -171,7 +176,14 @@ export const BatteryCard = ({ modelId }: { modelId: string }) => {
                 <span>{pct(max)}</span><span>{pct(max / 2)}</span><span>{pct(0)}</span>
               </div>
               {chartView === 'all' ? (
-              <div className="relative flex-1 min-w-0" style={{ cursor: 'crosshair' }} onMouseMove={onLineMove} onMouseLeave={() => setHoverAt(null)}>
+              <div className="relative flex-1 min-w-0" style={{ cursor: 'crosshair' }} role="slider" tabIndex={0} aria-label={t('batteryTracking')}
+                aria-valuenow={Math.round((hoverAt??1)*100)} aria-valuetext={lineHover?new Date(lineHover.tt).toLocaleString(locale)+' · '+pct(lineHover.pct):level}
+                onFocus={()=>setHoverAt(1)} onBlur={()=>setHoverAt(null)}
+                onKeyDown={e=>{
+                  if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;
+                  e.preventDefault();
+                  setHoverAt(e.key==='Home'?0:e.key==='End'?1:Math.min(1,Math.max(0,(hoverAt??1)+(e.key==='ArrowRight' ? .01:-.01))));
+                }} onMouseMove={onLineMove} onMouseLeave={() => setHoverAt(null)}>
                 <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full">
                   {[0, 0.5, 1].map((g) => (
                     <line key={g} x1="0" x2={W} y1={g * H} y2={g * H} stroke="var(--color-line)" strokeWidth="0.5" strokeDasharray="3 3" />
@@ -185,7 +197,7 @@ export const BatteryCard = ({ modelId }: { modelId: string }) => {
                 {lineHover && hoverAt !== null && (
                   <>
                     <div className="absolute top-0 bottom-0 w-px pointer-events-none" style={{ left: `${hoverAt * 100}%`, background: 'var(--color-line-2)' }} />
-                    <div className="absolute w-2 h-2 rounded-full pointer-events-none" style={{ left: `calc(${hoverAt * 100}% - 4px)`, top: `calc(${100 - lineHover.pct}% - 4px)`, background: lineHover.chg ? 'var(--color-ok)' : 'var(--color-accent)', boxShadow: '0 0 0 2px var(--color-panel)' }} />
+                    <div className="charge-cursor absolute w-2 h-2 rounded-full pointer-events-none" style={{ left: `calc(${hoverAt * 100}% - 4px)`, top: `calc(${100 - lineHover.pct}% - 4px)`, background: lineHover.chg ? 'var(--color-ok)' : 'var(--color-accent)', boxShadow: '0 0 0 2px var(--color-panel)' }} />
                     <div
                       className="absolute -top-1 pointer-events-none whitespace-nowrap rounded-md px-2 py-1 text-[11px] tabular-nums"
                       style={{ background: 'var(--color-panel-2)', border: '1px solid var(--color-line-2)', ...(hoverAt > 0.6 ? { right: `calc(${(1 - hoverAt) * 100}% + 8px)` } : { left: `calc(${hoverAt * 100}% + 8px)` }) }}
@@ -203,7 +215,7 @@ export const BatteryCard = ({ modelId }: { modelId: string }) => {
                 ))}
                 <div className="absolute inset-0 flex items-end" style={{ gap: chartView === 'day' ? 1 : 5 }}>
                   {bars.map((b, i) => (
-                    <div key={b.from} className="flex-1 h-full flex flex-col justify-end" onMouseEnter={() => setHoverBar(i)}
+                    <div key={b.from} className="charge-column flex-1 h-full flex flex-col justify-end" onMouseEnter={() => setHoverBar(i)}
                       style={{ opacity: b.est ? 0.4 : hoverBar === null || hoverBar === i ? 1 : 0.5 }}>
                       {!!b.charged && <div className="w-full" style={{ height: `${(b.charged / max) * 100}%`, background: 'var(--color-ok)', borderRadius: '2px 2px 0 0' }} />}
                       <div className="w-full" style={{

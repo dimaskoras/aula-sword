@@ -200,11 +200,16 @@ export function HeroProfile({
               <span>
                 {t('Ступень', 'Stage')} {active + 1}
               </span>
-              <strong>{p.stages[active]} DPI</strong>
+              <strong key={p.stages[active]} className="slider-value">{p.stages[active]} DPI</strong>
             </div>
-            <div className="gear-dpi-scale">
+            <div className="gear-dpi-scale dpi-ruler" style={{backgroundPositionX:-(p.stages[active]/50)*3+'px'}}>
             <input
-              aria-label="DPI scale"
+              aria-label="DPI scale" aria-valuetext={p.stages[active]+' DPI'}
+              onKeyDown={e=>{
+                if(!['ArrowRight','ArrowLeft','ArrowUp','ArrowDown'].includes(e.key))return;
+                e.preventDefault();
+                setStage(active,Math.max(100,Math.min(25600,p.stages[active]+(['ArrowUp','ArrowRight'].includes(e.key)?50:-50))));
+              }}
               type="range"
               min={0}
               max={1000}

@@ -18,6 +18,8 @@ const Model = lazy(() => import('./Model'));
 export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush, onKey, onKnob, knobSelected }: Props) {
   const [three, setThree] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [folded,fold]=useState(false);
+  const ru=useStore(s=>s.prefs.language==='ru');
   const [selection, select] = useState(selected ?? new Set<number>());
   const [pressed, press] = useState(new Set<number>());
   const lighting = !!setBrush && modelById(modelId)!.features.perkey;
@@ -133,6 +135,9 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
         <button className="btn btn-sm" aria-pressed={three} disabled={failed} onClick={() => setThree(true)}>
           3D
         </button>
+        {(layer||lighting)&&<button className="btn btn-sm" aria-expanded={!folded} onClick={()=>fold(!folded)}>
+          {ru?'Инструменты':'Tools'} <span className="fold-arrow" aria-hidden="true">{folded?'▾':'▴'}</span>
+        </button>}
         {failed && <span>WebGL недоступен</span>}
         {three && (
           <>
@@ -165,7 +170,7 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
           <FlatBoard {...board} expanded />
         )}
       </div>
-      {(layer || lighting) && <div className="flex gap-2 items-center flex-wrap">
+      {(layer || lighting) && <div className="tool-drawer" data-folded={folded} inert={folded}><div><div className="flex gap-2 items-center flex-wrap">
         {Object.entries(groups).map(([name, filter]) => (
           <button
             key={name}
@@ -178,8 +183,8 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
         <span className="text-muted text-xs">
           Ctrl + клик добавляет{lighting && ' · Протягивание красит'}{three && ' · ПКМ вращает · Колесо меняет масштаб'}
         </span>
-      </div>}
-      {(layer || lighting) && <section className="studio-tools">
+      </div>
+      <section className="studio-tools mt-3">
         {lighting && <div>
           <div className="flex gap-2 items-center flex-wrap">
             <strong>{single === undefined ? 'Выбрано ' + selection.size : keys.find(k => k.code === single)?.name}</strong>
@@ -211,7 +216,7 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
             )}
           </div>
         )}
-      </section>}
+      </section></div></div>}
     </section>
   );
 }

@@ -60,3 +60,41 @@ it.each([true, false])('moves only the lens within a row, motion allowed = %s', 
     host.remove();
   }
 });
+
+it('moves cards in either direction without mutating the source or losing unknown IDs', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches:false }));
+  const { reorder } = await import('../src/renderer/src/components/DeviceDeck');
+  const ids = ['a','b','c'];
+  expect(reorder(ids,'c','a')).toEqual(['c','a','b']);
+  expect(reorder(ids,'a','c')).toEqual(['b','c','a']);
+  expect(reorder(ids,'d','a')).toEqual(['a','b','c']);
+  expect(ids).toEqual(['a','b','c']);
+});
+
+it('opens one card and retains offline device positions while arranging with motion off', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches:false }));
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+  const { useDeck } = await import('../src/renderer/src/components/DeviceDeck');
+  const key = 'swordry-device-order';
+  localStorage.setItem(key,JSON.stringify(['a','offline','b']));
+  function Home(){
+    const d = useDeck(['a','b'],false);
+    return createElement('div',{ref:d.root},d.edit,...d.ids.map(id=>d.tile(id,id,d.toggle(id,id,id))));
+  }
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const click = (selector:string)=>act(()=>host.querySelector<HTMLButtonElement>(selector)!.click());
+  try {
+    act(()=>root.render(createElement(Home)));
+    click('[data-tile=a] button');
+    click('[data-tile=b] button');
+    expect(host.querySelectorAll('[aria-expanded=true]')).toHaveLength(1);
+    expect(host.querySelector('[aria-expanded=true]')?.textContent).toBe('b');
+    click('[aria-pressed=false]');
+    click('[data-tile=b] [title=Earlier]');
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual(['b','offline','a']);
+  } finally {
+    act(()=>root.unmount());
+    localStorage.removeItem(key);
+  }
+});

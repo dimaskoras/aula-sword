@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Film, ImagePlus, X } from 'lucide-react';
+import {ChevronLeft, ChevronRight, Film, ImagePlus, X } from 'lucide-react';
 import type { LibraryItem } from '@shared/ipc';
 import { addFromFile, type DecodedFrame } from '../media';
 import { useStore, useT } from '../store';
@@ -15,10 +15,16 @@ export const LibraryGrid = ({ selectedId, onPick, disabled, bare }: { selectedId
   const toast = useStore((s) => s.toast);
   const [items, setItems] = useState<LibraryItem[] | null>(null);
   const [hover, setHover] = useState<{ id: string; src: string } | null>(null);
+  const rail=useRef<HTMLDivElement>(null);
+  const ru=useStore(s=>s.prefs.language==='ru');
+  const scroll=(dir:number)=>{
+    const el=rail.current;
+    el?.scrollBy({left:dir*el.clientWidth*.8,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  };
   const under = useRef<string | null>(null);
   const enter = async (it: LibraryItem): Promise<void> => {
     under.current = it.id;
-    if (it.frames < 2) return;
+    if (it.frames < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const src = playing.get(it.id) ?? await window.sword.libraryGet(it.id);
     if (!src) return;
     playing.set(it.id, src);
@@ -57,11 +63,19 @@ export const LibraryGrid = ({ selectedId, onPick, disabled, bare }: { selectedId
         </button>
       )}
       {!!items?.length && (
-        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))' }}>
+        <div className="library-shell">
+          {items.length>2 && <button className="btn btn-icon" title={ru?'Назад':'Previous'} onClick={()=>scroll(-1)}><ChevronLeft size={16}/></button>}
+          <div ref={rail} className="library-rail" onKeyDown={e=>{
+            if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+            const list=Array.from(rail.current!.querySelectorAll<HTMLButtonElement>('[data-thumb]'));
+            const index=list.indexOf(e.target as HTMLButtonElement);
+            if(index<0)return;
+            e.preventDefault();list[index+(e.key==='ArrowRight'?1:-1)]?.focus();
+          }}>
           {items.map((it) => (
             <div key={it.id} className="group relative" onMouseEnter={() => void enter(it)} onMouseLeave={() => leave(it)}>
               <button
-                className="w-full aspect-square rounded-xl overflow-hidden flex items-center justify-center transition-colors"
+                data-thumb aria-pressed={it.id===selectedId} className="w-full aspect-square rounded-xl overflow-hidden flex items-center justify-center transition-colors"
                 style={{ background: '#000', border: `2px solid ${it.id === selectedId ? 'var(--color-accent)' : 'var(--color-line)'}` }}
                 disabled={disabled}
                 title={it.name}
@@ -73,7 +87,7 @@ export const LibraryGrid = ({ selectedId, onPick, disabled, bare }: { selectedId
               </button>
               {it.frames > 1 && <span className="absolute left-1.5 bottom-1.5 chip text-[10px] px-1.5 py-0" style={{ background: 'color-mix(in srgb, #000 70%, transparent)' }}>GIF · {it.frames}</span>}
               <button
-                className="glass-option absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full items-center justify-center hidden group-hover:flex"
+                className="glass-option absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full items-center justify-center hidden group-hover:flex group-focus-within:flex"
                 style={{ background: 'var(--color-panel-2)', border: '1px solid var(--color-line)' }}
                 title={t('libraryRemove')}
                 disabled={disabled}
@@ -84,6 +98,8 @@ export const LibraryGrid = ({ selectedId, onPick, disabled, bare }: { selectedId
               <div className="text-[11px] text-muted truncate mt-1" title={it.name}>{it.name}</div>
             </div>
           ))}
+          </div>
+          {items.length>2 && <button className="btn btn-icon" title={ru?'Вперёд':'Next'} onClick={()=>scroll(1)}><ChevronRight size={16}/></button>}
         </div>
       )}
     </>

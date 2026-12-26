@@ -1,4 +1,5 @@
-import { Square, Minus, X, Settings, RefreshCw } from 'lucide-react';
+import {ScanButton} from './Motion';
+import { Square, Minus, X, Settings } from 'lucide-react';
 import { useStore, useT } from '../store';
 import { Wordmark } from './Wordmark';
 
@@ -13,7 +14,7 @@ export const TitleBar = () => {
       </div>
       <div className="flex-1" />
       <div className="no-drag flex items-center gap-1">
-        <button className="btn btn-ghost btn-icon" title={t('rescan')} onClick={() => void window.sword.rescan()}><RefreshCw size={16} /></button>
+        <ScanButton small/>
         <button className="btn btn-ghost btn-icon" title={t('settings')} onClick={() => setPage(page === 'settings' ? 'home' : 'settings')} aria-pressed={page === 'settings'}><Settings size={16} /></button>
         <span className="w-2" />
         <button className="btn btn-ghost btn-icon" title={t('minimize')} onClick={() => window.sword.minimize()}><Minus size={16} /></button>

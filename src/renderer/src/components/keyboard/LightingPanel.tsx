@@ -1,4 +1,5 @@
 import { isOverridden } from '../../overrides';
+import {ChoiceRing} from '../Motion';
 import { IndicatorGuide } from './IndicatorGuide';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { interpolate } from '@shared/colorInterp';
@@ -115,6 +116,10 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
   const deviceLight = useStore((s) => s.liveLight[modelId]);
   const liveColors = useLiveColors(device?.link === 'usb' ? deviceLight : undefined);
   const anim = useStore((s) => s.settings[modelId]?.keyAnimation);
+  const [intensity,setIntensity]=useState(()=>{
+    const saved=Number(localStorage.getItem('swordry-ambient')??45);
+    return Number.isFinite(saved)?Math.min(100,Math.max(0,saved)):45;
+  });
   const [preview, setPreview] = useState(false);
   const ru = useStore(s=>s.prefs.language==='ru');
   const source = useRef(simulated);
@@ -127,7 +132,7 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
       if (stopped) return;
       if (!isOverridden(modelId)) {
         try { await window.sword.call(device.key, 'setLiveLight', source.current); }
-        catch { setPreview(false); return; }
+        catch { if(!stopped){setPreview(false);useStore.getState().toast(ru?'Предпросмотр остановлен. Проверьте USB-подключение.':'Preview stopped. Check the USB connection.','error')} return; }
       }
       if (!stopped) timer = window.setTimeout(tick, 55);
     };
@@ -143,26 +148,36 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
 
   const setL = (patch: Partial<typeof kb.lighting>): void => update(modelId, (p) => { if (p.keyboard) Object.assign(p.keyboard.lighting, patch); }, 'lighting');
 
-  const previewColors = animPreview ?? (showLive ? liveColors : simulated);
+  const previewColors = animPreview ?? (showLive && !preview ? liveColors : simulated);
+  const ambient=perKey?paint:kb.lighting.color;
+  const rainbow=!perKey && kb.lighting.colorful && kb.lighting.mode!==0;
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-[1fr_380px] gap-5">
+    <div className="lighting-workspace grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_380px] gap-5" data-rainbow={rainbow && intensity>0 && kb.lighting.mode!==0}
+      style={{'--ambient':'rgb('+ambient.join(' ')+')','--power':kb.lighting.mode===0?0:intensity/100} as React.CSSProperties}>
       <div className="flex flex-col gap-5">
-        <Card>
-          {usbPreview && <button className="btn btn-sm mb-3" aria-pressed={preview} onClick={()=>setPreview(!preview)}>
-            {preview ? (ru?'Остановить показ':'Stop preview') : (ru?'Показать на клавишах по USB':'Preview on keys via USB')} · experimental
-          </button>}
+        <Card className="ambient-board">
+          {usbPreview && <div className="mb-4 flex flex-wrap items-center gap-3">
+            <button className="btn btn-sm" aria-describedby="preview-hint" aria-pressed={preview} onClick={()=>setPreview(!preview)}>
+            <Cable size={15}/>{preview ? (ru?'Остановить предпросмотр':'Stop preview') : (ru?'Предпросмотр на клавиатуре':'Preview on keyboard')}
+            </button>
+            <span className="text-xs text-muted flex-1 min-w-48" id="preview-hint">{ru?'Показывает эффект по USB, пока открыта вкладка. В память клавиатуры не сохраняется.':'Streams over USB while this tab is open. Does not save to keyboard memory.'}</span>
+          </div>}
           <KeyboardView modelId={modelId} brush={paint} setBrush={setPaint}
             keys={model.layout ?? []}
             colors={previewColors}
           />
+          <div className="ambient-setting">
+            <Slider label={ru?'Свечение интерфейса':'Interface glow'} min={0} max={100} step={5} value={intensity}
+              format={v=>v?v+'%':ru?'Выкл.':'Off'} onChange={v=>{setIntensity(v);localStorage.setItem('swordry-ambient',String(v))}}/>
+          </div>
         </Card>
         {liveCapable(model) && <KeyAnimCard modelId={modelId} />}
       </div>
       <div className="flex flex-col gap-5">
         <Card title={t('effect')}>
           {animating && <p className="text-xs text-muted mb-3">{t('keyAnimActive')}</p>}
-          <div className="flex flex-wrap gap-1.5">
+          <ChoiceRing label={t('effect')} className="flex flex-wrap gap-1.5">
             {[...modes, { mode: USER_LIGHT_MODE, name: t('perKey'), caps: 1 }].map((m) => (
               <button
                 key={m.mode}
@@ -180,7 +195,7 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
                 {tn(m.name)}
               </button>
             ))}
-          </div>
+          </ChoiceRing>
         </Card>
         <Card title={perKey ? t('perKey') : tn(cur?.name ?? '') || t('lighting')}>
 

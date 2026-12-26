@@ -57,12 +57,13 @@ export const DeviceSetup = ({ modelId }: { modelId: string }) => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(5,7,12,0.78)', backdropFilter: 'blur(6px)' }}>
-      <div className="panel glow w-[640px] overflow-hidden fade-in" key={step}>
+      <div className="panel glow w-[640px] max-h-[92vh] overflow-y-auto fade-in">
         <div className="flex">
-          <div className="p-8 flex-1 flex flex-col gap-4 min-h-[400px]">
-            <div className="flex items-center gap-2 text-xs text-muted">
-              {[0, 1, 2].map((i) => <span key={i} className="h-1.5 rounded-full transition-all" style={{ width: i === step ? 28 : 10, background: i <= step ? 'var(--color-accent)' : 'var(--color-line-2)' }} />)}
+          <div className="p-8 flex-1 flex flex-col gap-4 min-h-[400px] setup-content">
+            <div className="flex items-center gap-2 text-xs text-muted" aria-live="polite">
+              {[0, 1, 2].map((i) => <span key={i} className="setup-step h-1.5 rounded-full" style={{ width: i === step ? 28 : 10, background: i <= step ? 'var(--color-accent)' : 'var(--color-line-2)' }} />)}
               <span className="ml-2">{step + 1} / 3</span>
+              <span key={step} className="setup-hint">{(s.prefs.language==='ru'?['Подключение','Персонализация','Проверка настроек']:['Connection','Personalization','Review'])[step]}</span>
             </div>
 
             {step === 0 && (
@@ -138,7 +139,8 @@ export const DeviceSetup = ({ modelId }: { modelId: string }) => {
                 : <button className="btn btn-primary" disabled={reading} onClick={() => void finish()}>{t('done')}<Check size={16} /></button>}
             </div>
           </div>
-          <div className="w-[240px] shrink-0 flex items-center justify-center p-6" style={{ background: 'transparent' }}>
+          <div className="setup-photo w-[240px] shrink-0 flex items-center justify-center p-6" data-step={step} style={{ background: 'transparent' }}>
+            {step===2&&readOk===true&&<Check className="setup-check" size={28}/>}
             <img src={imageFor(image)} alt={model.name} className="max-h-[300px] w-full object-contain drop-shadow-2xl" draggable={false} />
           </div>
         </div>

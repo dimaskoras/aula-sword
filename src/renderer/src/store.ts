@@ -8,7 +8,7 @@ import { DICT, NAMES, detectLang, type Lang, type TKey } from './i18n';
 import { schedule, type Section } from './apply';
 import { applyTheme, initTheme } from './theme';
 
-export interface Toast { id: number; text: string; kind: 'ok' | 'error' | 'info' }
+export interface Toast { modelId?:string; photo?:string; id: number; text: string; kind: 'ok' | 'error' | 'info' }
 
 interface State {
   auto:Record<string,{base:string;previous?:string}>;
@@ -55,7 +55,7 @@ interface State {
   setActiveProfile(modelId: string, id: string): void;
   replaceSettings(modelId: string, data: DeviceSettingsFile): void;
   save(modelId: string): Promise<void>;
-  toast(text: string, kind?: Toast['kind']): void;
+  toast(text: string, kind?: Toast['kind'], device?:Pick<Toast,'modelId'|'photo'>): void;
   setBusy(key: string, v: boolean): void;
   deviceFor(modelId: string): DeviceStatus | undefined;
   call<T = unknown>(modelId: string, method: string, ...args: unknown[]): Promise<T>;
@@ -110,7 +110,7 @@ export const useStore = create<State>((set, get) => ({
       if (fresh.length) {
         set({ selectedModel: fresh[0].modelId });
         const name = modelById(fresh[0].modelId)?.name ?? fresh[0].productName;
-        get().toast(`${name} · ${get().t('connected')}`, 'ok');
+        get().toast(`${name} · ${get().t('connected')}`, 'ok',{modelId:fresh[0].modelId});
       }
     });
     window.sword.onLog((e) => set((s) => ({ log: [...s.log.slice(-999), e] })));
@@ -255,9 +255,9 @@ export const useStore = create<State>((set, get) => ({
       ? {...data,activeProfile:auto.base} : data);
   },
 
-  toast(text, kind = 'info') {
+  toast(text, kind = 'info',device) {
     const id = ++toastId;
-    set((s) => ({ toasts: [...s.toasts.filter(t=>t.text!==text || t.kind!==kind).slice(-2), { id, text, kind }] }));
+    set((s) => ({ toasts: [...s.toasts.filter(t=>t.text!==text || t.kind!==kind).slice(-2), { id, text, kind, ...device }] }));
     setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), kind === 'error' ? 6000 : 3000);
   },
 

@@ -5,6 +5,7 @@ import { About } from './About';
 import { UpdatesPanel } from './UpdatesPanel';
 import { SoftwarePanel } from './SoftwarePanel';
 import { useStore, useT, useTn } from '../store';
+import {ChoiceRing} from './Motion';
 import { ACCENTS } from '../theme';
 import { LANGUAGES } from '../i18n';
 import {Equalizer} from './Equalizer';
@@ -44,15 +45,14 @@ export const AppSettings = () => {
         </div>
         <div className="py-2 flex items-center justify-between">
           <span className="flex flex-col"><span className="text-sm">{t('theme')}</span><span className="text-xs text-muted">{t('themeHint')}</span></span>
-          <Dropdown value={prefs.theme} options={[{ value: 'system', label: t('system') }, { value: 'light', label: t('light') }, { value: 'dark', label: t('dark') }]} onChange={(v) => void setPrefs({ theme: v })} />
+          <Segmented value={prefs.theme} options={[{ value: 'system', label: t('system') }, { value: 'light', label: t('light') }, { value: 'dark', label: t('dark') }]} onChange={(v) => void setPrefs({ theme: v })} />
         </div>
         <div className="py-2 flex items-center justify-between gap-4">
           <span className="flex flex-col"><span className="text-sm">{t('accent')}</span><span className="text-xs text-muted">{t('accentHint')}</span></span>
-          <div className="flex items-center gap-2">
-            <button className="h-7 w-7 rounded-full border-2" title={t('system')} style={{ background: 'var(--color-panel-2)', borderColor: prefs.accent === 'system' ? '#fff' : 'transparent' }} onClick={() => void setPrefs({ accent: 'system' })}>⊞</button>
-            {ACCENTS.map((a) => <button key={a.id} className="h-7 w-7 rounded-full border-2 transition-colors" title={tn(a.name)} style={{ background: a.hex, borderColor: prefs.accent === a.id ? '#fff' : 'transparent' }} onClick={() => void setPrefs({ accent: a.id })} />)}
-
-          </div>
+          <ChoiceRing label={t('accent')} className="flex flex-wrap gap-2">
+            <button aria-pressed={prefs.accent==='system'} className="h-7 w-7 rounded-full border-2" title={t('system')} style={{ background: 'var(--color-panel-2)', borderColor: prefs.accent === 'system' ? '#fff' : 'transparent' }} onClick={() => void setPrefs({ accent: 'system' })}>⊞</button>
+            {ACCENTS.map((a) => <button key={a.id} aria-pressed={prefs.accent===a.id} className="h-7 w-7 rounded-full border-2 transition-colors" title={tn(a.name)} style={{ background: a.hex, borderColor: prefs.accent === a.id ? '#fff' : 'transparent' }} onClick={() => void setPrefs({ accent: a.id })} />)}
+          </ChoiceRing>
         </div>
         <label className="flex items-center justify-between gap-4 py-2"><span className="text-sm">{t('yourName')}</span><input className="input w-56" value={prefs.userName} maxLength={32} onChange={(e) => void setPrefs({ userName: e.target.value })} /></label>
         <div className="flex items-center justify-between gap-4 py-2">

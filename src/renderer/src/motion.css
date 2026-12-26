@@ -1,0 +1,161 @@
+.choice-ring { position:relative; isolation:isolate; }
+.choice-marker {
+  position:absolute; inset:0 auto auto 0; pointer-events:none; z-index:2;
+  outline:2px solid var(--color-accent); outline-offset:2px; border-radius:999px;
+}
+.choice-ring:has(.btn) .choice-marker {border-radius:12px}
+.choice-ring > button { position:relative }
+.choice-ring > button[aria-pressed=true] {border-color:transparent}
+.profile-hint {position:relative}
+.profile-hint::after {
+  content:attr(aria-label);position:absolute;top:calc(100% + 6px);right:0;
+  background:var(--color-text);color:var(--color-bg);padding:6px 10px;border-radius:8px;
+  pointer-events:none;white-space:nowrap;opacity:0;visibility:hidden;font-size:12px;
+}
+.profile-hint:is(:hover,:focus-visible)::after {opacity:1;visibility:visible}
+@media (prefers-reduced-motion:no-preference) {
+  .profile-hint::after {transform:translateY(-4px);transition:opacity .15s,transform .15s}
+  .profile-hint:is(:hover,:focus-visible)::after {transform:none;transition-delay:.32s}
+}
+.profile-actions {
+  position:fixed; margin:0; inset:auto; padding:6px; border:1px solid var(--color-line-2);
+  background:var(--color-panel); color:var(--color-text); border-radius:16px;
+  box-shadow:0 12px 40px #0003;
+}
+.profile-actions:popover-open {display:grid;gap:4px}
+.profile-actions .btn {justify-content:start}
+.tool-drawer {display:grid;grid-template-rows:1fr; min-width:0}
+.tool-drawer>div {min-height:0;min-width:0}
+.tool-drawer[data-folded=true] {grid-template-rows:0fr;opacity:0}
+.tool-drawer[data-folded=true]>div {overflow:hidden}
+.tool-drawer:not([data-folded=true])>div {overflow:clip;overflow-clip-margin:6px}
+
+.device-tile {min-width:0;align-self:start;border-radius:20px}
+.device-tile[draggable=true] {cursor:grab}
+.device-tile[data-target=true] {outline:2px solid var(--color-accent);outline-offset:3px}
+.device-tile[data-expanded=true] article {border-color:var(--color-accent)}
+.device-photo {
+  position:relative;display:flex;align-items:center;justify-content:center;
+  height:108px;cursor:pointer;width:100%;border-radius:14px;
+}
+.device-photo .expander {position:absolute;right:4px;top:2px;color:var(--color-muted)}
+.device-photo[aria-expanded=true] {height:137px}
+.device-photo[aria-expanded=true] .expander {transform:rotate(180deg)}
+.device-photo[aria-expanded=true] img {filter:drop-shadow(0 6px 6px #0002)}
+.quick-settings {display:grid;grid-template-rows:0fr;opacity:0}
+.quick-settings[data-open=true] {grid-template-rows:1fr;opacity:1}
+.quick-settings>div {min-height:0;overflow:clip;overflow-clip-margin:4px}
+.quick-settings[data-open=false]>div {visibility:hidden}
+.quick-settings .input {max-width:100%}
+.notice {max-width:min(420px,80vw);border-radius:18px;background:var(--color-panel);box-shadow:0 6px 20px #0002}
+.notice>svg {flex-shrink:0;color:var(--color-accent)}
+.notice[data-kind=ok]>svg {color:var(--color-ok)}
+.notice[data-kind=error]>svg {color:var(--color-danger)}
+.connection-photo,.search-photo {width:52px;height:52px;flex-shrink:0;display:grid;place-items:center;position:relative}
+.connection-photo img {object-fit:contain;max-height:48px}
+.connection-photo svg,.setup-check {position:absolute;right:0;bottom:2px;background:var(--color-ok);color:#08210d;border-radius:50%;padding:2px}
+.connection-photo::before,.search-photo[data-busy=true]::before {
+  content:"";position:absolute;inset:4px;border-radius:50%;border:1px solid var(--color-accent);opacity:0;
+}
+.setup-photo {position:relative}
+.setup-check {bottom:20%;right:20%;z-index:1}
+.setup-hint {color:var(--color-accent-2)}
+.update-progress {overflow:hidden;min-width:128px}
+button.update-progress:disabled,button.scan-button:disabled {opacity:1;cursor:progress}
+.progress-fill {position:absolute;inset:0;transform-origin:left center;background:color-mix(in srgb,var(--color-accent) 25%,transparent);z-index:-1}
+.charge-cursor {color:var(--color-accent);filter:drop-shadow(0 0 4px currentColor)}
+.charge-column:hover>div {filter:brightness(1.15)}
+.dpi-ruler {
+  background-image:repeating-linear-gradient(90deg,var(--color-muted) 0 1px,transparent 1px 9px);
+  background-size:100% 5px;background-repeat:repeat-x;background-position-y:100%;min-width:92px;
+}
+.dpi-stage>div:first-child {flex-wrap:wrap}
+.dpi-stage .chip[aria-pressed=true] {border-color:var(--color-accent)}
+.slider-value {font-variant-numeric:tabular-nums}
+input[type=range]:focus-visible,.device-photo:focus-visible {outline:2px solid var(--color-accent);outline-offset:5px}
+.band-fader {height:112px;width:6px;border-radius:4px;background:var(--color-line-2);position:relative;display:block;margin:7px 0}
+.band-fader>span {position:absolute;inset:auto 0 0;border-radius:4px;background:var(--color-accent);pointer-events:none}
+.band-fader>span::after {content:"";position:absolute;top:-7px;left:-4px;width:14px;height:14px;border:3px solid var(--color-accent);border-radius:50%;background:white;box-shadow:0 2px 6px #0003}
+.band-fader input[type=range] {position:absolute;top:-7px;left:-10px;height:126px;width:26px;opacity:0;cursor:ns-resize}
+.band-fader:focus-within {outline:2px solid var(--color-accent);outline-offset:7px}
+.spectrum {width:100%;height:44px;color:var(--color-accent);margin-bottom:12px}
+html[data-theme=dark] audio {color-scheme:dark}
+
+@property --ambient {syntax:"<color>";inherits:true;initial-value:transparent}
+.lighting-workspace {min-width:0}
+.lighting-workspace>div {min-width:0}
+.ambient-board {position:relative;isolation:isolate}
+.ambient-board::before {
+  content:"";position:absolute;inset:1px;z-index:-1;pointer-events:none;border-radius:inherit;
+  opacity:calc(.32 * var(--power));background:radial-gradient(ellipse at 50% 40%,var(--ambient),transparent 72%);
+}
+.lighting-workspace[data-rainbow=true] .ambient-board::before {
+  background:linear-gradient(115deg,#8080ff,#40bdff,#3ee5ab,#ffd967,#ff557e,#8080ff);
+  background-size:250% 100%;mask-image:radial-gradient(ellipse,#000,transparent 74%);
+}
+.ambient-board .btn::before {
+  box-shadow:inset 0 1px 2px #ffffff38,inset 0 -3px 8px color-mix(in srgb,var(--ambient) calc(24% * var(--power)),transparent);
+}
+.ambient-setting {border-top:1px solid var(--color-line);margin-top:16px;padding-top:6px}
+.lighting-workspace .studio-view {background:transparent}
+.crop-guides {position:absolute;inset:0;pointer-events:none}
+.crop-guides::before,.crop-guides::after {content:"";position:absolute;background:white;box-shadow:0 0 2px #101016}
+.crop-guides::before {top:50%;height:1px;width:100%}
+.crop-guides::after {left:50%;width:1px;height:100%}
+.crop-guides[data-x=true]::after,.crop-guides[data-y=true]::before {background:var(--color-accent)}
+.library-shell {display:flex;gap:8px;align-items:center;min-width:0}
+.library-rail {display:flex;flex:1;gap:14px;min-width:0;padding:10px;overflow-x:auto;scroll-snap-type:x proximity}
+.library-rail>div {flex:0 0 104px;min-width:0;scroll-snap-align:start}
+.library-rail [data-thumb] {position:relative}
+.library-rail [data-thumb]::after {content:"";position:absolute;inset:0;pointer-events:none;opacity:0;background:linear-gradient(115deg,transparent 25%,#fff3 50%,transparent 75%)}
+.library-rail [data-thumb]:is(:focus-visible,:hover)::after {opacity:1}
+@media (prefers-reduced-motion:no-preference) {
+  .choice-marker {transition:transform .23s var(--glass-ease),width .2s,height .2s}
+  .profile-actions:popover-open,.rgb-dialog[open] {animation:palette-in .18s var(--glass-ease)}
+  .tool-drawer,.quick-settings {transition:grid-template-rows .22s var(--glass-ease),opacity .16s}
+  .tool-drawer:not([data-folded=true]) .studio-tools {animation:panel-in .18s var(--glass-ease)}
+  .device-photo {transition:height .25s var(--glass-ease)}
+  .expander {transition:transform .22s var(--glass-ease)}
+  .device-photo img {animation:photo-in .34s var(--glass-ease)}
+  .device-tile article,.dpi-stage {transition:border-color .18s,background-color .2s,opacity .2s}
+  .toast.notice {animation:notice-arrive .32s cubic-bezier(.2,.82,.32,1.15)}
+  .notice[data-leaving=true] {animation:notice-out .18s ease-in forwards}
+  .connection-photo::before {animation:scan-wave .8s ease-out 2}
+  .search-photo[data-busy=true]::before {animation:scan-wave 1.1s ease-out infinite}
+  .connection-photo img {animation:photo-in .4s .12s both}
+  .connection-photo svg,.setup-check,.notice[data-kind=ok]>svg,.update-progress>svg.lucide-check {animation:confirm-in .32s .2s both}
+  .scan-button[aria-busy=true] svg,.update-progress[aria-busy=true] svg {animation:orbit 1s linear infinite}
+  .progress-fill {transition:transform .2s linear}
+  .setup-step {transition:width .24s var(--glass-ease),background .18s}
+  .setup-content>:not(:first-child,:last-child),.setup-hint {animation:panel-in .2s ease-out}
+  .setup-photo img {transition:transform .28s var(--glass-ease)}
+  .setup-photo[data-step="1"] img {transform:scale(1.08) rotate(-4deg)}
+  .slider-value {animation:digit-in .14s ease-out}
+  .band-fader:not(:active)>span {transition:height .23s var(--glass-ease)}
+  .studio .key[data-selected=true] {animation:key-select .22s ease-out}
+  .lighting-workspace {transition:--ambient .34s ease-out}
+  .ambient-board::before {transition:opacity .28s ease-out}
+  .lighting-workspace[data-rainbow=true] .ambient-board::before {animation:color-orbit 12s ease-in-out infinite alternate}
+  .library-rail [data-thumb]:is(:hover,:focus-visible)::after {animation:reflection .55s both}
+  button.btn.btn-primary:enabled:active,button.tab:enabled:active {--dip:.955;translate:0 1px}
+  @keyframes palette-in {from {opacity:0;transform:translateY(12px) scale(.98)}}
+  @keyframes digit-in {from {transform:translateY(2px);opacity:.68}}
+  @keyframes key-select {from {filter:brightness(1.55)}}
+  @keyframes scan-wave {from {opacity:.85;transform:scale(.3)} to {opacity:0;transform:scale(1.55)}}
+  @keyframes photo-in {from {opacity:0;transform:scale(.9)}}
+  @keyframes confirm-in {0% {transform:scale(.6);opacity:0} 70% {transform:scale(1.13)} 100% {transform:scale(1)}}
+  @keyframes notice-arrive {from {opacity:0;transform:translateY(15px) scale(.98)}}
+  @keyframes notice-out {to {opacity:0;transform:translateY(6px)}}
+  @keyframes color-orbit {to {background-position:100% 50%}}
+  @keyframes reflection {from {transform:translateX(-100%)} to {transform:translateX(100%)}}
+}
+@media (prefers-reduced-motion:reduce) {
+  .spectrum {display:none}
+  .library-rail {scroll-snap-type:none}
+}
+@media (forced-colors:active) {
+  .ambient-board::before {display:none}
+  .band-fader input[type=range] {opacity:1}
+  .band-fader>span {display:none}
+  .choice-marker {outline-color:Highlight}
+}
