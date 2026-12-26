@@ -35,7 +35,7 @@ win:
   icon: resources/swordry-logo/swordry.ico
 nsis:
   guid: aae9bf60-91c6-5981-a2fd-70ffe4dd8e98
-  createDesktopShortcut: always
+  createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Swordry
   installerIcon: resources/swordry-logo/swordry.ico

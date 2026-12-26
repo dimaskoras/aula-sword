@@ -1,3 +1,4 @@
+import {rememberPin} from './taskbar';
 import { app, type BrowserWindow } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -146,6 +147,7 @@ function queueRestart() {
     report('installing', { latest: state.latest });
     setQuitting(true);
     try {
+      rememberPin();
       autoUpdater.quitAndInstall(true, true);
     } catch {
       failed('Не удалось запустить обновление. Повторите попытку.');

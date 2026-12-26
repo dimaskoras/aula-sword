@@ -1,4 +1,5 @@
 import './elevatedHelper'; // must stay first
+import {appId,repairPin} from './taskbar';
 import { scanGear, controlGear, stopRK, exportUnknownDevices } from './gear';
 import { refreshKnob, startKnob, stopKnob } from './knob';
 import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, Notification, screen, session, shell, systemPreferences, Tray } from 'electron';
@@ -625,7 +626,8 @@ if (!gotLock) {
   app.on('second-instance', showMainWindow);
 
   app.whenReady().then(() => {
-    electronApp.setAppUserModelId('io.github.dimaskoras.sword');
+    electronApp.setAppUserModelId(appId);
+    repairPin();
     prefs = loadPrefs();
     applyOsdPrefs(prefs);
     applyAutostart(prefs);
