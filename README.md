@@ -1,6 +1,10 @@
 # Swordry
 
-## 1.2.0
+## 1.3.0
+
+[Что изменилось и как настроить профили, эквалайзер и обновление](docs/swordry-1.3.md)
+
+Для работы с исходниками используйте только [main](https://github.com/dimaskoras/aula-sword/tree/main). Правила выпуска описаны в [AGENTS.md](AGENTS.md).
 
 В обзоре устройства откройте «Поддержка функций». Для HID++, VIA, G5KB и HERO RGB выберите вкладку протокола и считайте возможности. Экспериментальную запись нужно разрешить отдельно на странице устройства. Для OpenRGB нажмите «Запустить или подключить OpenRGB». Для обращения в поддержку сохраните JSON через диагностику.
 
@@ -30,7 +34,7 @@ Windows utility for keyboards, mice and headsets. Distributed under GPL-3.0-or-l
 
 The single installer includes x64, x86 and ARM64 builds and creates a Swordry desktop shortcut. Use Windows x64, Node.js 22 and npm. Run `npm ci`, `npm run typecheck`, `npm test` and `npm run dist`. Output is in `release/`. The keyboard studio shares the vendor layout in `src/shared/models/s75pro.layout.json`. Three.js ships locally. The simulator can be started with `AULA_SIM_ONLY=1`, `AULA_SIM=s75pro` and a temporary `AULA_USER_DATA` folder.
 
-Increment the stable package version before pushing a new release to main. The release workflow checks types and tests before packaging NSIS. Installed clients read the latest stable release metadata, verify SHA-512 on download and install on exit or on request. The installer is unsigned.
+Increment the stable package version before pushing a new release to main. The release workflow checks types and tests before packaging NSIS. Installed clients read the latest stable release metadata, verify SHA-512 on download and restart after a requested or enabled automatic update. The installer is unsigned.
 
 
 ## 1.1.0
