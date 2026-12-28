@@ -81,6 +81,8 @@ export class DeviceManager extends EventEmitter {
     this.emit('log', e);
   }
 
+  confirmScreen: (name: string) => Promise<boolean> = async () => false;
+  private pendingScreens = new Set<Driver>();
   private unlocked = new WeakSet<Driver>();
   async call(key: string, method: string, args: unknown[]): Promise<unknown> {
     const d = this.drivers.get(key);
@@ -96,13 +98,33 @@ export class DeviceManager extends EventEmitter {
       'setReceiverLed','setButton','setButtons','uploadMacro','applyProfile']);
     if(method === 'setLiveLight' && (d.model.id !== 's75pro' || d.link !== 'usb')) throw Error('NOT_SUPPORTED: S75 Pro USB only');
     if(!allowed.has(method)) throw Error('Unsupported device method');
-    if(d.model.protocol==='aula04' && ['setKeymap','setMacros','resetBindings','uploadScreen','setSettings','setUserLight','setLighting','setBarLight'].includes(method))
+    if(d.model.protocol==='aula04' && ['setKeymap','setMacros','resetBindings','setSettings','setUserLight','setLighting','setBarLight'].includes(method))
       throw Error('Запись недоступна без чтения исходного блока памяти / Cannot back up device memory');
     if(d.model.protocol==='incott' && ['uploadMacro','applyProfile','setReceiverLed'].includes(method))
       throw Error('Cannot back up the complete mouse profile');
     if(!d.model.verified && !['status','readBanks','readLighting','readSettings','readAll','inspectScreen','noteLightMode'].includes(method)
       && !this.unlocked.has(d)) throw Error('Experimental control disabled');
     try {
+      if (method === 'uploadScreen') {
+        const { id, screen, features } = d.model;
+        const [frames, slot, source] = args;
+        if (source !== 'manual' || !['s75pro', 'f75max'].includes(id) || d.link !== 'usb' ||
+            !features.screen || !screen || slot !== 1) throw Error('Unsupported screen upload');
+        if (!Array.isArray(frames) || !frames.length || frames.length > screen.maxFrames ||
+            !Array.from(frames).every(f => f?.pixels instanceof Uint8Array &&
+              f.pixels.length === screen.width * screen.height * 2 &&
+              Number.isFinite(f.delayMs) && f.delayMs >= 30 && f.delayMs <= 500))
+          throw Error('Invalid screen frames');
+        if (this.pendingScreens.has(d)) throw Error('Screen upload already running');
+        this.pendingScreens.add(d);
+        try {
+          if (!await this.confirmScreen(d.model.name)) return false;
+          if (this.drivers.get(key) !== d || (!d.model.verified && !this.unlocked.has(d)))
+            throw Error('Device changed');
+          await d.call(method, [frames, slot]);
+          return true;
+        } finally { this.pendingScreens.delete(d); }
+      }
       return await d.call(method, args);
     } catch (e) {
       this.addLog('!', `${method}: ${(e as Error).message}`, key);

@@ -345,6 +345,17 @@ const applyOsdPrefs = (p: AppPrefs): void =>
   configureOsd({ onTop: p.osdOnTop, allDisplays: p.osdAllDisplays, position: p.osdPosition, duration: p.osdDuration });
 
 function registerIpc(): void {
+  manager.confirmScreen = async name => {
+    const ru = prefs.language === 'ru';
+    const result = await dialog.showMessageBox(win!, {
+      type: 'warning', title: 'Swordry', defaultId: 0, cancelId: 0,
+      buttons: ru ? ['Отмена', 'Заменить'] : ['Cancel', 'Replace'],
+      message: ru ? 'Заменить изображение на экране ' + name + '?' : 'Replace the image on ' + name + '?',
+      detail: ru ? 'Старое изображение нельзя восстановить с клавиатуры. Не отключайте USB до конца передачи.'
+        : 'The old image cannot be recovered from the keyboard. Keep USB connected until the transfer finishes.'
+    });
+    return result.response === 1;
+  };
   registerProfileRules();
   registerGameLights(mainWindow);
   app.on('before-quit', () => void stopRK());

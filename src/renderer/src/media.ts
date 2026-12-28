@@ -1,4 +1,4 @@
-// gif decoding + drawing helpers
+import { screenRect } from '@shared/screenFrames';
 import type { LibraryItem } from '@shared/ipc';
 
 export interface DecodedFrame { bitmap: ImageBitmap; delayMs: number }
@@ -45,11 +45,8 @@ export const CENTRE: CropPos = { x: 0.5, y: 0.5 };
 export function drawInto(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, bmp: ImageBitmap | undefined, w: number, h: number, mode: FitMode, pos: CropPos = CENTRE): void {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
   if (!bmp) return;
-  const s = mode === 'cover' ? Math.max(w / bmp.width, h / bmp.height) : Math.min(w / bmp.width, h / bmp.height);
-  const dw = bmp.width * s, dh = bmp.height * s;
-  const p = mode === 'cover' ? pos : CENTRE;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(bmp, (w - dw) * p.x, (h - dh) * p.y, dw, dh);
+  ctx.drawImage(bmp, ...screenRect(bmp, w, h, mode, pos));
 }
 
 export function cropRoom(bmp: { width: number; height: number }, w: number, h: number): { x: number; y: number } {

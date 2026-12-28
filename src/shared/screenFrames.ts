@@ -22,3 +22,12 @@ export function fitFrames(frames: TimedFrame[], max: number, minDelayMs = 0): { 
   }
   return out.map((x) => ({ index: x.index, delayMs: Math.round(x.delayMs) }));
 }
+
+/** Destination rectangle shared by the preview and RGB565 encoder. */
+export function screenRect(bmp: { width: number; height: number }, w: number, h: number,
+  mode: 'cover' | 'fit', pos: { x: number; y: number }): [number, number, number, number] {
+  const scale = (mode === 'cover' ? Math.max : Math.min)(w / bmp.width, h / bmp.height);
+  const dw = bmp.width * scale, dh = bmp.height * scale;
+  const p = mode === 'cover' ? pos : { x: 0.5, y: 0.5 };
+  return [(w - dw) * p.x, (h - dh) * p.y, dw, dh];
+}

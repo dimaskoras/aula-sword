@@ -17,8 +17,9 @@ const SLOT = 1;
 const MIN_DELAY_MS = 30;
 const MAX_DELAY_MS = 500;
 
-export const ScreenPanel = ({ modelId }: { modelId: string }) => {
+export const ScreenPanel = ({ modelId, enabled }: { modelId: string; enabled: boolean }) => {
   const t = useT();
+  const ru = useStore(s => s.prefs.language === 'ru');
   const model = modelById(modelId)!;
   const call = useStore((s) => s.call);
   const dev = useStore((s) => s.deviceFor(modelId));
@@ -91,7 +92,7 @@ export const ScreenPanel = ({ modelId }: { modelId: string }) => {
   const room = img && mode === 'cover' ? cropRoom(img.frames[0].bitmap, scr.width, scr.height) : { x: 0, y: 0 };
   const movable = room.x > 0.5 || room.y > 0.5;
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>): void => {
-    if (!movable) return;
+    if (!movable || uploading) return;
     showGuides(true);
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { px: e.clientX, py: e.clientY, pos };
@@ -109,7 +110,7 @@ export const ScreenPanel = ({ modelId }: { modelId: string }) => {
   const onUp = (): void => { drag.current = null; showGuides(false); };
 
   const upload = async (): Promise<void> => {
-    if (!img) return;
+    if (!img || !enabled || uploading || !dev || wireless) return;
     setPct(0);
     try {
       const off = new OffscreenCanvas(scr.width, scr.height);
@@ -120,11 +121,11 @@ export const ScreenPanel = ({ modelId }: { modelId: string }) => {
         frames.push({ pixels: rgb565(ctx.getImageData(0, 0, scr.width, scr.height).data, scr.width, scr.height), delayMs: f.delayMs });
       }
       normalUpload.current = true;
-      await call(modelId, 'uploadScreen', frames, SLOT);
+      if (!await call<boolean>(modelId, 'uploadScreen', frames, SLOT, 'manual')) return;
       const stored: StoredScreen = { name: img.name, dataUrl: img.dataUrl, mode, frames: n, thumb: thumbnail(img.frames[0].bitmap), pos };
       await window.sword.saveScreen(modelId, SLOT, stored);
       setSaved(true);
-      toast(t('applied'), 'ok');
+      toast(ru ? 'Передача завершена. Проверьте экран клавиатуры.' : 'Transfer finished. Check the keyboard screen.', 'ok');
     } catch {
       // call() has already shown the error
     } finally {
@@ -151,19 +152,21 @@ export const ScreenPanel = ({ modelId }: { modelId: string }) => {
           </div>
         </div>
         <div className="flex justify-center mt-4">
-          <Segmented value={mode} onChange={setMode} options={[{ value: 'cover', label: t('cover') }, { value: 'fit', label: t('fit') }]} />
+          <Segmented value={mode} onChange={v => { if (!uploading) { setMode(v); setSaved(false); } }} options={[{ value: 'cover', label: t('cover') }, { value: 'fit', label: t('fit') }]} />
         </div>
         <div className="text-xs text-muted text-center mt-3">{scr.width} × {scr.height} · {img ? `${plan.length} ${t('frames')}` : '—'}</div>
       </Card>
 
       <div className="flex flex-col gap-5 min-w-0">
         <Card>
-          {img && limit > 1 && <Slider label={t('frames')} min={1} max={limit} value={n} onChange={setCount} />}
+          {dev && !wireless && !enabled && <p className="text-sm text-muted mb-3">{ru ? 'Включите экспериментальную запись вверху страницы.' : 'Enable experimental writes at the top of the page.'}</p>}
+          {img && movable && <p className="text-sm text-muted mb-3">{ru ? 'Перетащите изображение в окне предпросмотра, чтобы выбрать область обрезки.' : 'Drag the preview to adjust the crop.'}</p>}
+          {img && limit > 1 && <Slider label={t('frames')} min={1} max={limit} value={n} onChange={v => { if (!uploading) { setCount(v); setSaved(false); } }} />}
           <div className={`flex items-center gap-3 ${img && limit > 1 ? 'mt-3' : ''}`}>
             {wireless
               ? <div className="flex items-center gap-2 text-sm flex-1" style={{ color: 'var(--color-warn)' }}><Cable size={16} className="shrink-0" />{t('needsCable')}</div>
               : <div className="text-sm text-muted truncate flex-1">{img && !saved ? img.name : ''}</div>}
-            <button className="btn btn-primary shrink-0" style={{ minWidth: 150 }} disabled={model.protocol === 'aula04' || !dev || wireless || !img || uploading} onClick={() => void upload()}>
+            <button className="btn btn-primary shrink-0" style={{ minWidth: 150 }} disabled={!enabled || !dev || wireless || !img || uploading} onClick={() => void upload()}>
               <UploadCloud size={15} />{uploading ? `${pct ?? 0}%` : t('upload')}
             </button>
           </div>

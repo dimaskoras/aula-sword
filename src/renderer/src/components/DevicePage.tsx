@@ -82,8 +82,8 @@ export const DevicePage = () => {
         label={ru?'Экспериментальная запись до закрытия страницы':'Experimental writes until leaving this page'}
         onChange={enabled=>void window.sword.call(key,'allowExperimental',enabled)
           .then(()=>unlock(enabled?key:undefined)).catch(()=>unlock(undefined))}/>}
-      {model.protocol==='aula04' && ['keys','macros','screen','settings','lighting'].includes(tab) &&
-        <p className="text-sm text-muted">{ru?'Редактор работает на ПК. Раскладку, макросы, TFT, настройки и пресеты RGB нельзя восстановить из памяти устройства. Запись отключена.':'Layouts, macros, screen data, custom colors and settings are local only. Device writes require a readable backup.'}</p>}
+      {model.protocol==='aula04' && ['keys','macros','settings','lighting'].includes(tab) &&
+        <p className="text-sm text-muted">{ru?'Редактор работает на ПК. Раскладку, макросы, настройки и пресеты RGB нельзя восстановить из памяти устройства. Запись отключена.':'Layouts, macros, custom colors and settings are local only. Device writes require a readable backup.'}</p>}
       {modelId==='f75' && <p className="text-xs text-muted">{ru?'F75 ANSI · USB CD. Запись только после чтения и резервной копии. Макросы остаются на ПК. Для E1 доступно только чтение.':'F75 ANSI · USB CD. Backup required. Macros stay on PC. E1 is read-only.'}</p>}
       {modelId==='sc900' && <p className="text-xs text-muted">{ru?'Профиль и макросы хранятся на ПК. Параметры мыши проверяются чтением. Светодиод приёмника не возвращает исходное состояние.':'Profiles and macros stay local. Mouse settings require read-back. Receiver LED has no baseline.'}</p>}
       {tab==='overview' && <Support caps={nativeCapabilities(model)} ru={ru}/>}
@@ -97,7 +97,7 @@ export const DevicePage = () => {
         {tab === 'lighting' && <LightingPanel modelId={modelId} />}
         {tab === 'keys' && <KeysPanel modelId={modelId} />}
         {tab === 'macros' && <MacrosPanel modelId={modelId} />}
-        {tab === 'screen' && <ScreenPanel modelId={modelId} />}
+        {tab === 'screen' && <ScreenPanel key={modelId} modelId={modelId} enabled={model.verified || (!!key && unlocked === key)} />}
         {tab === 'settings' && <KbSettingsPanel modelId={modelId} />}
         {tab === 'dpi' && <DpiPanel modelId={modelId} />}
         {tab === 'buttons' && <ButtonsPanel modelId={modelId} />}

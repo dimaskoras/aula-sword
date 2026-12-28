@@ -9,6 +9,10 @@ Compared Swordry 1.1.9 (`aa1fe97`) with 1.2.0 (`f29bbae`). The Sonix packet enco
 | F75 Max | Clock exchange on MI_03/FF13:01. MI_02/FF68:61 is the separate TFT endpoint. | The screen-write protocol returns pacing responses. Existing keymap/macro and media persistence cannot be recovered from those responses. |
 | L99 | Manual clock exchange with commit and session close. | GIF storage uses the touchscreen USB serial channel. The keyboard HID settings endpoint and the screen are independently addressed. The clock payload can clear displayed monitor/weather readings. |
 
+## Manual TFT replacement (1.3.3)
+
+Only S75 Pro (135 × 240) and F75 Max (128 × 128) over USB accept manual slot 1 replacement. Max requires the session unlock. The main process validates RGB565 frames and requests explicit confirmation. Cancel leaves the device and local selection history untouched. The previous image cannot be read back or rolled back. Completion means the transfer finished, not that persistence was verified. Check the physical display. No automatic startup upload or L99 HID upload is allowed.
+
 ## Backup and rollback
 
 The F75 driver validates the endpoint, identity, reply headers and applicable signatures. Each change preserves unrelated positions and reads the complete affected banks. Backups under `userData/backups/hardware/f75-*` contain raw bytes and a separate SHA-256 file. Verify the pair before recovery. The backup name gives the record order: `base-fn-restore` is two 512-byte banks, `palette-config` is 512 + 128 bytes, `per-key` is 378 + 128 bytes. Individual layer and config backups contain one bank. Backups may include the keyboard's stored bindings.
