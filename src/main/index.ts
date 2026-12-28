@@ -1,4 +1,5 @@
 import './elevatedHelper'; // must stay first
+import {registerGameLights} from './gameLights';
 import {registerProfileRules} from './profileRules';
 import {appId,repairPin} from './taskbar';
 import { scanGear, controlGear, stopRK, exportUnknownDevices } from './gear';
@@ -345,6 +346,7 @@ const applyOsdPrefs = (p: AppPrefs): void =>
 
 function registerIpc(): void {
   registerProfileRules();
+  registerGameLights(mainWindow);
   app.on('before-quit', () => void stopRK());
   ipcMain.handle('gear:scan', () => scanGear(manager.unresolved));
   ipcMain.handle('gear:unknown-dump', exportUnknownDevices);

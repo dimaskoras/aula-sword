@@ -1,6 +1,8 @@
 diagnostics/
 .env
 .env.*
+native/Chroma/bin/
+native/Chroma/obj/
 node_modules
 out
 dist

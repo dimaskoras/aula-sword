@@ -1,4 +1,5 @@
-import { isOverridden } from '../../overrides';
+import {GameLighting} from './GameLighting';
+import { isOverridden, useGaming } from '../../overrides';
 import {ChoiceRing} from '../Motion';
 import { IndicatorGuide } from './IndicatorGuide';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -124,7 +125,8 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
   const ru = useStore(s=>s.prefs.language==='ru');
   const source = useRef(simulated);
   source.current = simulated;
-  const usbPreview = modelId === 's75pro' && device?.link === 'usb' && !anim?.enabled;
+  const playing=useGaming(s=>modelId==='s75pro' && !!s.source);
+  const usbPreview = !playing && modelId === 's75pro' && device?.link === 'usb' && !anim?.enabled;
   useEffect(() => {
     if (!preview || !usbPreview) { setPreview(false); return; }
     let stopped = false, timer = 0;
@@ -148,7 +150,7 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
 
   const setL = (patch: Partial<typeof kb.lighting>): void => update(modelId, (p) => { if (p.keyboard) Object.assign(p.keyboard.lighting, patch); }, 'lighting');
 
-  const previewColors = animPreview ?? (showLive && !preview ? liveColors : simulated);
+  const previewColors = playing && liveColors ? liveColors : animPreview ?? (showLive && !preview ? liveColors : simulated);
   const ambient=perKey?paint:kb.lighting.color;
   const rainbow=!perKey && kb.lighting.colorful && kb.lighting.mode!==0;
 
@@ -172,6 +174,7 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
               format={v=>v?v+'%':ru?'Выкл.':'Off'} onChange={v=>{setIntensity(v);localStorage.setItem('swordry-ambient',String(v))}}/>
           </div>
         </Card>
+        {modelId==='s75pro' && <GameLighting ru={ru} usb={device?.link==='usb'}/>}
         {liveCapable(model) && <KeyAnimCard modelId={modelId} />}
       </div>
       <div className="flex flex-col gap-5">

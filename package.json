@@ -1,7 +1,7 @@
 {
   "name": "swordry",
   "productName": "Swordry",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Windows peripheral configuration utility",
   "main": "./out/main/index.js",
   "author": "Swordry contributors",
@@ -13,7 +13,8 @@
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
-    "dist": "electron-vite build && electron-builder --win nsis --x64 --ia32 --arm64 --publish never",
+    "build:chroma": "dotnet publish native/Chroma -c Release -o release/chroma --nologo",
+    "dist": "npm run build:chroma && electron-vite build && electron-builder --win nsis --x64 --ia32 --arm64 --publish never",
     "screenshots": "electron-vite build && node scripts/screenshots.cjs"
   },
   "dependencies": {

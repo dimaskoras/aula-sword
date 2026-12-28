@@ -4,6 +4,19 @@ import type { DeviceStatus, LogEntry } from '@shared/types';
 import type { BluetoothState, CliRequest, CliResult, DeviceProgress, DevNavigate, DisplayPowerState, HwEvent, LiveLight, MediaPlaybackState, OsdPayload, UpdateState } from '@shared/ipc';
 
 const api: SwordApi = {
+  watchGames:enabled=>ipcRenderer.invoke('games:watch',enabled),
+  configureCS:()=>ipcRenderer.invoke('games:cs2'),
+  downloadCore:()=>ipcRenderer.invoke('games:core'),
+  onGameFrame:cb=>{
+    const handle=(_:unknown,frame:import('@shared/gameLights').GameFrame)=>cb(frame);
+    ipcRenderer.on('games:frame',handle);
+    return ()=>ipcRenderer.off('games:frame',handle);
+  },
+  onGameStatus:cb=>{
+    const handle=(_:unknown,status:import('@shared/gameLights').GameStatus)=>cb(status);
+    ipcRenderer.on('games:status',handle);
+    return ()=>ipcRenderer.off('games:status',handle);
+  },
   chooseApp:()=>ipcRenderer.invoke('profiles:choose'),
   runningApps:paths=>ipcRenderer.invoke('profiles:running',paths),
   scanGear: () => ipcRenderer.invoke('gear:scan'),

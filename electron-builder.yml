@@ -11,6 +11,9 @@ files:
   - resources/swordry-logo/swordry-icon-256.png
   - resources/swordry-logo/swordry.ico
 extraResources:
+  - from: release/chroma
+    to: chroma
+    filter: ['Swordry.Chroma.exe', 'RazerSdkReader.LICENSE.txt']
   - from: resources/peripherals
     to: peripherals
   - from: resources/knob-watch.ps1
