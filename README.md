@@ -1,6 +1,8 @@
 # Swordry
 
-## 1.3.3
+## 1.5.0
+
+[Swordry Truck Sync, Game Mode и сохранение RGB](docs/truck-sync.md)
 
 [Игровая подсветка S75 Pro по USB](docs/game-lighting.md)
 
