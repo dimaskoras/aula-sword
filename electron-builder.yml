@@ -11,6 +11,9 @@ files:
   - resources/swordry-logo/swordry-icon-256.png
   - resources/swordry-logo/swordry.ico
 extraResources:
+  - from: release/truck
+    to: truck
+    filter: ['SwordryTruckSync.dll', 'sdk_license.txt']
   - from: release/chroma
     to: chroma
     filter: ['Swordry.Chroma.exe', 'RazerSdkReader.LICENSE.txt']

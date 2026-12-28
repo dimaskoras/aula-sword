@@ -1,3 +1,4 @@
+import {TruckPanel} from './TruckPanel';
 import { modelById } from '@shared/models';
 import { activeProfile, useStore, useT, useTn } from '../../store';
 import { Card, Select, Toggle } from '../ui';
@@ -20,6 +21,7 @@ export const KbSettingsPanel = ({ modelId }: { modelId: string }) => {
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+      {modelId==='s75pro' && <TruckPanel ru={ru} usb={dev?.link==='usb'}/>}
       <Card title={t('kbConfig')}>
         {(model.settings ?? []).map((s) =>
           s.type === 'check' ? (

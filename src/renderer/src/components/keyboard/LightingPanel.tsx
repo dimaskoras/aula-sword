@@ -1,4 +1,4 @@
-import {GameLighting} from './GameLighting';
+import {useTruck} from '../../truckMode';
 import { isOverridden, useGaming } from '../../overrides';
 import {ChoiceRing} from '../Motion';
 import { IndicatorGuide } from './IndicatorGuide';
@@ -125,7 +125,8 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
   const ru = useStore(s=>s.prefs.language==='ru');
   const source = useRef(simulated);
   source.current = simulated;
-  const playing=useGaming(s=>modelId==='s75pro' && !!s.source);
+  const truckLive=useTruck(s=>modelId==='s75pro' && !!s.live);
+  const playing=useGaming(s=>modelId==='s75pro' && !!s.source)||truckLive;
   const usbPreview = !playing && modelId === 's75pro' && device?.link === 'usb' && !anim?.enabled;
   useEffect(() => {
     if (!preview || !usbPreview) { setPreview(false); return; }
@@ -174,7 +175,6 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
               format={v=>v?v+'%':ru?'Выкл.':'Off'} onChange={v=>{setIntensity(v);localStorage.setItem('swordry-ambient',String(v))}}/>
           </div>
         </Card>
-        {modelId==='s75pro' && <GameLighting ru={ru} usb={device?.link==='usb'}/>}
         {liveCapable(model) && <KeyAnimCard modelId={modelId} />}
       </div>
       <div className="flex flex-col gap-5">

@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
     "build:chroma": "dotnet publish native/Chroma -c Release -o release/chroma --nologo",
-    "dist": "npm run build:chroma && electron-vite build && electron-builder --win nsis --x64 --ia32 --arm64 --publish never",
+    "build:truck": "powershell.exe -NoProfile -File scripts/truck.ps1",
+    "dist": "npm run build:truck && npm run build:chroma && electron-vite build && electron-builder --win nsis --x64 --ia32 --arm64 --publish never",
     "screenshots": "electron-vite build && node scripts/screenshots.cjs"
   },
   "dependencies": {

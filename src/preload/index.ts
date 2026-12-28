@@ -4,6 +4,12 @@ import type { DeviceStatus, LogEntry } from '@shared/types';
 import type { BluetoothState, CliRequest, CliResult, DeviceProgress, DevNavigate, DisplayPowerState, HwEvent, LiveLight, MediaPlaybackState, OsdPayload, UpdateState } from '@shared/ipc';
 
 const api: SwordApi = {
+  truck:command=>ipcRenderer.invoke('truck:command',command),
+  onTruck:cb=>{
+    const handler=(_:unknown,s:import('@shared/truck').TruckState|null)=>cb(s);
+    ipcRenderer.on('truck:packet',handler);
+    return ()=>ipcRenderer.off('truck:packet',handler);
+  },
   watchGames:enabled=>ipcRenderer.invoke('games:watch',enabled),
   configureCS:()=>ipcRenderer.invoke('games:cs2'),
   downloadCore:()=>ipcRenderer.invoke('games:core'),

@@ -1,4 +1,5 @@
 import './elevatedHelper'; // must stay first
+import {registerTruck} from './truck';
 import {registerGameLights} from './gameLights';
 import {registerProfileRules} from './profileRules';
 import {appId,repairPin} from './taskbar';
@@ -358,6 +359,7 @@ function registerIpc(): void {
   };
   registerProfileRules();
   registerGameLights(mainWindow);
+  registerTruck(mainWindow);
   app.on('before-quit', () => void stopRK());
   ipcMain.handle('gear:scan', () => scanGear(manager.unresolved));
   ipcMain.handle('gear:unknown-dump', exportUnknownDevices);

@@ -10,8 +10,9 @@ import { acquireAudio, releaseAudio } from './audio';
 import { animationSource, rhythmSource, startLive, stopLive } from './liveEngine';
 import { activeProfile, useStore } from './store';
 
-type Look = 'game' | 'dark' | 'rhythm' | 'effect' | 'animation' | 'base';
-const LIVE: Look[] = ['game','rhythm', 'animation'];
+import {registerTruckMode,truckSource,useTruck} from './truckMode';
+type Look = 'truck' | 'game' | 'dark' | 'rhythm' | 'effect' | 'animation' | 'base';
+const LIVE: Look[] = ['truck','game','rhythm', 'animation'];
 
 const MUSIC_STOP_DELAY_MS = 3000; // players pause briefly between tracks
 
@@ -34,6 +35,7 @@ function wanted(modelId: string): Look {
   if (model.protocol === 'aula04' && (modelId !== 's75pro' || s.deviceFor(modelId)?.link !== 'usb')) return 'base';
   if (displayOff && model.features.displayBlackout && file.displayBlackout !== false) return 'dark';
   const usb = s.deviceFor(modelId)?.link === 'usb' && model.protocol === 'aula04';
+  if (modelId==='s75pro' && usb && useTruck.getState().live) return 'truck';
   if (modelId==='s75pro' && usb && gameColors) return 'game';
   if (mediaPlaying && file.music?.enabled) return (file.music.kind ?? 'rhythm') === 'rhythm' && usb ? 'rhythm' : 'effect';
   if (file.keyAnimation?.enabled && file.keyAnimation.libraryId && usb) return 'animation';
@@ -71,6 +73,10 @@ async function show(modelId: string, look: Look, force = false): Promise<void> {
     }
     // bar first, see above
     if (model.protocol !== 'aula04' && was === 'dark' && model.features.bar && k.barMode !== undefined) await s.call(modelId, 'setBarLight', k.barMode);
+    if (look==='truck'){
+      startLive(modelId,truckSource);
+      return;
+    }
     if (look === 'game' && gameColors) {
       const initial=gameColors;
       startLive(modelId,()=>gameColors??initial);
@@ -181,6 +187,7 @@ function registerGames(){
 
 export function registerOverrides(): void {
   registerGames();
+  registerTruckMode(syncAll);
   window.sword.onDisplayPower((state) => {
     if (displayOff === (state === 'off')) return;
     displayOff = state === 'off';
