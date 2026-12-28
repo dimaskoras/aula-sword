@@ -92,11 +92,11 @@ export class DeviceManager extends EventEmitter {
       return;
     }
     const allowed=new Set(['status','readBanks','readLighting','readSettings','readAll','inspectScreen','noteLightMode',
-      'syncTime','setLiveLight','setBarRgb','setIndicatorRgb','setBarLight','setUserLight','setSettings','setKeymap',
+      'syncTime','saveS75Light','setLiveLight','setBarRgb','setIndicatorRgb','setBarLight','setUserLight','setSettings','setKeymap',
       'setMacros','setLighting','resetBindings','uploadScreen','setPolling','setDpiStages','setDpiStage',
       'setDpiCycle','setLiftOff','setToggle','setPerformance','setDebounce','setSleep','setFireKey',
       'setReceiverLed','setButton','setButtons','uploadMacro','applyProfile']);
-    if(method === 'setLiveLight' && (d.model.id !== 's75pro' || d.link !== 'usb')) throw Error('NOT_SUPPORTED: S75 Pro USB only');
+    if((method === 'setLiveLight'||method==='saveS75Light') && (d.model.id !== 's75pro' || d.link !== 'usb')) throw Error('NOT_SUPPORTED: S75 Pro USB only');
     if(!allowed.has(method)) throw Error('Unsupported device method');
     if(d.model.protocol==='aula04' && ['setKeymap','setMacros','resetBindings','setSettings','setUserLight','setLighting','setBarLight'].includes(method))
       throw Error('Запись недоступна без чтения исходного блока памяти / Cannot back up device memory');

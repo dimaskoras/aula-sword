@@ -1,6 +1,7 @@
 // lighting that temporarily replaces the profile's (the profile itself isn't touched).
 // priority: monitor off > game > music > gif on the keys. profile writes + knob tracking wait meanwhile
 // (apply.ts, bridges.ts)
+import {registerLighting,resumeLighting} from './s75Save';
 import {create} from 'zustand';
 import type {GameStatus,SourceName} from '@shared/gameLights';
 import type {Frame} from '@shared/liveLighting';
@@ -94,10 +95,12 @@ async function show(modelId: string, look: Look, force = false): Promise<void> {
       look = 'base';
     }
     if (model.protocol === 'aula04') {
-      if (look === 'base') shown.delete(modelId);
+      if (look === 'base') {shown.delete(modelId);if(modelId==='s75pro')resumeLighting()}
       if (modelId === 's75pro' && s.deviceFor(modelId)?.link === 'usb') {
-        const frame = k.lighting.mode === USER_LIGHT_MODE ? k.perKey : Object.fromEntries(
-          (model.layout ?? []).map(key => [key.code, k.lighting.mode === 0 ? [0,0,0] : k.lighting.color]));
+        const frame=Object.fromEntries((model.layout??[]).map(key=>{
+          const color=k.lighting.mode===USER_LIGHT_MODE?k.perKey[key.code]??[0,0,0]:k.lighting.color;
+          return [key.code,color.map(v=>k.lighting.mode===0?0:Math.round(v*k.lighting.brightness/5))];
+        }));
         await s.call(modelId, 'setLiveLight', frame);
       }
       return;
@@ -186,6 +189,7 @@ function registerGames(){
 }
 
 export function registerOverrides(): void {
+  registerLighting();
   registerGames();
   registerTruckMode(syncAll);
   window.sword.onDisplayPower((state) => {

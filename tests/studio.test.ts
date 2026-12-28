@@ -54,6 +54,8 @@ it('selects, paints and reassigns via the existing store and saves a profile wit
     await click('Стрелки');
     expect(document.body.textContent).not.toContain('Закрасить');
     await act(() => document.querySelector<HTMLButtonElement>('button[aria-label="RGB 255, 0, 0"]')!.click());
+    expect(saveSettings.mock.calls.at(-1)?.[1].profiles[0].keyboard.perKey[79]).toEqual([255,0,0]);
+    saveSettings.mockClear();
     await act(async () => root.render(createElement(KeyboardView, { key: 'keys', modelId: model.id, keys, layer: 'base' })));
     expect(document.querySelector('.rgb-field')).toBeNull();
     await mouse(4, 'mousedown');

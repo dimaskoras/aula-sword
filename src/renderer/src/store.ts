@@ -5,6 +5,7 @@ import { DEFAULT_PREFS } from '@shared/ipc';
 import { MODELS, modelById } from '@shared/models';
 import { newProfile } from '@shared/defaults';
 import { DICT, NAMES, detectLang, type Lang, type TKey } from './i18n';
+import {queueLight} from './s75Save';
 import { schedule, type Section } from './apply';
 import { applyTheme, initTheme } from './theme';
 
@@ -193,6 +194,10 @@ export const useStore = create<State>((set, get) => ({
       });
       return { settings: { ...s.settings, [modelId]: { ...file, profiles } } };
     });
+    if(modelId==='s75pro' && (section==='lighting'||section==='perKey'||section==='bar')){
+      queueLight(section==='bar');
+      return;
+    }
     scheduleSave(modelId, get);
     if (section) schedule(modelId, section);
   },

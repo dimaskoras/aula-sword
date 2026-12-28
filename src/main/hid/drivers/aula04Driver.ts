@@ -1,3 +1,4 @@
+import {commitLight,type SavedLight} from '@shared/s75Lighting';
 import { requestStripRgb } from '@shared/stripCapabilities';
 import { selectS75Screen } from '@shared/screenInterface';
 // Transport + sequencing for the AULA "04" keyboard protocol (S75 Pro and siblings).
@@ -212,6 +213,8 @@ export class Aula04Driver implements Driver {
       res = (await main.getFeature(0, 65)).subarray(1);
       this.ctx.log('←', hex(res, 16));
     }
+    if(this.savingLight && bytes[0]===4 && [0x13,0x23].includes(bytes[1]) &&
+        (res[1]!==bytes[1]||res[3]!==1))throw Error('Lighting command refused');
     return res;
   }
 
@@ -263,6 +266,28 @@ export class Aula04Driver implements Driver {
   }
 
   // ---- public API (reached through IPC `call`) ----
+  private previousLEDs?:Record<number,[number,number,number]>;
+  private savingLight=false;
+
+  async saveS75Light(request:SavedLight):Promise<string>{
+    if(this.model.id!=='s75pro'||this.link!=='usb'||this.savingLight||this.screenBusy||this.ctx.watchPaused?.())
+      throw Error('S75 Pro USB unavailable');
+    this.savingLight=true;
+    try{
+      return await commitLight(request,{
+        read:()=>this.readLive(),
+        backup:before=>{this.previousLEDs=before},
+        write:async()=>{
+          if('bar' in request)await this.setBarLight(request.bar);
+          else if(request.lighting.mode===P.USER_LIGHT_MODE)await this.setUserLight(request.perKey,request.lighting.brightness);
+          else await this.setLighting(request.lighting);
+          await sleep(100);
+        },
+        restore:before=>this.setLiveLight(this.previousLEDs??before)
+      });
+    }finally{this.savingLight=false}
+  }
+
   setLighting(l: LightingState): Promise<void> {
     this.effects?.setMode(l.mode);
     return this.port.exclusive(async () => {

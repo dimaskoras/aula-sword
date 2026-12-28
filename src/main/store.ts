@@ -1,6 +1,6 @@
 // Persistent settings: one JSON file per device model plus app preferences, under %APPDATA%/Swordry.
 import { app } from 'electron';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DeviceSettingsFile } from '@shared/types';
 import { DEFAULT_PREFS, type AppPrefs } from '@shared/ipc';
@@ -14,7 +14,11 @@ const dir = (): string => {
 const read = <T>(file: string, fallback: T): T => {
   try { return JSON.parse(readFileSync(join(dir(), file), 'utf8')) as T; } catch { return fallback; }
 };
-const write = (file: string, data: unknown): void => writeFileSync(join(dir(), file), JSON.stringify(data, null, 2), 'utf8');
+const write = (file: string, data: unknown): void => {
+  const target=join(dir(),file);
+  writeFileSync(target+'.tmp',JSON.stringify(data,null,2),'utf8');
+  renameSync(target+'.tmp',target);
+};
 
 export const emptySettings = (): DeviceSettingsFile => ({ profiles: [], activeProfile: '', macros: [] });
 

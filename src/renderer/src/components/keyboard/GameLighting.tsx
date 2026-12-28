@@ -33,7 +33,7 @@ export function GameLighting({usb,ru}:{usb:boolean;ru:boolean}){
     {enabled && usb && <div className="mt-3 grid gap-3 text-xs">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex-1 min-w-44">
-          <div className="text-sm">ETS2 · ATS · Razer Chroma</div>
+          <div className="text-sm">Razer Chroma</div>
           <div role="status" className="text-muted mt-1">{live?tr('Получаем цвета клавиш','Receiving key colors'):
             missing?tr('Нужен Razer Chroma SDK Core. После установки перезапустите игру и включите игровую подсветку заново.','Install Razer Chroma SDK Core, restart the game and toggle this switch off and on.'):
             problem?tr('Источник Chroma недоступен. Проверьте службу SDK и включите режим заново.','Chroma unavailable. Check the SDK service and toggle again.'):

@@ -55,7 +55,7 @@ async function push(modelId: string, sections: Set<Section>): Promise<void> {
   try {
     if (model.kind === 'keyboard' && p.keyboard) {
       const k = p.keyboard;
-      if (model.protocol === 'aula04') return; // Live RGB is streamed separately. Saved banks are not recoverable.
+      if (model.protocol === 'aula04') return; // S75 USB lighting has its own explicit edit queue.
       if (has('macros')) await s.call(modelId, 'setMacros', file?.macros ?? []);
       if (has('keymap')) await s.call(modelId, 'setKeymap', 'base', k.keymap);
       if (has('fnKeymap') && model.features.fnLayer) await s.call(modelId, 'setKeymap', 'fn', k.fnKeymap);

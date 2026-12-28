@@ -1,5 +1,6 @@
 import {useTruck} from '../../truckMode';
-import { isOverridden, useGaming } from '../../overrides';
+import {useLightSave} from '../../s75Save';
+import { useGaming } from '../../overrides';
 import {ChoiceRing} from '../Motion';
 import { IndicatorGuide } from './IndicatorGuide';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -121,27 +122,10 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
     const saved=Number(localStorage.getItem('swordry-ambient')??45);
     return Number.isFinite(saved)?Math.min(100,Math.max(0,saved)):45;
   });
-  const [preview, setPreview] = useState(false);
+  const saving=useLightSave(s=>s.status);
   const ru = useStore(s=>s.prefs.language==='ru');
-  const source = useRef(simulated);
-  source.current = simulated;
   const truckLive=useTruck(s=>modelId==='s75pro' && !!s.live);
   const playing=useGaming(s=>modelId==='s75pro' && !!s.source)||truckLive;
-  const usbPreview = !playing && modelId === 's75pro' && device?.link === 'usb' && !anim?.enabled;
-  useEffect(() => {
-    if (!preview || !usbPreview) { setPreview(false); return; }
-    let stopped = false, timer = 0;
-    const tick = async () => {
-      if (stopped) return;
-      if (!isOverridden(modelId)) {
-        try { await window.sword.call(device.key, 'setLiveLight', source.current); }
-        catch { if(!stopped){setPreview(false);useStore.getState().toast(ru?'Предпросмотр остановлен. Проверьте USB-подключение.':'Preview stopped. Check the USB connection.','error')} return; }
-      }
-      if (!stopped) timer = window.setTimeout(tick, 55);
-    };
-    void tick();
-    return () => { stopped = true; clearTimeout(timer); };
-  }, [preview, usbPreview, device?.key, modelId]);
   const animPreview = useAnimationPreview(modelId, liveCapable(model) ? anim : undefined);
   if (!kb) return null;
   const perKey = kb.lighting.mode === USER_LIGHT_MODE;
@@ -151,7 +135,7 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
 
   const setL = (patch: Partial<typeof kb.lighting>): void => update(modelId, (p) => { if (p.keyboard) Object.assign(p.keyboard.lighting, patch); }, 'lighting');
 
-  const previewColors = playing && liveColors ? liveColors : animPreview ?? (showLive && !preview ? liveColors : simulated);
+  const previewColors = playing && liveColors ? liveColors : animPreview ?? (showLive && saving!=='pending' && saving!=='writing' ? liveColors : simulated);
   const ambient=perKey?paint:kb.lighting.color;
   const rainbow=!perKey && kb.lighting.colorful && kb.lighting.mode!==0;
 
@@ -160,12 +144,21 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
       style={{'--ambient':'rgb('+ambient.join(' ')+')','--power':kb.lighting.mode===0?0:intensity/100} as React.CSSProperties}>
       <div className="flex flex-col gap-5">
         <Card className="ambient-board">
-          {usbPreview && <div className="mb-4 flex flex-wrap items-center gap-3">
-            <button className="btn btn-sm" aria-describedby="preview-hint" aria-pressed={preview} onClick={()=>setPreview(!preview)}>
-            <Cable size={15}/>{preview ? (ru?'Остановить предпросмотр':'Stop preview') : (ru?'Предпросмотр на клавиатуре':'Preview on keyboard')}
-            </button>
-            <span className="text-xs text-muted flex-1 min-w-48" id="preview-hint">{ru?'Показывает эффект по USB, пока открыта вкладка. В память клавиатуры не сохраняется.':'Streams over USB while this tab is open. Does not save to keyboard memory.'}</span>
-          </div>}
+          {modelId==='s75pro' && <p role="status" className="text-xs text-muted mb-3">{(ru?{
+            idle:'Изменения сохраняются в профиле и передаются на клавиатуру по USB.',
+            pending:'Сохраняем изменения…',usb:'Сохранено в Swordry. Подключите USB для записи на клавиатуру.',
+            override:'Сохранено в Swordry. Запишем после завершения временного эффекта.',
+            writing:'Записываем на клавиатуру…',accepted:'Профиль сохранён. Клавиатура приняла команду.',
+            failed:'Профиль сохранён. Запись по USB не подтверждена. Проверьте подключение и повторите изменение.',
+            'local-error':'Не удалось сохранить профиль в Swordry.'
+          }:{
+            idle:'Changes are saved to the profile and sent to the keyboard via USB.',
+            pending:'Saving…',usb:'Saved in Swordry. Connect USB to write to the keyboard.',
+            override:'Saved in Swordry. Waiting for the temporary effect to end.',
+            writing:'Writing to keyboard…',accepted:'Profile saved. Keyboard acknowledged the command.',
+            failed:'Profile saved. USB write unconfirmed. Check the cable and repeat the edit.',
+            'local-error':'Could not save your Swordry profile.'
+          })[saving]}</p>}
           <KeyboardView modelId={modelId} brush={paint} setBrush={setPaint}
             keys={model.layout ?? []}
             colors={previewColors}
