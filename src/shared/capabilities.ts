@@ -22,6 +22,7 @@ export function capabilities(d:Gear, live?: HardwareInfo, direct=false) {
   if(direct) result.rgb='protocol-based';
   if(live?.battery!=null || d.battery!=null) result.battery='protocol-based';
   if(live?.choices?.length && !result.dpi) result.dpi='experimental';
+  if(d.capabilities?.includes('sc590')&&!d.ambiguous)result.dpi=result.pollRate=result.battery='protocol-based';
   if(live?.intervals?.length && !result.pollRate) result.pollRate='experimental';
   if(live?.controls?.length && !result.buttons) result.buttons='experimental';
   if(live?.profileCount && !result.onboardMemory) result.onboardMemory='protocol-based';

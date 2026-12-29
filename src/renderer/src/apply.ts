@@ -12,6 +12,10 @@ export type Section = 'lighting' | 'perKey' | 'bar' | 'settings' | 'keymap' | 'f
 export const useQkSave=create<{status:'idle'|'pending'|'verified'|'error'}>(()=>({status:'idle'}));
 const useRkSave=create<ReturnType<typeof useQkSave.getState>>(()=>({status:'idle'}));
 export const saveFor=(id:string)=>id==='r75'?useRkSave:useQkSave;
+const rkFields=new Set<string>();
+export function markRkFields(patch:Partial<LightingState>){
+  for(const key of Object.keys(patch))rkFields.add(key);
+}
 const revisions:Record<string,number>={qk75:0,r75:0};
 const timers: Record<string, ReturnType<typeof setTimeout>> = {};
 const pending: Record<string, Set<Section>> = {};
@@ -70,10 +74,20 @@ async function push(modelId: string, sections: Set<Section>): Promise<void> {
         if(has('lighting')){
           const rev=revisions[modelId];
           try{
-            await s.call(modelId,'setLighting',k.lighting);
+            if(modelId==='r75'){
+              const fields=[...rkFields];
+              rkFields.clear();
+              await s.call(modelId,'setLighting',k.lighting,all||!fields.length?undefined:fields);
+            }else await s.call(modelId,'setLighting',k.lighting);
             if(rev===revisions[modelId])saveFor(modelId).setState({status:'verified'});
           }catch{
             if(rev===revisions[modelId])saveFor(modelId).setState({status:'error'});
+          }finally{
+            if(modelId==='r75'&&rev===revisions[modelId]){
+              const actual=await s.call<LightingState>(modelId,'readLighting').catch(()=>null);
+              if(actual&&rev===revisions[modelId]&&activeProfile(useStore.getState(),modelId)?.id===p.id)
+                s.updateProfile(modelId,profile=>{if(profile.keyboard)profile.keyboard.lighting=actual},null);
+            }
           }
         }
         return;

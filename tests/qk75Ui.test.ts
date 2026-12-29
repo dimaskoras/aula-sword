@@ -66,6 +66,13 @@ it('renders QK75 controls and keeps hardware writes disabled by default',async()
       expect(call.mock.calls.slice(-3).map(([m,,l,c])=>[m,l,c])).toEqual([['r75',0,168],['r75',0,-2],['r75',0,-1]]);
       await act(async()=>next.render(createElement(LightingPanel,{modelId:'r75'})));
       expect(host.textContent).toContain('Карта нажатий');
+      const plan=host.querySelector('details')!;
+      expect(plan.textContent).toContain('Fn + Backspace');
+      const count=call.mock.calls.length;
+      await act(async()=>{plan.querySelector('[data-code="4"]')!.dispatchEvent(new MouseEvent('click',{bubbles:true}))});
+      expect(plan.textContent).toContain('Красный ×1');
+      expect(call.mock.calls.length).toBe(count);
+      expect(plan.querySelector('[data-code="175"]')?.hasAttribute('role')).toBe(false);
     }finally{await act(async()=>next.unmount())}
   }finally{await act(async()=>root.unmount());vi.unstubAllGlobals()}
 });

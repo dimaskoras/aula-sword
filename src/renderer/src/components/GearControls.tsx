@@ -1,3 +1,4 @@
+import {ScPhoto} from './ScControls';
 import { useState } from 'react';
 import { useStore } from '../store';
 import type { Gear, GearAction, MixRow } from '@shared/gear';
@@ -21,7 +22,7 @@ export function GearLink({ d, small = false }: { d: Gear; small?: boolean }) {
       aria-current={active ? 'page' : undefined}
       onClick={() => useStore.setState({ page: 'gear', selectedGear: d.id })}
     >
-      {src ? (
+      {d.photo==='sc590'?<ScPhoto className={small?'w-12 h-12':'w-32 h-24'}/>:src ? (
         <img
           alt=""
           src={src}

@@ -31,6 +31,7 @@ export type MouseProfile = {
 };
 export type MixRow = { pid: number; name: string; level: number };
 export type GearResult =
+  | import('./sc590').ScSettings
   | {direct:boolean; modes:string[]}
   | import('./hardware').HardwareInfo
   | number
@@ -41,6 +42,7 @@ export type GearResult =
   | MixRow[]
   | import('./yjx').YjxMouseConfig;
 export type GearAction =
+  | import('./sc590').ScAction
   | {type:'hardware'; command:import('./hardware').HardwareCommand; experimental?:boolean}
   | {type:'experimental'; enabled:boolean}
   | { type: 'ioInput' | 'diagnostic' | 'windows' | 'aulaSupport' | 'supportPage' }

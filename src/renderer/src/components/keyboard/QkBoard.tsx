@@ -4,7 +4,7 @@ import {QK_DIAL} from '@shared/models/qk75';
 import {QkPhoto} from '../DevicePhoto';
 import type {Props} from './KeyboardView';
 
-export function QkBoard({modelId,keys,colors={},pressed,selected,onKnob,knobSelected}:Props){
+export function QkBoard({modelId,keys,colors={},pressed,selected,onKey,onKnob,knobSelected}:Props){
   const gap=useId(),blur=useId();
   const caps=keys.filter(k=>k.code!==168);
   const rk=modelId==='r75';
@@ -27,8 +27,11 @@ export function QkBoard({modelId,keys,colors={},pressed,selected,onKnob,knobSele
     </g>
     {caps.map(k=>{
       const c=colors[k.code];
+      const paint=onKey&&k.code!==175?()=>onKey(k.code,false,false):undefined;
       return <rect key={k.code} data-code={k.code} data-hint={selected?.has(k.code)} className="key" data-down={pressed?.has(k.code)}
-        x={k.x} y={k.y} width={k.w} height={k.h} rx={4} fill="transparent"
+        x={k.x} y={k.y} width={k.w} height={k.h} rx={4} fill={paint&&c?'rgb('+c+')':'transparent'} fillOpacity={0.65}
+        role={paint?'button':undefined} tabIndex={paint?0:undefined} aria-label={paint?k.name:undefined}
+        onClick={paint} onKeyDown={e=>{if(paint&&(e.key==='Enter'||e.key===' ')){e.preventDefault();paint()}}}
         stroke={c?'rgb('+c.join(',')+')':'transparent'} strokeWidth={1.2} strokeOpacity={c?0.34:1}>
         <title>{k.name}</title>
       </rect>;

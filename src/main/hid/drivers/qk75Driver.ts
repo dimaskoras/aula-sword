@@ -3,7 +3,7 @@ import type {DeviceStatus,KeyAction,LightingState} from '@shared/types';
 import {QK75} from '@shared/models/qk75';
 import {R75} from '@shared/models/r75';
 import {actionCode,encodeRGB,decodeRGB} from '@shared/qk75';
-import {Exchange,transaction,type PacketPort} from '../transaction';
+import {backup,Exchange,transaction,type PacketPort} from '../transaction';
 import {HidPort} from '../transport';
 import type {Driver} from './types';
 
@@ -33,16 +33,62 @@ export class QkTransport {
       values[i-1]=reply[3];
       if(i===4)values[4]=reply[4];
     }
-    decodeRGB(values);
+    decodeRGB(values,this.pid===0x30cc?45:63);
     return values;
   }
-  async light(l:LightingState){
+  private async rkLight(before:Buffer,next:Buffer,fields?:string[]){
+    const attrs=['brightness','mode','speed','color','color'];
+    if(fields && (!Array.isArray(fields)||!fields.some(f=>attrs.includes(f))))throw Error('Invalid RGB fields');
+    if(fields)attrs.forEach((f,i)=>{if(!fields.includes(f))next[i]=before[i]});
+    const changes=[2,1,3,4].filter(i=>before[i-1]!==next[i-1]||(i===4&&before[4]!==next[4]));
+    if(!changes.length)return;
+    await backup('via-'+this.pid+'-light',before,this.root);
+    if(!(await this.readLight()).equals(before))throw Error('RGB changed on device');
+    // Firmware can reset unrelated HSV/speed fields when an effect starts.
+    // Never replay the old mode on a missing ACK or a normalization.
+    const verify=async(ids:number[],delay:number)=>{
+      for(const ms of [delay,90,180]){
+        await new Promise(resolve=>setTimeout(resolve,ms));
+        const v=await this.readLight();
+        if(ids.every(i=>i===1?Math.abs(v[0]-next[0])<=2&&v[0]!==before[0]:
+          i===4?v[4]===next[4]&&(!v[4]||v[3]===next[3]):v[i-1]===next[i-1]))return;
+      }
+      throw Error('R75 RGB readback mismatch');
+    };
+    const set=(i:number,data:Buffer)=>this.query([7,3,i,...data.subarray(i-1,i===4?5:i)],3,false);
+    const accepted:number[]=[];
+    try{
+      for(const i of changes){
+        try{await set(i,next)}
+        catch(e){if(!(e instanceof Error&&e.message==='HID timeout'))throw e}
+        await verify([i],i===2?80:30);
+        accepted.push(i);
+      }
+      if(changes.length>1)await verify(changes,30);
+    }catch(error){
+      // A partial, unsaved batch can be restored only while the acknowledged
+      // fields still match our writes. Never send a private firmware mode.
+      const slice=(b:Buffer,i:number)=>b.subarray(i-1,i===4?5:i);
+      if(accepted.length){
+        const current=await this.readLight();
+        const restore=accepted.filter(i=>(i!==2||before[1]<=45)&&slice(current,i).equals(slice(next,i)));
+        for(const i of restore)await set(i,before);
+        const actual=await this.readLight();
+        if(restore.some(i=>!slice(actual,i).equals(slice(before,i))))throw Error('R75 rollback unconfirmed');
+      }
+      throw error;
+    }
+    await this.query([9,3],2,false);
+    await verify(changes,140);
+  }
+  async light(l:LightingState,fields?:string[]){
     const next=encodeRGB(l);
     const before=await this.readLight();
     // Standard VIA can return 0..255. CIDOO's menu permits edits only up to 200.
     if(this.pid===0x30cc && next[0]>200 && next[0]!==before[0])throw Error('CIDOO brightness limit');
-    const original=decodeRGB(before);
+    const original=decodeRGB(before,this.pid===0x30cc?45:63);
     if(original.color.every((v,i)=>v===l.color[i]))before.copy(next,3,3);
+    if(this.pid===0xe484||this.pid===0xe487)return this.rkLight(before,next,fields);
     if(before.equals(next))return;
     const read=async()=>{
       const v=await this.readLight();
@@ -113,8 +159,8 @@ export class Qk75Driver implements Driver {
   async call(method:string,a:unknown[]){
     return this.port.exclusive<unknown>(async()=>{
       switch(method){
-        case 'readLighting':return decodeRGB(await this.via.readLight());
-        case 'setLighting':return this.via.light(a[0] as LightingState);
+        case 'readLighting':return decodeRGB(await this.via.readLight(),this.via.pid===0x30cc?45:63);
+        case 'setLighting':return this.via.light(a[0] as LightingState,a[1] as string[]|undefined);
         case 'qkReadKey':return this.via.key(Number(a[0]),Number(a[1]));
         case 'qkKey':return this.via.key(Number(a[0]),Number(a[1]),a[2] as KeyAction);
         default:throw Error('QK75 operation unavailable');

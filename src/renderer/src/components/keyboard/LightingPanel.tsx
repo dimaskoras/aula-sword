@@ -1,6 +1,7 @@
 import {useTruck} from '../../truckMode';
 import {useLightSave} from '../../s75Save';
-import {saveFor} from '../../apply';
+import {R75Plan} from './R75Plan';
+import {markRkFields,saveFor} from '../../apply';
 import { useGaming } from '../../overrides';
 import {ChoiceRing} from '../Motion';
 import { IndicatorGuide } from './IndicatorGuide';
@@ -151,7 +152,7 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
   const animating = !!anim?.enabled && device?.link === 'usb' && liveCapable(model);
   const showLive = !!liveColors && device?.link === 'usb' && (!perKey || animating);
 
-  const setL = (patch: Partial<typeof kb.lighting>): void => update(modelId, (p) => { if (p.keyboard) Object.assign(p.keyboard.lighting, patch); }, 'lighting');
+  const setL = (patch: Partial<typeof kb.lighting>): void => {if(modelId==="r75")markRkFields(patch);update(modelId, (p) => { if (p.keyboard) Object.assign(p.keyboard.lighting, patch); }, 'lighting');};
 
   const previewColors = playing && liveColors ? liveColors : animPreview ?? (showLive && saving!=='pending' && saving!=='writing' ? liveColors : simulated);
   const ambient=perKey?paint:kb.lighting.color;
@@ -167,7 +168,7 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
             <p role="status" className="mt-1">{(ru?{
               idle:'Изменения автоматически записываются в клавиатуру по USB.',
               pending:'Сохраняем подсветку…',verified:'Записано по USB и проверено чтением.',
-              error:'Не удалось подтвердить запись. Проверьте подключение.'
+              error:modelId==='r75'?'R75 не подтвердила настройку. Проверьте режим USB и закройте другие программы управления.':'Не удалось подтвердить запись. Проверьте подключение.'
             }:{
               idle:'Changes save automatically to the keyboard via USB.',
               pending:'Saving lighting…',verified:'USB settings verified by readback.',
@@ -198,6 +199,7 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
               format={v=>v?v+'%':ru?'Выкл.':'Off'} onChange={v=>{setIntensity(v);localStorage.setItem('swordry-ambient',String(v))}}/>
           </div>
         </Card>
+        {modelId==='r75'&&<R75Plan ru={ru} profile={profile!.id}/>}
         {liveCapable(model) && <KeyAnimCard modelId={modelId} />}
       </div>
       <div className="flex flex-col gap-5">

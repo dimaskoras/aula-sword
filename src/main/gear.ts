@@ -13,6 +13,8 @@ import { aulaKeyboard } from '../shared/aulaCatalog';
 import catalog from '../shared/deviceCatalog.json';
 import { R75 } from '../shared/models/r75';
 import { modelForIds } from '../shared/models';
+import {Sc590,scPort} from './hid/sc590';
+import {scName,scProduct} from '../shared/sc590';
 import {ioBrand,ioMouse,ioBattery,ioBatteryPort} from './hid/ioMouse';
 import { yjx } from './hid/yjx';
 import { rkModels } from '../shared/rk';
@@ -72,6 +74,12 @@ export function identify(d: Device): Found | undefined {
             : 'other',
     device: d,
   });
+  if(scPort(d)||scProduct.test(d.product??'')){
+    if(/virtual|bthle|bthenum|root#/i.test(d.path??''))return;
+    const radio=d.productId===0x4001||/receiver|dongle|2\.4g/i.test(d.product??'');
+    return {...make(scName,'generic','sc590',radio?'2.4 GHz':'USB'),kind:'mouse',brand:'AULA',
+      capabilities:scPort(d)?['sc590','supportPage',...(scProduct.test(d.product??'')?[]:['scConfirm'])]:['supportPage']};
+  }
   const io=ioMouse(d);
   if(io&&!/virtual|root#|hidi2c/i.test(d.path??'')){
     const {compx:_,...info}=io;
@@ -247,7 +255,7 @@ async function usb(requested?:string) {
     if(found.brand===ioBrand && d.usagePage===1 && d.usage===2)
       mousePaths.set(key,[...(mousePaths.get(key)??[]),d.path]);
     const previous = groups.get(key);
-    if (!previous || (found.brand===ioBrand && ioBatteryPort(d)) || (previous.driver === 'generic' && found.driver !== 'generic')) groups.set(key, found);
+    if (!previous || scPort(d) || (found.brand===ioBrand && ioBatteryPort(d)) || (previous.driver === 'generic' && found.driver !== 'generic')) groups.set(key, found);
   }
   // A command endpoint must belong to the same physical container and product.
   const list = new Map<string, Found>();
@@ -279,7 +287,7 @@ async function usb(requested?:string) {
       continue;
     }
     const candidate=groups.get(key);
-    if (!candidate || candidate.brand===ioBrand || candidate.ambiguous || candidate.vid!==d.vendorId || candidate.pid!==d.productId) continue;
+    if (!candidate || candidate.photo==='sc590' || candidate.brand===ioBrand || candidate.ambiguous || candidate.vid!==d.vendorId || candidate.pid!==d.productId) continue;
     if (candidate.driver!=='generic' && candidate.driver!=='g403') continue;
     if (protocol==='g5' && !candidate.photo.startsWith('aula-')) continue;
     candidate.protocol=protocol;
@@ -355,6 +363,7 @@ export async function scanGear(unresolved = new Map<string,boolean>()): Promise<
             const physicalId=container?fingerprint(container):undefined;
             const id='bt-'+(physicalId??fingerprint(name));
             if(link==='Bluetooth' && new RegExp(R75.bluetoothName!,'i').test(name))return [];
+            if(link==='Bluetooth'&&scProduct.test(name))return [{id,physicalId,name:scName,photo:'sc590',driver:'generic',kind:'mouse',brand:'AULA',link,pid:0,battery,capabilities:['supportPage']}];
             const io=ioMouse({vendorId:0,productId:0,product:name},true);
             if(io && link==='Bluetooth')return [{id,physicalId,name:io.name,brand:io.brand,photo:'',link,
               kind:'mouse',driver:'generic',pid:0,capabilities:io.capabilities,battery:battery!=null&&Number.isInteger(battery)&&battery>=0&&battery<=100?battery:null}];
@@ -491,6 +500,14 @@ export async function controlGear(id: string, a: GearAction) {
     const found = devices.get(id);
     const d = found ?? bluetooth.find((item) => item.id === id);
     if (!d) throw Error('Disconnected');
+    if(found?.photo==='sc590' && !found.ambiguous && scPort(found.device) && (a.type==='sc590'||a.type==='battery')){
+      if(a.type==='sc590'&&a.op!=='read'&&!scProduct.test(found.device.product??'')&&a.confirmed!==true)throw Error('Confirm SC590 model');
+      const port=await HidPort.open(found.device);
+      try{
+        const mouse=new Sc590(port,found.link==='2.4 GHz');
+        return a.type==='battery'?await mouse.battery():await mouse.run(a);
+      }finally{await port.close()}
+    }
     if(found && d.brand===ioBrand && a.type==='battery' && ioBatteryPort(found.device)){
       const port=await HidPort.open(found.device);
       try{return await ioBattery(port,found.link==='2.4 GHz')}finally{await port.close()}

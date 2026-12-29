@@ -1,3 +1,4 @@
+import {ScPhoto} from './ScControls';
 import {DevicePhoto} from './DevicePhoto';
 import type { Gear, MouseProfile } from '@shared/gear';
 import type { YjxMouseConfig } from '@shared/yjx';
@@ -117,7 +118,7 @@ function GearCard({ d,deck }: { d: Gear; deck:ReturnType<typeof useDeck> }) {
   const name = d.nickname || d.name;
   return (
     <article className="panel p-4 flex flex-col gap-3 min-h-[305px]">
-      {deck.toggle(d.id,name,img ? (
+      {deck.toggle(d.id,name,d.photo==='sc590'?<ScPhoto angle className="h-full w-full"/>:img ? (
           <img src={img} className="h-full max-w-full object-contain" alt="" />
         ) : (
           <Icon size={56} className="text-muted" />
@@ -170,7 +171,7 @@ function GearCard({ d,deck }: { d: Gear; deck:ReturnType<typeof useDeck> }) {
             />
           </fieldset>
         )}
-        {(d.capabilities?.includes('ioBattery') || (kind === 'headset' &&
+        {(d.capabilities?.includes('sc590') || d.capabilities?.includes('ioBattery') || (kind === 'headset' &&
           ['g435', 'hc'].includes(d.driver) &&
           (!d.capabilities || d.capabilities.includes('battery_status')))) && (
             <button className="btn btn-sm" disabled={busy} onClick={() => void batteryRead()}>

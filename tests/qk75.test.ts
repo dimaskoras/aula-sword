@@ -11,7 +11,7 @@ function keyboard(version=12,pid=0x30cc){
   const rgb=Buffer.from([100,1,80,0,255]);
   const keys=new Map<string,number>(),sent:Buffer[]=[];
   let response=Buffer.alloc(32);
-  const device={rgb,sent,corrupt:false};
+  const device={rgb,sent,corrupt:false,normalize:false,reject:false,refuseSpeed:false,lag:0};
   const via=new QkTransport({
     async write(id,bytes){
       expect(id).toBe(0);
@@ -24,8 +24,11 @@ function keyboard(version=12,pid=0x30cc){
         case 17:b[1]=4;break;
         case 4:case 20:b.writeUInt16BE(keys.get(address)??4,4);break;
         case 5:case 21:keys.set(address,b.readUInt16BE(4));break;
-        case 7:b.copy(rgb,y-1,3,y===4?5:4);break;
-        case 8:rgb.copy(b,3,y-1,y===4?5:y);break;
+        case 7:
+          if(!device.reject&&!(device.refuseSpeed&&y===3))b.copy(rgb,y-1,3,y===4?5:4);
+          if(device.normalize&&y===2){rgb[2]=0;rgb[3]=122;device.lag=1}
+          break;
+        case 8:rgb.copy(b,3,y-1,y===4?5:y);if(y===2&&device.lag>0){device.lag--;b[3]=1}break;
         case 9:if(device.corrupt){rgb[1]=2;device.corrupt=false}break;
         default:throw Error('unexpected command');
       }
@@ -101,4 +104,30 @@ it.each([[0xe484,0,14],[0xe487,3,12]])('uses RK VIA RGB and the correct encoder 
   const sent=device.sent.length;
   await via.light(decodeRGB(next));
   expect(device.sent.slice(sent).every(b=>b[0]===8)).toBe(true);
+});
+
+it.each([0xe484,0xe487])('R75 verifies only edited fields after a delayed mode switch %i',async pid=>{
+  const {via,device}=keyboard(13,pid);
+  device.normalize=true;
+  await via.light(decodeRGB(Buffer.from([150,22,42,12,100])),['mode']);
+  expect([...device.rgb]).toEqual([100,22,0,122,255]);
+  expect(device.sent.filter(p=>p[0]===7||p[0]===9).map(p=>p[0])).toEqual([7,9]);
+});
+it('does not save a rejected R75 mode or replay defaults',async()=>{
+  const {via,device}=keyboard(12,0xe487);
+  device.reject=true;
+  await expect(via.light({...decodeRGB(device.rgb),mode:6},['mode'])).rejects.toThrow('mismatch');
+  expect(device.sent.filter(p=>p[0]===7||p[0]===9).map(p=>p[0])).toEqual([7]);
+});
+
+it('can leave a private firmware mode, rolls back a partially applied batch before SAVE',async()=>{
+  const {via,device}=keyboard(12,0xe487);
+  device.rgb[1]=46;
+  const normal=decodeRGB(Buffer.from([100,1,80,0,255]));
+  await via.light(normal,['mode']);
+  expect(device.rgb[1]).toBe(1);
+  device.refuseSpeed=true;
+  await expect(via.light({...normal,mode:2,speed:45})).rejects.toThrow('mismatch');
+  expect(device.rgb[1]).toBe(1);
+  expect(device.sent.filter(p=>p[0]===9)).toHaveLength(1);
 });

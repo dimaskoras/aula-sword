@@ -1,3 +1,4 @@
+import {ScControls,ScPhoto} from './ScControls';
 import {Equalizer} from './Equalizer';
 import {ProfileRules,useGearRule} from './ProfileRules';
 import { GlassRail } from './Glass';
@@ -139,6 +140,9 @@ export function GearPanel({ d }: { d: Gear }) {
   const [confirmed, confirmModel] = useState(false);
   const photo = photos['../assets/gear/' + d.photo + '.png'] ?? photos['../assets/gear/' + d.photo + '.jpg'] ?? photos['../assets/gear/' + d.photo + '.webp'];
   const audio = ['g435', 'hc', 'bt'].includes(d.driver) || d.kind === 'headset';
+  const [sc,setSc]=useState<import('@shared/sc590').ScSettings>();
+  const isSc=d.photo==='sc590';
+  const scPort=d.capabilities?.includes('sc590');
   const generic = d.driver === 'generic';
   const [rgbDevice, setRgbDevice] = useState('');
   const [sdk,setSdk]=useState<{id:string;modes:string[]}>();
@@ -148,7 +152,7 @@ export function GearPanel({ d }: { d: Gear }) {
   const canExperiment=!!d.protocol || d.driver==='aj';
   useEffect(()=>()=>{if(canExperiment) void window.sword.controlGear(d.id,{type:'experimental',enabled:false}).catch(()=>{});},[d.id,canExperiment]);
   const io=d.brand==='IO by Red Square';
-  const batterySupported = d.capabilities?.includes('ioBattery') ||
+  const batterySupported = scPort || d.capabilities?.includes('ioBattery') ||
     d.driver === 'g435' ||
     d.driver === 'yjx' ||
     (d.driver === 'hc' && (!d.capabilities || d.capabilities.includes('battery_status')));
@@ -173,7 +177,11 @@ export function GearPanel({ d }: { d: Gear }) {
     note('');
     try {
       const result = await window.sword.controlGear(d.id, a);
-      if(a.type==='ioInput' && typeof result==='string'){
+      if(a.type==='sc590'&&result&&typeof result==='object'&&'sc590' in result){
+        setSc(result);
+        level(result.battery);
+        note(a.op==='read'?t('Считано с мыши','Read from mouse'):t('Проверено чтением с мыши','Verified by readback'));
+      }else if(a.type==='ioInput' && typeof result==='string'){
         const [hz,mask]=result.split(',').map(Number);
         const names=ru?['ЛКМ','ПКМ','Средняя','Назад','Вперёд','Прокрутка']:['Left','Right','Middle','Back','Forward','Scroll'];
         const keys=names.filter((_,i)=>mask&(1<<(2*i)));
@@ -308,6 +316,7 @@ export function GearPanel({ d }: { d: Gear }) {
     ['device', t('Устройство','Device'), Wrench, true, true],
   ] as const;
   const navigate = (id: string) => {
+    if(id==='dpi'&&scPort)void act({type:'sc590',op:'read'});
     go(id); note('');
     if(id==='hardware' && !hardware) void act({type:'hardware',command:{op:'inspect'}});
     if (d.driver === 'g403' && !mouse && ['dpi','buttons'].includes(id)) void act({ type:'profile' });
@@ -433,7 +442,7 @@ export function GearPanel({ d }: { d: Gear }) {
           <div className="gear-overview-grid grid grid-cols-1 gap-5">
             <Card title={nickname || d.name} className="min-w-0 flex flex-col">
               <div className="flex-1 flex items-center justify-center min-h-52">
-                {photo ? <img src={photo} alt={d.name} draggable={false} className="w-full max-w-96 h-56 object-contain" /> :
+                {isSc?<ScPhoto angle className="w-full h-56"/>:photo ? <img src={photo} alt={d.name} draggable={false} className="w-full max-w-96 h-56 object-contain" /> :
                   kind === 'mouse' ? <Mouse size={64} className="text-muted" /> :
                   kind === 'keyboard' ? <Keyboard size={64} className="text-muted" /> : <Headphones size={64} className="text-muted" />}
               </div>
@@ -457,7 +466,7 @@ export function GearPanel({ d }: { d: Gear }) {
                 </>}
               </dl>
               <div className="flex flex-wrap gap-2 mt-4">
-                {generic && !d.ambiguous && button(t('Запустить или подключить OpenRGB', 'Start or connect OpenRGB'), { type: 'openRgb' })}
+                {generic && !isSc && !d.ambiguous && button(t('Запустить или подключить OpenRGB', 'Start or connect OpenRGB'), { type: 'openRgb' })}
                 {generic && sdk?.id===d.id && sdk.modes.length>0 && <label className="flex items-center gap-2">OpenRGB
                   <select value="" disabled={busy} onChange={e=>void act({type:'openRgb',mode:e.target.value})}>
                     <option value="" disabled>{t('Выбрать эффект','Select effect')}</option>
@@ -479,7 +488,8 @@ export function GearPanel({ d }: { d: Gear }) {
               {d.driver === 'g435' && <p className="text-xs text-muted mt-3">{t('Оценка по напряжению. При проверке звук и микрофон могут прерваться на секунду.', 'Estimated from voltage. Checking can briefly interrupt playback and microphone audio.')}</p>}
               {d.ambiguous && <p className="text-sm text-muted mt-3">{t('Модель не определена. Идентификатор общий. Доступны настройки Windows и диагностика. Подключите устройство по кабелю для определения модели.','Shared ID. Model unknown. Only Windows settings and diagnostics are available. Connect by cable to identify.')}</p>}
               {io&&<p className="text-sm text-muted mt-3">{t('Настройки DPI и кнопок для совместимых моделей доступны в IO Web.','Compatible models offer DPI and button settings in IO Web.')}</p>}
-              {((generic && !io && !d.ambiguous && !d.protocol) || d.driver === 'yjx') && <p className="text-sm text-muted mt-3">{generic ? t('Прямое управление памятью устройства недоступно. Для выбора цвета нужен локальный сервер OpenRGB и режим Direct.', 'Onboard memory unavailable. Color selection requires the local OpenRGB server and Direct mode.') : t('Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.', 'YJX supports reading and writing DPI, sleep and scroll settings.')}</p>}
+              {isSc&&!scPort&&<p>{t('Доступно обнаружение. Для настройки нужен совместимый USB или приёмник 2,4 ГГц B6A4.','Detection only. Settings require compatible USB or B6A4 receiver.')}</p>}
+              {((generic && !isSc && !io && !d.ambiguous && !d.protocol) || d.driver === 'yjx') && <p className="text-sm text-muted mt-3">{generic ? t('Прямое управление памятью устройства недоступно. Для выбора цвета нужен локальный сервер OpenRGB и режим Direct.', 'Onboard memory unavailable. Color selection requires the local OpenRGB server and Direct mode.') : t('Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.', 'YJX supports reading and writing DPI, sleep and scroll settings.')}</p>}
               {['aj', 'rk84'].includes(d.driver) && <p className="text-sm text-muted mt-3">{t('Настройки редактора локальные. Запись в память отключена, поскольку исходные данные нельзя считать и восстановить.', 'Local editor only. Memory writes disabled because the original data cannot be read and restored.')}</p>}
             </Card>
           </div>
@@ -503,6 +513,7 @@ export function GearPanel({ d }: { d: Gear }) {
               <Card title={t('Сброс к заводским','Factory reset')}><p className="text-sm text-muted mb-3">{reason}</p><button className="btn" disabled><AlertTriangle size={14}/>{t('Сброс к заводским','Factory reset')}</button></Card>
               <Card title={t('Удалить устройство','Remove device')}><p className="text-sm text-muted mb-3">{t('Отключите устройство, чтобы убрать его из списка.','Disconnect the device to remove it from the list.')}</p><button className="btn" disabled><Trash2 size={14}/>{t('Удалить устройство','Remove device')}</button></Card>
             </div>}
+            {tab==='dpi'&&scPort&&<ScControls key={d.id} value={sc} busy={busy} confirm={!!d.capabilities?.includes('scConfirm')} act={act} ru={ru}/>}
             {d.driver === 'yjx' && ['dpi','config'].includes(tab) && <YjxSettings value={yjx} set={setYjx} act={act} ru={ru} />}
             {d.driver === 'g403' && ['buttons', 'dpi'].includes(tab) && (
               <HeroProfile p={mouse} baseline={savedMouse} set={setMouse} tab={tab} act={act} ru={ru} />
@@ -552,7 +563,7 @@ export function GearPanel({ d }: { d: Gear }) {
             )}
             {tab === 'lighting' && <div className="gear-lighting-grid grid grid-cols-1 gap-5">
               <Card title={t('Подсветка устройства','Device lighting')} className="flex flex-col min-w-0">
-                <div className="flex-1 flex items-center justify-center min-h-52 p-2">{photo?<img src={photo} alt={d.name} className="max-h-64 w-full object-contain"/>:kind==="mouse"?<Mouse size={84} className="text-muted"/>:kind==="headset"?<Headphones size={84} className="text-muted"/>:<Keyboard size={84} className="text-muted"/>}</div>
+                <div className="flex-1 flex items-center justify-center min-h-52 p-2">{isSc?<ScPhoto className="h-64 w-full"/>:photo?<img src={photo} alt={d.name} className="max-h-64 w-full object-contain"/>:kind==="mouse"?<Mouse size={84} className="text-muted"/>:kind==="headset"?<Headphones size={84} className="text-muted"/>:<Keyboard size={84} className="text-muted"/>}</div>
                 {d.driver==='rk84'?<PeripheralSegmented label={t('Режим','Mode')} value={rkTab} onChange={setRkTab} options={[{value:'effects',label:t('Эффекты','Effects')},{value:'perkey',label:t('Цвета клавиш','Key colors')}]}/>:d.driver!=='hc'&&<div className="flex flex-wrap gap-2 mt-4">
                   {(['static','cycle','breathe','off'] as const).map(m=>{const supported=d.driver==='g403'||m==='static'||m==='off';return <button className={'gear-effect-chip chip '+(lightMode===m?'chip-accent':'')} key={m} disabled={!supported} title={supported?undefined:reason} aria-pressed={lightMode===m} onClick={()=>{setLightMode(m);queueLight(m,color,zone);}}>{m==='static'?t('Статика','Static'):m==='cycle'?t('Цикл','Cycle'):m==='breathe'?t('Дыхание','Breathe'):t('Выкл','Off')}</button>;})}
                 </div>}
