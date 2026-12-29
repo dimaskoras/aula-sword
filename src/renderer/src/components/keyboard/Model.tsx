@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { ruLegends, stripColor } from './groups';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import {RK_FRAME} from '@shared/models/r75';
 import {QK_FRAME} from '@shared/models/qk75';
 import {qkCap,qkCase} from './qkGeometry';
 import type { Props } from './KeyboardView';
@@ -49,17 +50,18 @@ export default function Model(props: SceneProps) {
     const sun = new T.DirectionalLight(0xfffaff, 2.1);
     sun.position.set(-300, -400, 600);
     scene.add(sun, new T.HemisphereLight(0xffffff, 0x939cbb, 1.65));
-    const qk=props.modelId==='qk75';
+    const rk=props.modelId==='r75',qk=rk||props.modelId==='qk75';
+    const bounds=rk?RK_FRAME:QK_FRAME;
     if(qk){
       sun.intensity=1.85;
       const rim=new T.DirectionalLight(0xfff2d5,.85);
       rim.position.set(380,200,170);
       scene.add(rim);
     }
-    const x0 = qk?QK_FRAME.x:Math.min(...keys.map((k) => k.x)) - 23,
-      y0 = qk?QK_FRAME.y:Math.min(...keys.map((k) => k.y)) - 23;
-    const w = qk?QK_FRAME.width:Math.max(...keys.map((k) => k.x + k.w)) + 23 - x0;
-    const h = qk?QK_FRAME.height:Math.max(...keys.map((k) => k.y + k.h)) + 23 - y0;
+    const x0 = qk?bounds.x:Math.min(...keys.map((k) => k.x)) - 23,
+      y0 = qk?bounds.y:Math.min(...keys.map((k) => k.y)) - 23;
+    const w = qk?bounds.width:Math.max(...keys.map((k) => k.x + k.w)) + 23 - x0;
+    const h = qk?bounds.height:Math.max(...keys.map((k) => k.y + k.h)) + 23 - y0;
     const cx = x0 + w / 2,
       cy = y0 + h / 2;
     const box = (x: number, y: number, z: number, a: number, b: number, d: number, r: number, color: number) => {
@@ -80,7 +82,7 @@ export default function Model(props: SceneProps) {
     const display = new T.CanvasTexture(screen);
     display.colorSpace = T.SRGBColorSpace;
     const dialParts: T.Mesh<T.CylinderGeometry, T.MeshStandardMaterial>[] = [];
-    if(qk)dialParts.push(...qkCase(scene));
+    if(qk)dialParts.push(...qkCase(scene,rk));
     const knobCode = -1;
     if (parts) {
       const [x, y, a, b] = parts.display;
@@ -121,7 +123,7 @@ export default function Model(props: SceneProps) {
         y = k.y + k.h / 2;
       const spread=qk?1.8:5;
       const light = box(x, y, 5, k.w + spread, k.h + spread, 4, 2, 0);
-      const cap = atlas?qkCap(k,atlas):box(x, y, 13, k.w + 2, k.h + 2, 15, 3, 0x454954);
+      const cap = atlas?qkCap(k,atlas,rk):box(x, y, 13, k.w + 2, k.h + 2, 15, 3, 0x454954);
       if(atlas)scene.add(cap);
       cap.userData.code = k.code;
       const label = qk?null:new T.Mesh(

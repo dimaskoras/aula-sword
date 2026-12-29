@@ -38,7 +38,7 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
   const kb = profile.keyboard!;
   const mapName = layer === 'fn' ? 'fnKeymap' : 'keymap';
   const map = kb[mapName];
-  const effect = useEffectPreview(layer || !colors ? kb.lighting : undefined, keys, kb.perKey, modelId==='qk75');
+  const effect = useEffectPreview(layer || !colors ? kb.lighting : undefined, keys, kb.perKey, modelId==='r75'?'r75':model.protocol==='qk75');
   const leds = kb.lighting.mode === USER_LIGHT_MODE ? kb.perKey : layer || !colors ? effect : colors;
   const paint = brush ?? [96, 205, 255];
   useEffect(() => {
@@ -124,7 +124,7 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
   const actions = [...selection].map((code) => map[code]);
   const common = actions.every((a) => JSON.stringify(a) === JSON.stringify(actions[0])) ? actions[0] : undefined;
   const selectKnob = onKnob ? () => { select(new Set()); onKnob(); } : undefined;
-  const board = { onKnob: selectKnob, knobSelected, barMode: kb.barMode, photo, modelId, keys, colors: leds, pressed, selected: modelId==='qk75'?selected:selection, onKey: layer || lighting ? hit : undefined };
+  const board = { onKnob: selectKnob, knobSelected, barMode: kb.barMode, photo, modelId, keys, colors: leds, pressed, selected: model.protocol==='qk75'?selected:selection, onKey: layer || lighting ? hit : undefined };
   return (
     <section className="studio" aria-label="Редактор клавиатуры">
       <div className="flex flex-wrap items-center gap-2">

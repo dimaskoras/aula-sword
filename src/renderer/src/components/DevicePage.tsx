@@ -40,7 +40,7 @@ export const DevicePage = () => {
   const [unlocked,unlock]=useState<string>();
   useEffect(()=>{
     unlock(undefined);
-    if(!key || model.verified || model.id==='qk75')return;
+    if(!key || model.verified || model.protocol==='qk75')return;
     return ()=>{void window.sword.call(key,'allowExperimental',false).catch(()=>{})};
   },[key,model]);
 
@@ -60,18 +60,28 @@ export const DevicePage = () => {
   ];
   const tab: Tab = sel.model === modelId && tabs.some((x) => x.id === sel.tab && x.show) ? sel.tab : 'overview';
 
-  const online = useStore((s) => !!s.deviceFor(modelId));
+  const device=useStore(s=>s.deviceFor(modelId));
+  const online=device && !device.key.endsWith(':passive');
+  const help=device?.note==='receiver'
+    ? (ru?'Обнаружен приёмник. Для настройки подключите клавиатуру кабелем USB.':'Receiver detected. Use a USB cable for configuration.')
+    :device?.note==='multiple'
+    ? (ru?'Подключите одну клавиатуру этой модели.':'Connect one keyboard of this model at a time.')
+    :device?.note==='via-busy'
+    ? (ru?'Нет ответа VIA. Закройте другие программы настройки. Swordry повторит подключение.':'VIA is unavailable. Close other configurators. Swordry will retry.')
+    :device?.note==='no-via'
+    ? (ru?'Клавиатура обнаружена без интерфейса VIA. Настройка этой ревизии недоступна.':'Keyboard detected without a VIA interface. This revision cannot be configured.')
+    :t('connectToConfigure');
   if (!settings) return null;
   if (!online) {
     return (
       <div className="p-5 flex flex-col gap-4 fade-in" key={modelId}>
-        <div className="chip chip-warn self-start"><PlugZap size={13} />{t('connectToConfigure')}</div>
+        <div className="chip chip-warn self-start"><PlugZap size={13} />{help}</div>
         <GlassRail nav>
-          <button className="tab" aria-pressed={tab !== 'device' && !(modelId==='qk75'&&tab==='keys')} onClick={() => setTab('overview')}><LayoutDashboard size={16} />{t('overview')}</button>
-          {modelId==='qk75'&&<button className="tab" aria-pressed={tab==='keys'} onClick={()=>setTab('keys')}><Keyboard size={16}/>{t('keys')}</button>}
+          <button className="tab" aria-pressed={tab !== 'device' && !(model.protocol==='qk75'&&tab==='keys')} onClick={() => setTab('overview')}><LayoutDashboard size={16} />{t('overview')}</button>
+          {model.protocol==='qk75'&&<button className="tab" aria-pressed={tab==='keys'} onClick={()=>setTab('keys')}><Keyboard size={16}/>{t('keys')}</button>}
           <button className="tab" aria-pressed={tab === 'device'} onClick={() => setTab('device')}><Wrench size={16} />{t('deviceTab')}</button>
         </GlassRail>
-        {modelId==='qk75'&&tab==='keys'?<QkKeys ru={ru}/>:tab === 'device' ? <DeviceSettingsPanel modelId={modelId} /> : <Overview modelId={modelId} />}
+        {model.protocol==='qk75'&&tab==='keys'?<QkKeys key={modelId} ru={ru} modelId={modelId}/>:tab === 'device' ? <DeviceSettingsPanel modelId={modelId} /> : <Overview modelId={modelId} />}
       </div>
     );
   }
@@ -80,7 +90,7 @@ export const DevicePage = () => {
     <div className="p-5 flex flex-col gap-4 fade-in" key={modelId}>
       <ProfileBar modelId={modelId} />
       {tab==='overview' && settings && <ProfileRules device={modelId} profiles={settings.profiles} active={settings.activeProfile}/>}
-      {!model.verified && modelId!=='qk75' && key && <Toggle on={unlocked===key}
+      {!model.verified && model.protocol!=='qk75' && key && <Toggle on={unlocked===key}
         label={ru?'Экспериментальная запись до закрытия страницы':'Experimental writes until leaving this page'}
         onChange={enabled=>void window.sword.call(key,'allowExperimental',enabled)
           .then(()=>{unlock(enabled?key:undefined);}).catch(()=>unlock(undefined))}/>}
@@ -97,7 +107,7 @@ export const DevicePage = () => {
       <div key={tab} className="motion-pane">
         {tab === 'overview' && <Overview modelId={modelId} />}
         {tab === 'lighting' && <LightingPanel modelId={modelId} />}
-        {tab === 'keys' && (modelId==='qk75'?<QkKeys ru={ru}/>:<KeysPanel modelId={modelId} />)}
+        {tab === 'keys' && (model.protocol==='qk75'?<QkKeys key={modelId} ru={ru} modelId={modelId}/>:<KeysPanel modelId={modelId} />)}
         {tab === 'macros' && <MacrosPanel modelId={modelId} />}
         {tab === 'screen' && <ScreenPanel key={modelId} modelId={modelId} enabled={model.verified || (!!key && unlocked === key)} />}
         {tab === 'settings' && <KbSettingsPanel modelId={modelId} />}

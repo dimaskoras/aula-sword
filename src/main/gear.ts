@@ -11,7 +11,9 @@ import { openRgb } from './openRgb';
 import { ambiguousProduct, catalogGear, matchPeripheral, supportPage } from './peripheralCatalog';
 import { aulaKeyboard } from '../shared/aulaCatalog';
 import catalog from '../shared/deviceCatalog.json';
+import { R75 } from '../shared/models/r75';
 import { modelForIds } from '../shared/models';
+import {ioBrand,ioMouse,ioBattery,ioBatteryPort} from './hid/ioMouse';
 import { yjx } from './hid/yjx';
 import { rkModels } from '../shared/rk';
 import { createHash } from 'node:crypto';
@@ -25,7 +27,7 @@ const toolsDir = () =>
 const run = async (file: string, args: string[]) =>
   (await exec(file, args, { windowsHide: true, timeout: 20000 })).stdout;
 const photo = (name: string) => (name.startsWith('G PRO') ? 'pro' + name.replace(/\D/g, '') : name.toLowerCase());
-type Found = Gear & { device: Device };
+type Found = Gear & { device: Device; inputPath?: string };
 type CatalogEntry = (typeof catalog.models)[number];
 let additionalModels: CatalogEntry[] = [];
 async function loadAdditionalModels() {
@@ -70,6 +72,11 @@ export function identify(d: Device): Found | undefined {
             : 'other',
     device: d,
   });
+  const io=ioMouse(d);
+  if(io&&!/virtual|root#|hidi2c/i.test(d.path??'')){
+    const {compx:_,...info}=io;
+    return {...make(io.name,'generic','',io.link),...info};
+  }
   if (/\b(?:virtual|unified|unifying|composite|i2c|touchpad|receiver|dongle)\b/i.test(d.product ?? '') || /(?:hidi2c|virtual|root#)/i.test(d.path ?? '')) return;
   // G HUB emulates a G813 without USB descriptors. Keep real composite
   // keyboards and reject this standalone virtual collection even if PnP fails.
@@ -80,7 +87,8 @@ export function identify(d: Device): Found | undefined {
     const item = make(keyboard.name, 'generic', keyboard.photo);
     return { ...item, id: item.id + '-' + keyboard.photo, brand: 'AULA', kind: 'keyboard' };
   }
-  if (modelForIds(v, pid)) return;
+  if (modelForIds(v, pid) || (p===1 && u===6 && (new RegExp(R75.bluetoothName!,'i').test(d.product??'') ||
+    v===0x342d&&[0xe483,0xe485].includes(pid)||v===0x258a&&pid===0x015e))) return;
   const known = catalog.models.filter(m => m.vid===v && m.pid===pid);
   const rows = known.length ? known : additionalModels.filter(m => m.vid===v && m.pid===pid);
   const entry = rows.length===1 ? rows[0] : rows.find(m=>m.name.toLowerCase()===d.product?.trim().toLowerCase());
@@ -221,6 +229,7 @@ function serialized<T>(fn:()=>Promise<T>) {
 }
 async function usb(requested?:string) {
   const groups = new Map<string, Found>();
+  const mousePaths = new Map<string,string[]>();
   const devices = await HID.devicesAsync();
   const candidates = devices.filter(d => d.path && !/virtual|lghubdevice|root#|hid_device_system_vhf/i.test(d.path)
     && !/virtual|unifying|unified/i.test(d.product ?? '') && (identify(d) || family(d)));
@@ -235,8 +244,10 @@ async function usb(requested?:string) {
     if (!found || !d.path || (found.driver === 'rk84' && !channels.has(d.path))) continue;
     const key = containers.get(d.path) ?? physicalKey(d);
     if (key === 'virtual:lghub') continue;
+    if(found.brand===ioBrand && d.usagePage===1 && d.usage===2)
+      mousePaths.set(key,[...(mousePaths.get(key)??[]),d.path]);
     const previous = groups.get(key);
-    if (!previous || (previous.driver === 'generic' && found.driver !== 'generic')) groups.set(key, found);
+    if (!previous || (found.brand===ioBrand && ioBatteryPort(d)) || (previous.driver === 'generic' && found.driver !== 'generic')) groups.set(key, found);
   }
   // A command endpoint must belong to the same physical container and product.
   const list = new Map<string, Found>();
@@ -268,13 +279,20 @@ async function usb(requested?:string) {
       continue;
     }
     const candidate=groups.get(key);
-    if (!candidate || candidate.ambiguous || candidate.vid!==d.vendorId || candidate.pid!==d.productId) continue;
+    if (!candidate || candidate.brand===ioBrand || candidate.ambiguous || candidate.vid!==d.vendorId || candidate.pid!==d.productId) continue;
     if (candidate.driver!=='generic' && candidate.driver!=='g403') continue;
     if (protocol==='g5' && !candidate.photo.startsWith('aula-')) continue;
     candidate.protocol=protocol;
     candidate.device=d;
   }
   for (const [key, found] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
+    const inputs=mousePaths.get(key);
+    if(found.brand===ioBrand && inputs?.length===1){
+      found.inputPath=inputs[0];
+      found.capabilities=[...(found.capabilities??[]),'ioInput'];
+    }
+    if(found.brand===ioBrand && ioBatteryPort(found.device))
+      found.capabilities=[...(found.capabilities??[]),'ioBattery'];
     found.physicalId=fingerprint(key);
     found.legacyId=found.id;
     found.id += '-' + found.physicalId;
@@ -318,7 +336,7 @@ export async function scanGear(unresolved = new Map<string,boolean>()): Promise<
         ]
       : [];
   await loadAdditionalModels();
-  const devices = [...(await serialized(usb)).values()].map(({ device, ...gear }) => gear);
+  const devices = [...(await serialized(usb)).values()].map(({ device, inputPath, ...gear }) => gear);
   for(const id of grants) if(!devices.some(d=>d.id===id)) grants.delete(id);
   if (process.platform === 'win32') {
     try {
@@ -336,6 +354,10 @@ export async function scanGear(unresolved = new Map<string,boolean>()): Promise<
           bluetooth = rows.flatMap(({ name, battery, link,container }): Gear[] => {
             const physicalId=container?fingerprint(container):undefined;
             const id='bt-'+(physicalId??fingerprint(name));
+            if(link==='Bluetooth' && new RegExp(R75.bluetoothName!,'i').test(name))return [];
+            const io=ioMouse({vendorId:0,productId:0,product:name},true);
+            if(io && link==='Bluetooth')return [{id,physicalId,name:io.name,brand:io.brand,photo:'',link,
+              kind:'mouse',driver:'generic',pid:0,capabilities:io.capabilities,battery:battery!=null&&Number.isInteger(battery)&&battery>=0&&battery<=100?battery:null}];
             const keyboard = aulaKeyboard(name);
             if (keyboard?.photo === 'aula-f75max' && link === 'Bluetooth') return [];
             if (keyboard && link === 'Bluetooth') return [{
@@ -454,12 +476,25 @@ async function lighting(found: Found, a: Extract<GearAction, { type: 'rgb' }>) {
 
 export async function controlGear(id: string, a: GearAction) {
   if (process.env.AULA_SIM_ONLY) throw Error('Preview');
+  if(a.type==='ioInput'){
+    const found=(await serialized(()=>usb(id))).get(id);
+    if(found?.brand!==ioBrand || !found.inputPath)throw Error('No matching IO mouse');
+    const result=await run(join(process.env.SystemRoot!,'System32/WindowsPowerShell/v1.0/powershell.exe'),
+      ['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',join(toolsDir(),'io-input.ps1'),
+       Buffer.from(found.inputPath).toString('base64')]);
+    if(!/^\d{1,6},\d{1,4}$/.test(result.trim()))throw Error('Invalid IO test result');
+    return result.trim();
+  }
   return serialized(async () => {
     if(a.type==='experimental' && !a.enabled) {grants.delete(id);return}
     const devices = await usb(id);
     const found = devices.get(id);
     const d = found ?? bluetooth.find((item) => item.id === id);
     if (!d) throw Error('Disconnected');
+    if(found && d.brand===ioBrand && a.type==='battery' && ioBatteryPort(found.device)){
+      const port=await HidPort.open(found.device);
+      try{return await ioBattery(port,found.link==='2.4 GHz')}finally{await port.close()}
+    }
     if (a.type==='experimental') {
       if (a.enabled===true) grants.add(id); else grants.delete(id);
       return;

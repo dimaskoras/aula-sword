@@ -1,4 +1,4 @@
-import {Qk75Driver} from './drivers/qk75Driver';
+import {Qk75Driver,isMatrixPort,receiverNamePattern} from './drivers/qk75Driver';
 // Device manager: enumerates HID devices, attaches a driver per model, polls status, keeps a packet log.
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
@@ -31,7 +31,8 @@ export class DeviceManager extends EventEmitter {
   watchPaused: () => boolean = () => false;
   private scanTimer: NodeJS.Timeout | null = null;
   private statusTimer: NodeJS.Timeout | null = null;
-  private lastSignature = '';
+  private passive = new Map<string,DeviceStatus>();
+  private lastSignature:string|null = null;
   private failedSignatures = new Map<string, { at: number; count: number }>();
 
   start(): void {
@@ -55,6 +56,8 @@ export class DeviceManager extends EventEmitter {
     if (this.statusTimer) clearInterval(this.statusTimer);
     await Promise.all([...this.drivers.values()].map((d) => d.close()));
     this.drivers.clear();
+    this.passive.clear();
+    this.statuses.clear();
   }
 
   private logPath: string | null = null;
@@ -69,7 +72,7 @@ export class DeviceManager extends EventEmitter {
     } catch { /* logging must never break the app */ }
   }
 
-  getStatuses(): DeviceStatus[] { return [...this.statuses.values()]; }
+  getStatuses(): DeviceStatus[] { return [...this.statuses.values(),...this.passive.values()]; }
   getLog(): LogEntry[] { return this.log; }
   clearLog(): void { this.log = []; }
 
@@ -92,7 +95,7 @@ export class DeviceManager extends EventEmitter {
       if(args[0]===true) this.unlocked.add(d); else this.unlocked.delete(d);
       return;
     }
-    if(method.startsWith('qk')&&d.model.id!=='qk75')throw Error('QK75 only');
+    if(method.startsWith('qk')&&d.model.protocol!=='qk75')throw Error('QK75 only');
     const allowed=new Set(['qkReadKey','qkKey','status','readBanks','readLighting','readSettings','readAll','inspectScreen','noteLightMode',
       'syncTime','saveS75Light','setLiveLight','setBarRgb','setIndicatorRgb','setBarLight','setUserLight','setSettings','setKeymap',
       'setMacros','setLighting','resetBindings','uploadScreen','setPolling','setDpiStages','setDpiStage',
@@ -104,7 +107,7 @@ export class DeviceManager extends EventEmitter {
       throw Error('Запись недоступна без чтения исходного блока памяти / Cannot back up device memory');
     if(d.model.protocol==='incott' && ['uploadMacro','applyProfile','setReceiverLed'].includes(method))
       throw Error('Cannot back up the complete mouse profile');
-    const qkSetting = d.model.id==='qk75' && d.link==='usb' && (method==='setLighting'||method==='qkKey');
+    const qkSetting = d.model.protocol==='qk75' && d.link==='usb' && (method==='setLighting'||method==='qkKey');
     if(!d.model.verified && !qkSetting && !['qkReadKey','status','readBanks','readLighting','readSettings','readAll','inspectScreen','noteLightMode'].includes(method)
       && !this.unlocked.has(d)) throw Error('Experimental control disabled');
     try {
@@ -161,6 +164,14 @@ export class DeviceManager extends EventEmitter {
     const out = new Map<string, { model: DeviceModel; devices: Device[] }>();
     for (const d of devices) {
       const candidates = MODELS.filter((model) => model.usb.some((u) => u.vendorId === d.vendorId && u.productId === d.productId));
+      if(!candidates.length && d.usagePage===1 && d.usage===6){
+        const name=(d.product??'').replace(/\b(?:wireless|dongle|receiver|2[.,]4\s*gh?z?|usb|keyboard)\b/gi,' ').trim();
+        const named=MODELS.find(m=>m.protocol==='qk75' && new RegExp(m.bluetoothName!,'i').test(name));
+        if(named)candidates.push(named);
+        else if((d.vendorId===0x342d && [0xe483,0xe485].includes(d.productId)) ||
+          (d.vendorId===0x258a && d.productId===0x015e))
+          candidates.push(MODELS.find(m=>m.id==='r75')!);
+      }
       if (!candidates.length) continue;
       const keyboard = aulaKeyboard(d.product, d.manufacturer);
       if (keyboard && !(keyboard.photo === 'aula-f75max' && candidates.some(m => m.id === 'f75max'))) continue;
@@ -194,10 +205,14 @@ export class DeviceManager extends EventEmitter {
     this.scanning = true;
     try {
       const devices = listDevices().filter(d => !/virtual|lghubdevice|root#|hid_device_system_vhf/i.test((d.path ?? '') + ' ' + (d.product ?? '')));
-      const signature = devices.map((d) => d.path + ':' + d.product + ':' + d.serialNumber).sort().join('|');
+      const signature = devices.map((d) => [d.path,d.product,d.serialNumber,d.vendorId,d.productId,d.usagePage,d.usage].join(':')).sort().join('|');
       if (!force && signature === this.lastSignature) return;
       this.lastSignature = signature;
       const groups = this.groups(devices);
+      for(const id of this.passive.keys())if(!groups.has(id)){
+        this.passive.delete(id);
+        this.emitDevices();
+      }
 
       // Detach drivers whose ports vanished. check the driver's own paths, cable -> dongle keeps the
       // model in the list but the usb path is gone
@@ -206,7 +221,7 @@ export class DeviceManager extends EventEmitter {
         const g = groups.get(drv.model.id);
         const own = drv.paths ?? [];
         const stillThere = own.length ? own.every((p) => g?.devices.some((x) => x.path === p)) : !!g;
-        if (!stillThere) {
+        if (!stillThere || (drv.model.protocol==='qk75' && g?.devices.filter(isMatrixPort).length!==1)) {
           await drv.close();
           this.drivers.delete(key);
           this.statuses.delete(key);
@@ -232,7 +247,24 @@ export class DeviceManager extends EventEmitter {
         const wait = lastFail ? Math.min(15000, 3000 * 2 ** (lastFail.count - 1)) : 0;
         if (!force && lastFail && Date.now() - lastFail.at < wait) { retryLater = true; continue; }
         // retry after 3, 6, 12, then every 15 s (a keyboard moved to the dongle needs a moment to pair)
-        const drv = await this.attach(g.model, g.devices, lastFail !== undefined);
+        const drv = await this.attach(g.model, g.devices, lastFail !== undefined).catch(error=>{
+          if(!lastFail)this.addLog('!',String(error),modelId);
+          return null;
+        });
+        if(g.model.protocol==='qk75'){
+          if(drv)this.passive.delete(modelId);
+          else{
+            const ports=g.devices.filter(isMatrixPort);
+            const radio=!ports.length && g.devices.some(d=>receiverNamePattern.test(d.product??''));
+            const note=radio?'receiver':ports.length>1?'multiple':ports.length?'via-busy':'no-via';
+            if(this.passive.get(modelId)?.note!==note){
+              this.passive.set(modelId,{key:modelId+':passive',modelId,link:radio?'2.4g':'usb',
+                productName:g.model.brand+' '+g.model.name,note,battery:null,charging:false});
+              this.emitDevices();
+            }
+            if(ports.length!==1)continue;
+          }
+        }
         if (!drv) { this.failedSignatures.set(gsig, { at: Date.now(), count: (lastFail?.count ?? 0) + 1 }); retryLater = true; continue; }
         this.failedSignatures.delete(gsig);
         this.drivers.set(drv.key, drv);
@@ -241,7 +273,7 @@ export class DeviceManager extends EventEmitter {
         this.emit('attached', drv.key);
         void this.refresh(drv.key);
       }
-      if (retryLater) this.lastSignature = ''; // force a rescan
+      if (retryLater) this.lastSignature = null; // force a rescan
     } catch (e) {
       this.addLog('!', `scan failed: ${(e as Error).message}`);
     } finally {

@@ -151,15 +151,18 @@ export function matrixColor(l:LightingState,k:KeyDef,b:Bounds,t:number,i:number)
   return scale(c,v*l.brightness/200);
 }
 
-export function useEffectPreview(l: LightingState | undefined, keys: KeyDef[], perKey: Record<number, RGB> | undefined,qk=false): Record<number, RGB> {
+// Approximate the RK menu in the visualiser only. Hardware always gets the original mode ID.
+const rkPreview=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,17,15,16,18,19,20,21,22,24,25,26,27,28,30,29,23,33,30,31,31,32,33,34,35,36,37,38,39,40,41,0];
+export function useEffectPreview(l: LightingState | undefined, keys: KeyDef[], perKey: Record<number, RGB> | undefined,qk:boolean|'r75'=false): Record<number, RGB> {
   const [colors, setColors] = useState<Record<number, RGB>>({});
   const raf = useRef(0);
   useEffect(() => {
     if (!l || !keys.length) return;
     if (l.mode === USER_LIGHT_MODE) { setColors(perKey ?? {}); return; }
     const b = boundsOf(keys);
-    const reactive=qk?l.mode>=31&&l.mode<=41:REACTIVE.has(l.mode);
-    const animated = qk?l.mode>=5:![0, 1, 6].includes(l.mode);
+    const preview=qk==='r75'?{...l,brightness:l.brightness*200/255,mode:rkPreview[l.mode]??0}:l;
+    const reactive=qk?preview.mode>=31&&preview.mode<=41:REACTIVE.has(l.mode);
+    const animated = qk?preview.mode>=5:![0, 1, 6].includes(l.mode);
     const start = performance.now();
     presses = [];
     let last = 0, nextIdle = 1.2;
@@ -178,7 +181,7 @@ export function useEffectPreview(l: LightingState | undefined, keys: KeyDef[], p
       if (now - last > 33) {
         last = now;
         const out: Record<number, RGB> = {};
-        keys.forEach((k, i) => { const c = qk?matrixColor(l,k,b,t,i):keyColor(l, k, b, t, i); if (c) out[k.code] = c; });
+        keys.forEach((k, i) => { const c = qk?matrixColor(preview,k,b,t,i):keyColor(l, k, b, t, i); if (c) out[k.code] = c; });
         setColors(out);
       }
       if (animated) raf.current = requestAnimationFrame(frame);

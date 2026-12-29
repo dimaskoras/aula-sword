@@ -4,6 +4,7 @@ import {act,createElement} from 'react';
 import {createRoot} from 'react-dom/client';
 import * as T from 'three';
 import {qkCap,qkCase} from '../src/renderer/src/components/keyboard/qkGeometry';
+import {R75,RK_DIAL,RK_FRAME} from '../src/shared/models/r75';
 import {QK75,QK_DIAL} from '../src/shared/models/qk75';
 import {newProfile} from '../src/shared/defaults';
 vi.hoisted(()=>vi.stubGlobal('matchMedia',()=>({matches:true,addEventListener(){},removeEventListener(){}})));
@@ -51,14 +52,32 @@ it('renders QK75 controls and keeps hardware writes disabled by default',async()
     expect(host.textContent).toContain('45 эффектов');
     expect(host.textContent).not.toContain('Применить по USB');
     expect(call.mock.calls.every(([,method])=>method==='qkReadKey')).toBe(true);
+    const rk=newProfile(R75,'R75');
+    await act(async()=>root.unmount());
+    const next=createRoot(host);
+    try{
+      useStore.setState({devices:[{modelId:'r75',key:'r75:usb',productName:'R75',link:'usb',battery:null,charging:false}],
+        settings:{r75:{profiles:[rk],activeProfile:rk.id,macros:[]}}});
+      await act(async()=>next.render(createElement(QkKeys,{modelId:'r75',ru:true})));
+      expect(host.textContent).not.toContain('Windows · Fn');
+      expect(host.querySelectorAll('svg [data-code]')).toHaveLength(80);
+      expect(host.querySelector('svg image')?.getAttribute('href')).toContain('r75.jpg');
+      await act(async()=>{host.querySelector('svg [aria-label="Колёсико"]')!.dispatchEvent(new MouseEvent('click',{bubbles:true}))});
+      expect(call.mock.calls.slice(-3).map(([m,,l,c])=>[m,l,c])).toEqual([['r75',0,168],['r75',0,-2],['r75',0,-1]]);
+      await act(async()=>next.render(createElement(LightingPanel,{modelId:'r75'})));
+      expect(host.textContent).toContain('Карта нажатий');
+    }finally{await act(async()=>next.unmount())}
   }finally{await act(async()=>root.unmount());vi.unstubAllGlobals()}
 });
 
-it('projects every cap into its own texture rectangle and hits only the round encoder',()=>{
+it.each([QK75,R75])('projects every $name cap separately and hits only the round encoder',model=>{
+  const rk=model===R75;
   const scene=new T.Scene(),atlas=new T.Texture();
-  const dial=qkCase(scene);
-  const caps=QK75.layout!.filter(k=>k.code!==168).map(k=>{
-    const cap=qkCap(k,atlas);
+  const dial=qkCase(scene,rk);
+  const caps=model.layout!.filter(k=>k.code!==168).map(k=>{
+    const cap=qkCap(k,atlas,rk);
+    const collides=model.layout!.some(o=>o!==k && o.code!==168 && o.x<k.x+k.w && o.x+o.w>k.x && o.y<k.y+k.h && o.y+o.h>k.y);
+    expect(collides,k.name).toBe(false);
     const uv=cap.geometry.getAttribute('uv');
     let valid=true;
     for(let i=0;i<uv.count;i++){
@@ -70,8 +89,9 @@ it('projects every cap into its own texture rectangle and hits only the round en
     return cap;
   });
   scene.updateMatrixWorld(true);
-  expect(caps).toHaveLength(81);
-  const ray=new T.Raycaster(new T.Vector3(QK_DIAL[0]-374,161.5-QK_DIAL[1],200),new T.Vector3(0,0,-1));
+  expect(caps).toHaveLength(rk?80:81);
+  const ray=new T.Raycaster(new T.Vector3(rk?RK_DIAL[0]-RK_FRAME.x-RK_FRAME.width/2:QK_DIAL[0]-374,
+    rk?RK_FRAME.y+RK_FRAME.height/2-RK_DIAL[1]:161.5-QK_DIAL[1],200),new T.Vector3(0,0,-1));
   expect(ray.intersectObjects([...caps,...dial],false)[0].object.userData.code).toBe(-1);
   expect(ray.intersectObjects(caps,false)).toHaveLength(0);
   for(const cap of caps){

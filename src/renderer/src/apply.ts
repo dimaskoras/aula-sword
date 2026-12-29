@@ -10,7 +10,9 @@ import { isBarOverridden, isOverridden } from './overrides';
 export type Section = 'lighting' | 'perKey' | 'bar' | 'settings' | 'keymap' | 'fnKeymap' | 'macros' | 'dpi' | 'buttons' | 'perf' | 'all';
 
 export const useQkSave=create<{status:'idle'|'pending'|'verified'|'error'}>(()=>({status:'idle'}));
-let qkRevision=0;
+const useRkSave=create<ReturnType<typeof useQkSave.getState>>(()=>({status:'idle'}));
+export const saveFor=(id:string)=>id==='r75'?useRkSave:useQkSave;
+const revisions:Record<string,number>={qk75:0,r75:0};
 const timers: Record<string, ReturnType<typeof setTimeout>> = {};
 const pending: Record<string, Set<Section>> = {};
 
@@ -20,9 +22,9 @@ const liveTimers = new Set<string>();
 
 /** Coalesce rapid inputs and keep at most one scheduled write in flight per device. */
 export function schedule(modelId: string, section: Section): void {
-  if(modelId==='qk75'&&(section==='lighting'||section==='all')){
-    qkRevision++;
-    useQkSave.setState({status:'pending'});
+  if(modelById(modelId)?.protocol==='qk75'&&(section==='lighting'||section==='all')){
+    revisions[modelId]++;
+    saveFor(modelId).setState({status:'pending'});
   }
   (pending[modelId] ??= new Set()).add(section);
   armWrite(modelId);
@@ -35,7 +37,7 @@ function armWrite(modelId: string): void {
 
   if (!sections?.size || scheduledWrites.has(modelId) || bindingResets.has(modelId)) return;
   const live = sections.has('lighting') || sections.has('perKey');
-  if (modelId==='qk75'){clearTimeout(timers[modelId]);delete timers[modelId]}
+  if (modelById(modelId)?.protocol==='qk75'){clearTimeout(timers[modelId]);delete timers[modelId]}
   if (timers[modelId] && !live) return;
   if (timers[modelId] && live && liveTimers.has(modelId)) return;
   clearTimeout(timers[modelId]);
@@ -49,7 +51,7 @@ function armWrite(modelId: string): void {
       scheduledWrites.delete(modelId);
       armWrite(modelId);
     });
-  }, modelId==='qk75'?420:live ? 65 : 350);
+  }, modelById(modelId)?.protocol==='qk75'?420:live ? 65 : 350);
 }
 
 async function push(modelId: string, sections: Set<Section>): Promise<void> {
@@ -57,7 +59,7 @@ async function push(modelId: string, sections: Set<Section>): Promise<void> {
   const model = modelById(modelId);
   const file = s.settings[modelId];
   const p = file?.profiles.find((x) => x.id === file.activeProfile);
-  if (!model || !p || !s.deviceFor(modelId)) return;
+  if (!model || !p || !s.deviceFor(modelId) || s.deviceFor(modelId)?.key.endsWith(':passive')) return;
   const all = sections.has('all');
   const has = (x: Section): boolean => all || sections.has(x);
   s.setBusy(`${modelId}:sync`, true);
@@ -66,12 +68,12 @@ async function push(modelId: string, sections: Set<Section>): Promise<void> {
       const k = p.keyboard;
       if(model.protocol==='qk75'){
         if(has('lighting')){
-          const rev=qkRevision;
+          const rev=revisions[modelId];
           try{
             await s.call(modelId,'setLighting',k.lighting);
-            if(rev===qkRevision)useQkSave.setState({status:'verified'});
+            if(rev===revisions[modelId])saveFor(modelId).setState({status:'verified'});
           }catch{
-            if(rev===qkRevision)useQkSave.setState({status:'error'});
+            if(rev===revisions[modelId])saveFor(modelId).setState({status:'error'});
           }
         }
         return;
@@ -170,7 +172,7 @@ export const applyProfile = (modelId: string): Promise<void> => push(modelId, ne
 export async function pullFromDevice(modelId: string): Promise<boolean> {
   const s = useStore.getState();
   const model = modelById(modelId);
-  if (!model || !s.deviceFor(modelId)) return false;
+  if (!model || !s.deviceFor(modelId) || s.deviceFor(modelId)?.key.endsWith(':passive')) return false;
   s.setBusy(`${modelId}:pull`, true);
   try {
     if (model.kind === 'mouse') {
@@ -181,10 +183,10 @@ export async function pullFromDevice(modelId: string): Promise<boolean> {
     }
     if(model.protocol==='qk75'){
       if(scheduledWrites.has(modelId)||pending[modelId]?.size)return false;
-      const rev=qkRevision;
+      const rev=revisions[modelId];
       const light=await s.call<LightingState>(modelId,'readLighting');
-      if(rev!==qkRevision)return false;
-      useQkSave.setState({status:'idle'});
+      if(rev!==revisions[modelId])return false;
+      saveFor(modelId).setState({status:'idle'});
       s.updateProfile(modelId,p=>{if(p.keyboard)p.keyboard.lighting=light},null);
       return true;
     }

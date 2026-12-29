@@ -36,7 +36,7 @@ export const KeyboardView = Studio;
 export const FlatBoard = ({ modelId, barMode, onKnob, knobSelected, pressed, expanded, keys, colors = {}, selected, labels = {}, onKey, glow, dimUnpainted, photo }: Props) => {
   const dragging = useRef(false);
 
-  if(modelId==='qk75')return <QkBoard {...{modelId,keys,colors,pressed,selected,knobSelected,onKnob}}/>;
+  if(modelId==='qk75'||modelId==='r75')return <QkBoard {...{modelId,keys,colors,pressed,selected,knobSelected,onKnob}}/>;
   if (photo) {
     // Frame the keys, not the photo: every keyboard then shows at the same scale regardless of the
     // margins baked into its image. Padding leaves room for the case around the outermost keys.

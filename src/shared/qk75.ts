@@ -10,13 +10,13 @@ export function encodeRGB(l:LightingState){
   const [r,g,b]=l.color.map(n=>integer(n,255));
   const high=Math.max(r,g,b),delta=high-Math.min(r,g,b);
   const h=!delta?0:high===r?(g-b)/delta:high===g?2+(b-r)/delta:4+(r-g)/delta;
-  return Buffer.from([high?integer(l.brightness,200):0,integer(l.mode,45),integer(l.speed,255),
+  return Buffer.from([high?integer(l.brightness,255):0,integer(l.mode,45),integer(l.speed,255),
     Math.round(((h+6)%6)*255/6),high?Math.round(delta*255/high):0]);
 }
 export function decodeRGB(data:Uint8Array):LightingState{
   const h=data[3]*6/255,s=data[4]/255;
   const color=[5,3,1].map(n=>Math.round(255*(1-s*Math.max(0,Math.min(1,(n+h)%6,4-(n+h)%6))))) as Rgb;
-  return {brightness:integer(data[0],200),mode:integer(data[1],45),speed:data[2],color,colorful:false,direction:0};
+  return {brightness:integer(data[0],255),mode:integer(data[1],45),speed:data[2],color,colorful:false,direction:0};
 }
 
 const media:Record<number,number>={226:168,233:169,234:170,181:171,182:172,183:173,205:174};

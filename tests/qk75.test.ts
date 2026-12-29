@@ -7,7 +7,7 @@ import {QK75} from '../src/shared/models/qk75';
 import {QkTransport} from '../src/main/hid/drivers/qk75Driver';
 import {decodeRGB,encodeRGB,wheelAction,actionCode} from '../src/shared/qk75';
 import layout from '../src/shared/models/qk75.json';
-function keyboard(version=12){
+function keyboard(version=12,pid=0x30cc){
   const rgb=Buffer.from([100,1,80,0,255]);
   const keys=new Map<string,number>(),sent:Buffer[]=[];
   let response=Buffer.alloc(32);
@@ -31,7 +31,7 @@ function keyboard(version=12){
       }
     },
     async nextInput(){return response}
-  },mkdtempSync(join(tmpdir(),'swordry-qk75-')));
+  },mkdtempSync(join(tmpdir(),'swordry-qk75-')),pid);
   return {via,device};
 }
 it('only queries VIA and rejects incompatible revisions',async()=>{
@@ -73,4 +73,32 @@ it('recognizes CIDOO Bluetooth channels and rejects invalid battery readings',()
   for(const name of ['QK75','CIDOO QK75-4','CIDOO QK75 PRO'])expect(pattern.test(name)).toBe(false);
   for(const value of [0,42,100])expect(batteryPercent(value)).toBe(value);
   for(const value of [-1,255,null,'0',undefined])expect(batteryPercent(value)).toBeNull();
+});
+
+it('accepts high CIDOO readback without exceeding the factory slider range on edits',async()=>{
+  const {via,device}=keyboard();
+  device.rgb[0]=255;
+  const light=decodeRGB(await via.readLight());
+  await via.light({...light,mode:5});
+  expect(device.rgb[0]).toBe(255);
+  expect(device.sent.some(b=>b[0]===7 && b[2]===1)).toBe(false);
+  await expect(via.light({...light,brightness:220})).rejects.toThrow('limit');
+  await via.light({...light,brightness:200});
+  expect(device.rgb[0]).toBe(200);
+});
+
+it.each([[0xe484,0,14],[0xe487,3,12]])('uses RK VIA RGB and the correct encoder at PID %i',async(pid,row,col)=>{
+  const {via,device}=keyboard(12,pid);
+  await via.identify();
+  await via.key(0,168,{type:'media',usage:226});
+  expect([...device.sent.find(p=>p[0]===5)!.subarray(0,6)]).toEqual([5,0,row,col,0,168]);
+  await via.key(0,-1,{type:'media',usage:233});
+  expect(await via.key(0,-1)).toBe(169);
+  await expect(via.key(2,168)).rejects.toThrow();
+  const next=Buffer.from([255,32,220,85,255]);
+  await via.light(decodeRGB(next));
+  expect(device.rgb).toEqual(next);
+  const sent=device.sent.length;
+  await via.light(decodeRGB(next));
+  expect(device.sent.slice(sent).every(b=>b[0]===8)).toBe(true);
 });

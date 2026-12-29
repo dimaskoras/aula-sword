@@ -1,4 +1,5 @@
 import type { DeviceModel } from '../types';
+import { R75 } from './r75';
 import { QK75 } from './qk75';
 import { S75PRO } from './s75pro';
 import { SC900 } from './sc900';
@@ -6,7 +7,7 @@ import { F75 } from './f75';
 import { F75MAX } from './f75max';
 import { L99 } from './l99';
 
-export const MODELS: DeviceModel[] = [S75PRO, L99, SC900, F75, F75MAX, QK75];
+export const MODELS: DeviceModel[] = [S75PRO, L99, SC900, F75, F75MAX, QK75, R75];
 
 export const modelById = (id: string): DeviceModel | undefined => MODELS.find((m) => m.id === id);
 

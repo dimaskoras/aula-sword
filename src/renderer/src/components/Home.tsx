@@ -170,9 +170,9 @@ function GearCard({ d,deck }: { d: Gear; deck:ReturnType<typeof useDeck> }) {
             />
           </fieldset>
         )}
-        {kind === 'headset' &&
+        {(d.capabilities?.includes('ioBattery') || (kind === 'headset' &&
           ['g435', 'hc'].includes(d.driver) &&
-          (!d.capabilities || d.capabilities.includes('battery_status')) && (
+          (!d.capabilities || d.capabilities.includes('battery_status')))) && (
             <button className="btn btn-sm" disabled={busy} onClick={() => void batteryRead()}>
               {ru ? 'Заряд' : 'Battery'}
             </button>
@@ -255,7 +255,7 @@ export const Home = ({ gear = [] }: { gear?: Gear[] }) => {
           {bt?.pct != null && <span className="chip">{bt.pct}%</span>}
         </div>
         <div className="text-sm text-muted">
-          {mouse
+          {dev?.key.endsWith(':passive') ? (ru?(dev.note==='receiver'?'Обнаружен приёмник':'Настройка VIA недоступна'):'VIA unavailable') : mouse
             ? mouse.dpiStages[mouse.dpiActive] + ' DPI · ' + mouse.polling + ' Hz'
             : effect
               ? [effect, prof?.name].filter(Boolean).join(' · ')
@@ -265,7 +265,7 @@ export const Home = ({ gear = [] }: { gear?: Gear[] }) => {
           <div className="flex flex-wrap gap-2 items-center pt-2">
           {mouse && <span className="text-xs w-full">DPI · {mouse.dpiStages.slice(0,mouse.dpiCount).join(' / ')}</span>}
           {!dev && <span className="text-xs">{t('connectToConfigure')}</span>}
-          {file && dev && (
+          {file && dev && !dev.key.endsWith(':passive') && (
             <Dropdown
               value={file.activeProfile}
               options={file.profiles.map((p) => ({ value: p.id, label: p.name }))}

@@ -61,7 +61,7 @@ export const Overview = ({ modelId }: { modelId: string }) => {
           ))}
         </dl>
       </Card>
-      {statsOn && (model.features.battery || dev?.battery != null || (modelId==='qk75'&&bt?.pct!=null)) && <div className="xl:col-span-2"><BatteryCard modelId={modelId} /></div>}
+      {statsOn && (model.features.battery || dev?.battery != null || (model.protocol==='qk75'&&bt?.pct!=null)) && <div className="xl:col-span-2"><BatteryCard modelId={modelId} /></div>}
     </div>
   );
 };

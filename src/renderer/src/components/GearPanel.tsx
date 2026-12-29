@@ -117,6 +117,7 @@ export function GearPanel({ d }: { d: Gear }) {
   const [rkTab, setRkTab] = useState('effects');
   const kind = d.kind ?? (d.driver === 'rk84' ? 'keyboard' : ['g403', 'aj', 'yjx'].includes(d.driver) ? 'mouse' : 'headset');
   const [busy, lock] = useState(false);
+  const [measuring,measure]=useState(false);
   const [msg, note] = useState('');
   const [battery, level] = useState<number | null>(d.battery ?? null);
   const [time, stamp] = useState(d.measured ?? '');
@@ -146,12 +147,13 @@ export function GearPanel({ d }: { d: Gear }) {
   const caps=capabilities(d,hardware,direct);
   const canExperiment=!!d.protocol || d.driver==='aj';
   useEffect(()=>()=>{if(canExperiment) void window.sword.controlGear(d.id,{type:'experimental',enabled:false}).catch(()=>{});},[d.id,canExperiment]);
-  const batterySupported =
+  const io=d.brand==='IO by Red Square';
+  const batterySupported = d.capabilities?.includes('ioBattery') ||
     d.driver === 'g435' ||
     d.driver === 'yjx' ||
     (d.driver === 'hc' && (!d.capabilities || d.capabilities.includes('battery_status')));
-  const hasBattery = audio || d.driver === 'yjx' || d.battery != null;
-  const pct = d.driver === 'bt' ? d.battery : battery;
+  const hasBattery = batterySupported || audio || d.driver === 'yjx' || d.battery != null;
+  const pct = d.driver === 'bt'||(io&&d.link==='Bluetooth') ? d.battery : battery;
   const act = async (a: GearAction) => {
     if (busy) return;
     if (
@@ -167,10 +169,17 @@ export function GearPanel({ d }: { d: Gear }) {
     )
       return;
     lock(true);
+    measure(a.type==='ioInput');
     note('');
     try {
       const result = await window.sword.controlGear(d.id, a);
-      if (a.type==='hardware' && result && typeof result==='object' && 'protocol' in result) {
+      if(a.type==='ioInput' && typeof result==='string'){
+        const [hz,mask]=result.split(',').map(Number);
+        const names=ru?['ЛКМ','ПКМ','Средняя','Назад','Вперёд','Прокрутка']:['Left','Right','Middle','Back','Forward','Scroll'];
+        const keys=names.filter((_,i)=>mask&(1<<(2*i)));
+        note(hz||keys.length?[t('Пик событий','Peak input rate')+' '+hz+t(' Гц',' Hz'),...keys].join(' · ')
+          :t('Нет событий от этой мыши. Повторите тест, двигая мышью.','No input from this mouse. Move it during the test.'));
+      } else if (a.type==='hardware' && result && typeof result==='object' && 'protocol' in result) {
         setHardware(result);
         if(result.battery!=null) level(result.battery);
         note(a.command.op==='paint'?t('Цвета отправлены без обратного чтения','Colors sent without read-back'):a.command.op==='inspect'?t('Данные считаны','Data read'):t('Изменение подтверждено чтением','Change confirmed by read-back'));
@@ -455,7 +464,8 @@ export function GearPanel({ d }: { d: Gear }) {
                     {sdk.modes.map(mode=><option key={mode}>{mode}</option>)}
                   </select>
                 </label>}
-                {d.capabilities?.includes('supportPage') && button(t('Страница модели', 'Product page'), { type: 'supportPage' })}
+                {d.capabilities?.includes('ioInput') && button(t('Проверить ввод · 5 с','Test input · 5 s'),{type:'ioInput'})}
+                {d.capabilities?.includes('supportPage') && button(io?t('Открыть IO Web','Open IO Web'):t('Страница модели', 'Product page'), { type: 'supportPage' })}
                 {d.brand === 'AULA' && d.kind === 'keyboard' && generic && (
                   <div className="flex flex-col items-start gap-2">
                     <p className="text-sm text-muted">{t('Драйверы и инструкции для этой модели ищите на странице AULA.', 'Use AULA software to configure this model.')}</p>
@@ -468,7 +478,8 @@ export function GearPanel({ d }: { d: Gear }) {
               </div>
               {d.driver === 'g435' && <p className="text-xs text-muted mt-3">{t('Оценка по напряжению. При проверке звук и микрофон могут прерваться на секунду.', 'Estimated from voltage. Checking can briefly interrupt playback and microphone audio.')}</p>}
               {d.ambiguous && <p className="text-sm text-muted mt-3">{t('Модель не определена. Идентификатор общий. Доступны настройки Windows и диагностика. Подключите устройство по кабелю для определения модели.','Shared ID. Model unknown. Only Windows settings and diagnostics are available. Connect by cable to identify.')}</p>}
-              {((generic && !d.ambiguous && !d.protocol) || d.driver === 'yjx') && <p className="text-sm text-muted mt-3">{generic ? t('Прямое управление памятью устройства недоступно. Для выбора цвета нужен локальный сервер OpenRGB и режим Direct.', 'Onboard memory unavailable. Color selection requires the local OpenRGB server and Direct mode.') : t('Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.', 'YJX supports reading and writing DPI, sleep and scroll settings.')}</p>}
+              {io&&<p className="text-sm text-muted mt-3">{t('Настройки DPI и кнопок для совместимых моделей доступны в IO Web.','Compatible models offer DPI and button settings in IO Web.')}</p>}
+              {((generic && !io && !d.ambiguous && !d.protocol) || d.driver === 'yjx') && <p className="text-sm text-muted mt-3">{generic ? t('Прямое управление памятью устройства недоступно. Для выбора цвета нужен локальный сервер OpenRGB и режим Direct.', 'Onboard memory unavailable. Color selection requires the local OpenRGB server and Direct mode.') : t('Протокол YJX поддерживает чтение и запись параметров DPI, сна и прокрутки.', 'YJX supports reading and writing DPI, sleep and scroll settings.')}</p>}
               {['aj', 'rk84'].includes(d.driver) && <p className="text-sm text-muted mt-3">{t('Настройки редактора локальные. Запись в память отключена, поскольку исходные данные нельзя считать и восстановить.', 'Local editor only. Memory writes disabled because the original data cannot be read and restored.')}</p>}
             </Card>
           </div>
@@ -672,7 +683,7 @@ export function GearPanel({ d }: { d: Gear }) {
           />
         )}
         <div role="status" className="text-sm mt-2">
-          {busy ? <span className="working">{t('Выполняется…', 'Working…')}</span> : msg}
+          {busy ? <span className="working">{measuring?t('Двигайте мышью, нажимайте кнопки и крутите колесо.','Move the mouse, click buttons and scroll.'):t('Выполняется…', 'Working…')}</span> : msg}
         </div>
       </article>
     </div>

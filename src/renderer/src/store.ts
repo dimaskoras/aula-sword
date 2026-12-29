@@ -94,7 +94,7 @@ export const useStore = create<State>((set, get) => ({
     // A model never seen before goes through the setup walkthrough; it joins the known list when that finishes.
     const remember = (list: DeviceStatus[]): void => {
       const known = get().prefs.knownDevices ?? [];
-      const fresh = list.map((x) => x.modelId).find((id) => !known.includes(id));
+      const fresh = list.filter(x=>!x.key.endsWith(':passive')).map((x) => x.modelId).find((id) => !known.includes(id));
       if (fresh && !get().setupModel && get().prefs.onboarded) set({ setupModel: fresh });
     };
     remember(devices);
@@ -105,13 +105,14 @@ export const useStore = create<State>((set, get) => ({
       const state = get();
       const lost = prev.some(x => x.modelId === state.selectedModel) && !d.some(x => x.modelId === state.selectedModel);
       set({ devices: d, ...(lost && state.page === 'device' ? { page: 'home' as const } : {}),
-        ...(state.setupModel && !d.some(x => x.modelId === state.setupModel) ? { setupModel: null } : {}) });
+        ...(state.setupModel && !d.some(x => x.modelId === state.setupModel && !x.key.endsWith(':passive')) ? { setupModel: null } : {}) });
       remember(d);
       const fresh = d.filter((x) => !prev.some((p) => p.key === x.key));
       if (fresh.length) {
         set({ selectedModel: fresh[0].modelId });
         const name = modelById(fresh[0].modelId)?.name ?? fresh[0].productName;
-        get().toast(`${name} · ${get().t('connected')}`, 'ok',{modelId:fresh[0].modelId});
+        if(fresh[0].key.endsWith(':passive'))get().toast(name+' · '+(get().prefs.language==='ru'?'Обнаружено, настройка недоступна':'Detected, configuration unavailable'),'info',{modelId:fresh[0].modelId});
+        else get().toast(`${name} · ${get().t('connected')}`, 'ok',{modelId:fresh[0].modelId});
       }
     });
     window.sword.onLog((e) => set((s) => ({ log: [...s.log.slice(-999), e] })));
@@ -126,7 +127,7 @@ export const useStore = create<State>((set, get) => ({
     if (!known.includes(modelId)) void get().setPrefs({ knownDevices: [...known, modelId] }).then(() => get().save(modelId));
     set({ setupModel: null, selectedModel: modelId, page: 'device' });
     // Any other new device waiting?
-    const next = get().devices.map((d) => d.modelId).find((id) => id !== modelId && !known.includes(id));
+    const next = get().devices.filter(d=>!d.key.endsWith(':passive')).map((d) => d.modelId).find((id) => id !== modelId && !known.includes(id));
     if (next) setTimeout(() => set({ setupModel: next }), 400);
   },
   setNickname(modelId, nickname) {

@@ -37,7 +37,7 @@ export default function App() {
   // When a device shows up, read its current settings into the profile. Only the clock gets written.
   useEffect(() => {
     for (const d of devices) {
-      if (seen.current.has(d.key)) continue;
+      if (d.key.endsWith(':passive') || seen.current.has(d.key)) continue;
       seen.current.add(d.key);
       setTimeout(() => {
         void useStore.getState().ensureSettings(d.modelId).then(() => pullFromDevice(d.modelId)).then(() => {

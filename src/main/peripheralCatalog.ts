@@ -59,6 +59,7 @@ const vendor:Record<string,string>={
 };
 const page=(m:Model)=>m.url || (vendor[m.brand] ? 'https://'+vendor[m.brand]+'/' : undefined);
 export const supportPage = (name: string) => {
+  if(/^IO (?:Aurora|Airox|Nova|Ergo)\b/i.test(name))return 'https://web.io.vision/';
   const model=models.find(m => m.name === name);
   if(model) return page(model);
   if(/^Logitech /i.test(name)) return 'https://www.logitechg.com/ghub';

@@ -43,7 +43,7 @@ export type GearResult =
 export type GearAction =
   | {type:'hardware'; command:import('./hardware').HardwareCommand; experimental?:boolean}
   | {type:'experimental'; enabled:boolean}
-  | { type: 'diagnostic' | 'windows' | 'aulaSupport' | 'supportPage' }
+  | { type: 'ioInput' | 'diagnostic' | 'windows' | 'aulaSupport' | 'supportPage' }
   | {type:'openRgb';mode?:string}
   | { type: 'yjx'; config?: import('./yjx').YjxMouseConfig }
   | { type: 'profile'; save?: MouseProfile; restore?: boolean }

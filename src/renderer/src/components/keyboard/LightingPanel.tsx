@@ -1,6 +1,6 @@
 import {useTruck} from '../../truckMode';
 import {useLightSave} from '../../s75Save';
-import {useQkSave} from '../../apply';
+import {saveFor} from '../../apply';
 import { useGaming } from '../../overrides';
 import {ChoiceRing} from '../Motion';
 import { IndicatorGuide } from './IndicatorGuide';
@@ -32,6 +32,10 @@ const matrixRu = [
   'Кресты','Луч','Лучи','Всплеск','Всплески','Одноцветный всплеск','Одноцветные всплески','Звёзды',
   'Двухцветные звёзды','Мерцание звёзд','Течение'
 ];
+
+const rkRu=[...matrixRu.slice(0,15),'Шеврон','К центру','Двойная волна',...matrixRu.slice(18,23),
+  ...matrixRu.slice(24,29),'Пиксельный дождь','Поток пикселей','Фрактал','Карта нажатий','Цифровой дождь',
+  'Простой отклик',...matrixRu.slice(31,42),'Отключить всё'];
 
 type Rgb = [number, number, number];
 
@@ -123,9 +127,10 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
   const kb = profile?.keyboard;
   const modes = model.lightModes ?? [];
   const cur = useMemo(() => modes.find((m) => m.mode === kb?.lighting.mode), [modes, kb?.lighting.mode]);
-  const qk=modelId==='qk75';
-  const qkStatus=useQkSave(s=>s.status);
-  const simulated = useEffectPreview(kb?.lighting, model.layout ?? [], kb?.perKey,qk);
+  const qk=model.protocol==='qk75';
+  const names=modelId==='r75'?rkRu:matrixRu;
+  const qkStatus=saveFor(modelId)(s=>s.status);
+  const simulated = useEffectPreview(kb?.lighting, model.layout ?? [], kb?.perKey,modelId==='r75'?'r75':qk);
   // Over USB the S75 Pro reports what its LEDs show right now; prefer that to the simulation.
   const device = useStore((s) => s.deviceFor(modelId));
   const deviceLight = useStore((s) => s.liveLight[modelId]);
@@ -158,7 +163,7 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
       <div className="flex flex-col gap-5">
         <Card className="ambient-board">
           {qk&&<div className="mb-4 text-sm">
-            <p className="text-muted">{ru?'45 эффектов · Цвет меняется для всего эффекта.':'45 effects · Color applies to the whole effect.'}</p>
+            <p className="text-muted">{modelId==='r75'?(ru?'Эффекты RGB Matrix из профиля Royal Kludge.':'Royal Kludge RGB Matrix effects.'):ru?'45 эффектов · Цвет меняется для всего эффекта.':'45 effects · Color applies to the whole effect.'}</p>
             <p role="status" className="mt-1">{(ru?{
               idle:'Изменения автоматически записываются в клавиатуру по USB.',
               pending:'Сохраняем подсветку…',verified:'Записано по USB и проверено чтением.',
@@ -213,16 +218,16 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
                 aria-pressed={kb.lighting.mode === m.mode}
               >
                 {m.mode === USER_LIGHT_MODE ? <Paintbrush size={13} /> : null}
-                {qk&&ru?matrixRu[m.mode]??tn(m.name):tn(m.name)}
+                {qk&&ru?names[m.mode]??tn(m.name):tn(m.name)}
               </button>
             ))}
           </ChoiceRing>
         </Card>
-        <Card title={perKey ? t('perKey') : (qk&&ru?matrixRu[kb.lighting.mode]:tn(cur?.name ?? '')) || t('lighting')}>
+        <Card title={perKey ? t('perKey') : (qk&&ru?names[kb.lighting.mode]:tn(cur?.name ?? '')) || t('lighting')}>
 
           {!!(caps & CAP.COLOR) && (!kb.lighting.colorful || kb.lighting.mode===1) && <ColorField value={kb.lighting.color} onChange={(c) => setL({ color: c, colorful:false })} label={t('color')} />}
           {!!(caps & CAP.COLORFUL) && <Toggle on={kb.lighting.colorful} onChange={(v) => setL({ colorful: v })} label={t('colorful')} />}
-          {!!(caps & CAP.BRIGHTNESS) && <Slider label={t('brightness')} showScale format={qk?v=>Math.round(v/2)+'%':modelId==='s75pro'? v=>v*20+'%':undefined} min={0} max={model.lightRange?.brightness ?? 5} value={kb.lighting.brightness} onChange={(v) => setL({ brightness: v })} />}
+          {!!(caps & CAP.BRIGHTNESS) && <Slider label={t('brightness')} showScale format={qk?v=>Math.round(v*100/(model.lightRange?.brightness??255))+'%':modelId==='s75pro'? v=>v*20+'%':undefined} min={0} max={model.lightRange?.brightness ?? 5} value={Math.min(kb.lighting.brightness,model.lightRange?.brightness??5)} onChange={(v) => setL({ brightness: v })} />}
           {!!(caps & CAP.SPEED) && <Slider label={t('speed')} min={0} max={model.lightRange?.speed ?? 5} value={kb.lighting.speed} onChange={(v) => setL({ speed: v })} />}
           {!!(caps & (CAP.DIR_LR | CAP.DIR_UD)) && (
             <div className="py-2 flex items-center justify-between">

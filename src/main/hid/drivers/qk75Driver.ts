@@ -1,7 +1,7 @@
 import type {Device} from 'node-hid';
 import type {DeviceStatus,KeyAction,LightingState} from '@shared/types';
 import {QK75} from '@shared/models/qk75';
-import layout from '@shared/models/qk75.json';
+import {R75} from '@shared/models/r75';
 import {actionCode,encodeRGB,decodeRGB} from '@shared/qk75';
 import {Exchange,transaction,type PacketPort} from '../transaction';
 import {HidPort} from '../transport';
@@ -9,7 +9,7 @@ import type {Driver} from './types';
 
 export class QkTransport {
   private bus:Exchange;
-  constructor(port:PacketPort,private root?:string){this.bus=new Exchange(port,450)}
+  constructor(port:PacketPort,private root?:string,readonly pid=0x30cc){this.bus=new Exchange(port,450)}
   async query(bytes:number[],echo=bytes.length,read=true){
     const packet=Buffer.alloc(32);packet.set(bytes);
     const answer=await this.bus.request(0,packet,b=>{
@@ -20,8 +20,11 @@ export class QkTransport {
     return answer.subarray(answer.length-32);
   }
   async identify(){
-    if((await this.query([1])).readUInt16BE(1)!==12||(await this.query([17]))[1]!==4)
-      throw Error('Unsupported QK75 revision');
+    const version=(await this.query([1])).readUInt16BE(1);
+    if(version!==12 && !(this.pid!==0x30cc && version===13))throw Error('Unsupported VIA version');
+    const layers=(await this.query([17]))[1];
+    if(this.pid===0x30cc?layers!==4:layers<1||layers>16)throw Error('Unsupported VIA layers');
+    return version;
   }
   async readLight(){
     const values=Buffer.alloc(5);
@@ -36,12 +39,17 @@ export class QkTransport {
   async light(l:LightingState){
     const next=encodeRGB(l);
     const before=await this.readLight();
+    // Standard VIA can return 0..255. CIDOO's menu permits edits only up to 200.
+    if(this.pid===0x30cc && next[0]>200 && next[0]!==before[0])throw Error('CIDOO brightness limit');
+    const original=decodeRGB(before);
+    if(original.color.every((v,i)=>v===l.color[i]))before.copy(next,3,3);
+    if(before.equals(next))return;
     const read=async()=>{
       const v=await this.readLight();
       if(next[0]!==before[0] && Math.abs(v[0]-next[0])<=2 && v[0]!==before[0])v[0]=next[0];
       return v;
     };
-    await transaction('QK75-light',before,next,read,async v=>{
+    await transaction('via-'+this.pid+'-light',before,next,read,async v=>{
       const current=await this.readLight();
       for(let i=1;i<4;i++)if(current[i-1]!==v[i-1])await this.query([7,3,i,v[i-1]],3,false);
       if(current[3]!==v[3]||current[4]!==v[4])await this.query([7,3,4,v[3],v[4]],3,false);
@@ -50,10 +58,11 @@ export class QkTransport {
   }
   async key(layer:number,code:number,action?:KeyAction){
     if(layer!==0&&layer!==2)throw Error('Windows layers only');
-    const idx=layout.keys.find(k=>k.code===code)?.idx;
+    if(this.pid!==0x30cc && (layer!==0 || ![168,-1,-2].includes(code)))throw Error('R75 wheel only');
+    const idx=this.pid===0x30cc?QK75.layout!.find(k=>k.code===code)?.idx:undefined;
     const knob=code===-1||code===-2;
-    if(!knob && idx===undefined)throw Error('Unknown key');
-    const address=knob?[layer,0,code===-1?1:0]:[layer,idx!>>4,idx!%16];
+    if(this.pid===0x30cc&&!knob && idx===undefined)throw Error('Unknown key');
+    const address=knob?[layer,0,code===-1?1:0]:this.pid===0xe487?[0,3,12]:this.pid===0xe484?[0,0,14]:[layer,idx!>>4,idx!%16];
     const read=async()=>Buffer.from((await this.query([knob?20:4,...address])).subarray(4,6));
     const before=await read();
     const old=before.readUInt16BE();
@@ -63,30 +72,43 @@ export class QkTransport {
     const value=actionCode(action);
     if(value>=0x5000&&!(value>=0x7700&&value<=0x770f)&&value!==0x7c16)throw Error('Protected VIA function');
     const after=Buffer.from([value>>8,value&255]);
-    await transaction('QK75-'+[knob?'wheel':'key',...address].join('-'),before,after,read,
+    await transaction('via-'+this.pid+'-'+[knob?'wheel':'key',...address].join('-'),before,after,read,
       async v=>{await this.query([knob?21:5,...address,...v],4,false)},this.root);
     return value;
   }
 }
 
+export const receiverNamePattern=/receiver|dongle|2[.,]4\s*g/i;
+
+export function isMatrixPort(d:Device){
+  return !!d.path && d.usagePage===0xff60 && d.usage===0x61 &&
+    !receiverNamePattern.test(d.product??'') && !/bthenum|bthle|bluetooth/i.test(d.path) &&
+    [QK75,R75].some(model=>model.usb.some(u=>u.vendorId===d.vendorId && u.productId===d.productId));
+}
+
 export class Qk75Driver implements Driver {
-  readonly key='qk75:usb';
+  get key(){return this.model.id+':usb'}
   readonly link='usb';
-  readonly productName='CIDOO QK75';
-  readonly model=QK75;
+  get productName(){return this.model.brand+' '+this.model.name}
+  get model(){return this.via.pid===0x30cc?QK75:R75}
   readonly paths:string[];
-  private constructor(private port:HidPort,private via:QkTransport){this.paths=[port.path]}
+  private constructor(private port:HidPort,private via:QkTransport,private version:number){this.paths=[port.path]}
   static async attach(devices:Device[]){
-    const raw=devices.find(d=>d.vendorId===0x36b0&&d.productId===0x30cc&&d.usagePage===0xff60&&d.usage===0x61);
-    if(!raw)return null;
+    const matches=devices.filter(isMatrixPort);
+    if(matches.length!==1)return null;
+    const raw=matches[0];
     const port=await HidPort.open(raw);
-    const via=new QkTransport(port);
-    try{await via.identify();return new Qk75Driver(port,via)}
+    const via=new QkTransport(port,undefined,raw.productId);
+    try{
+      const version=await via.identify();
+      await via.readLight();
+      return new Qk75Driver(port,via,version);
+    }
     catch(e){await port.close();throw e}
   }
   async status():Promise<DeviceStatus>{
-    return {key:this.key,modelId:'qk75',productName:this.productName,link:'usb',battery:null,charging:false,
-      firmware:'VIA 12'};
+    return {key:this.key,modelId:this.model.id,productName:this.productName,link:'usb',battery:null,charging:false,
+      firmware:'VIA '+this.version};
   }
   async call(method:string,a:unknown[]){
     return this.port.exclusive<unknown>(async()=>{
