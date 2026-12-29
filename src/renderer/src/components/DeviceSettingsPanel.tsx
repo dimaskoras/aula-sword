@@ -1,3 +1,4 @@
+import {DevicePhoto} from './DevicePhoto';
 import { RotateCcw, Trash2, AlertTriangle } from 'lucide-react';
 import { modelById } from '@shared/models';
 import { imageFor } from '../assets';
@@ -27,7 +28,7 @@ export const DeviceSettingsPanel = ({ modelId }: { modelId: string }) => {
               return (
                 <button key={v.id} onClick={() => setVariant(modelId, v.id)} className="flex flex-col items-center gap-2">
                   <div className="h-24 w-24 rounded-2xl overflow-hidden transition-shadow p-2" style={{ boxShadow: sel ? '0 0 0 2px var(--color-accent)' : '0 0 0 1px var(--color-line)', background: 'var(--color-bg-2)' }}>
-                    <img src={imageFor(v.image)} alt="" className="h-full w-full object-contain" draggable={false} />
+                    <DevicePhoto src={imageFor(v.image)} alt="" className="h-full w-full object-contain" draggable={false} />
                   </div>
                   <span className="text-xs" style={{ color: sel ? 'var(--color-accent-2)' : 'var(--color-muted)' }}>{tn(v.name)}</span>
                 </button>

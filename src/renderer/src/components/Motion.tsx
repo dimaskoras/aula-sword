@@ -1,3 +1,4 @@
+import {DevicePhoto} from './DevicePhoto';
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import {Check, CircleAlert, Info, RefreshCw} from 'lucide-react';
 import {create} from 'zustand';
@@ -63,7 +64,7 @@ function Notice({item}:{item:Toast}){
   const model=item.modelId?modelById(item.modelId):undefined;
   const photo=model?imageFor(model.image):item.photo;
   return <div className="toast notice flex items-center gap-3" data-leaving={leaving} data-kind={item.kind}>
-    {photo?<span className="connection-photo"><img alt="" src={photo}/>{model&&<Check size={15}/>}</span>:<Icon size={18}/>}
+    {photo?<span className="connection-photo"><DevicePhoto alt="" src={photo}/>{model&&<Check size={15}/>}</span>:<Icon size={18}/>}
     <span className="min-w-0 break-words">{item.text}</span>
   </div>;
 }

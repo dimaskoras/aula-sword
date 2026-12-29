@@ -1,3 +1,4 @@
+import {DevicePhoto} from './DevicePhoto';
 import { BatteryCharging, BatteryMedium, Bluetooth, Cable, Home as HomeIcon, Radio } from 'lucide-react';
 import { GearLink } from './GearPanel';
 import type { Gear } from '@shared/gear';
@@ -34,7 +35,7 @@ export const Sidebar = ({gear=[]}:{gear?:Gear[]}) => {
         style={{ opacity: online || bt ? 1 : 0.55 }}
       >
         <div className="h-12 w-12 rounded-xl overflow-hidden shrink-0 flex items-center justify-center">
-          <img src={imageFor(img)} alt={name} className="h-full w-full object-contain" draggable={false} />
+          <DevicePhoto src={imageFor(img)} alt={name} className="h-full w-full object-contain" draggable={false} />
         </div>
         <div className="min-w-0 flex-1">
           <div className="text-[11px] text-muted">{brand}</div>

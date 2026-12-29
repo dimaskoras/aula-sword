@@ -16,6 +16,10 @@ $conn = '{83DA6326-97A6-4088-9453-A1923F573B29} 15'
 }) | ConvertTo-Json -Compress`;
 
 // TODO: spawns powershell every minute, find something lighter
+export function batteryPercent(value:unknown):number|null{
+  return typeof value==='number' && Number.isInteger(value) && value>=0 && value<=100?value:null;
+}
+
 export function readBluetoothBatteries(): Promise<BluetoothBattery[]> {
   const models = MODELS.filter((m) => m.bluetoothName);
   if (process.platform !== 'win32' || !models.length) return Promise.resolve([]);
@@ -28,8 +32,8 @@ export function readBluetoothBatteries(): Promise<BluetoothBattery[]> {
       for (const m of models) {
         // one pairing per BT channel (AULA-S75Pro-1, -2...), take the connected one
         const mine = list.filter((x) => new RegExp(m.bluetoothName!, 'i').test(x.name ?? ''));
-        const d = mine.find((x) => x.connected && typeof x.battery === 'number') ?? mine.find((x) => x.connected) ?? mine[0];
-        if (d) found.push({ modelId: m.id, pct: typeof d.battery === 'number' ? d.battery : null, connected: !!d.connected });
+        const d = mine.find((x) => x.connected && batteryPercent(x.battery)!==null) ?? mine.find((x) => x.connected) ?? mine[0];
+        if (d) found.push({ modelId: m.id, pct: d.connected?batteryPercent(d.battery):null, connected: !!d.connected });
       }
       resolve(found);
     });

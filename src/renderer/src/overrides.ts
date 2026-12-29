@@ -235,5 +235,3 @@ export function registerOverrides(): void {
     }
   });
 }
-
-export const useQkSession=create<{enabled:boolean}>(()=>({enabled:false}));

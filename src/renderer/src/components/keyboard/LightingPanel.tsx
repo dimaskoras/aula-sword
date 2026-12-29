@@ -1,6 +1,7 @@
 import {useTruck} from '../../truckMode';
 import {useLightSave} from '../../s75Save';
-import { useGaming,useQkSession } from '../../overrides';
+import {useQkSave} from '../../apply';
+import { useGaming } from '../../overrides';
 import {ChoiceRing} from '../Motion';
 import { IndicatorGuide } from './IndicatorGuide';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -123,7 +124,7 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
   const modes = model.lightModes ?? [];
   const cur = useMemo(() => modes.find((m) => m.mode === kb?.lighting.mode), [modes, kb?.lighting.mode]);
   const qk=modelId==='qk75';
-  const unlocked=useQkSession(s=>s.enabled);
+  const qkStatus=useQkSave(s=>s.status);
   const simulated = useEffectPreview(kb?.lighting, model.layout ?? [], kb?.perKey,qk);
   // Over USB the S75 Pro reports what its LEDs show right now; prefer that to the simulation.
   const device = useStore((s) => s.deviceFor(modelId));
@@ -156,15 +157,17 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
       style={{'--ambient':'rgb('+ambient.join(' ')+')','--power':kb.lighting.mode===0?0:intensity/100} as React.CSSProperties}>
       <div className="flex flex-col gap-5">
         <Card className="ambient-board">
-          {qk&&<div className="mb-4 flex flex-wrap items-center gap-3">
-            <p className="flex-1 text-sm text-muted">{ru?'VIA 12 · 45 эффектов. Цвет меняется для всего эффекта. После разрешения записи изменения сохраняются автоматически.':'VIA 12 · 45 effects. Color applies to the whole effect. Changes save automatically when writes are enabled.'}</p>
-            <button type="button" className="btn btn-sm" disabled={!unlocked} onClick={async()=>{
-              const s=useStore.getState();
-              try{
-                await s.call(modelId,'setLighting',kb.lighting);
-                s.toast((ru?'Подсветка проверена чтением':'Lighting verified'),'ok');
-              }catch{/* store reports errors */}
-            }}>{ru?'Применить по USB':'Apply over USB'}</button>
+          {qk&&<div className="mb-4 text-sm">
+            <p className="text-muted">{ru?'45 эффектов · Цвет меняется для всего эффекта.':'45 effects · Color applies to the whole effect.'}</p>
+            <p role="status" className="mt-1">{(ru?{
+              idle:'Изменения автоматически записываются в клавиатуру по USB.',
+              pending:'Сохраняем подсветку…',verified:'Записано по USB и проверено чтением.',
+              error:'Не удалось подтвердить запись. Проверьте подключение.'
+            }:{
+              idle:'Changes save automatically to the keyboard via USB.',
+              pending:'Saving lighting…',verified:'USB settings verified by readback.',
+              error:'Write not confirmed. Check the connection.'
+            })[qkStatus]}</p>
           </div>}
           {modelId==='s75pro' && <p role="status" className="text-xs text-muted mb-3">{(ru?{
             idle:'Изменения сохраняются в профиле и передаются на клавиатуру по USB.',

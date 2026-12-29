@@ -104,7 +104,8 @@ export class DeviceManager extends EventEmitter {
       throw Error('Запись недоступна без чтения исходного блока памяти / Cannot back up device memory');
     if(d.model.protocol==='incott' && ['uploadMacro','applyProfile','setReceiverLed'].includes(method))
       throw Error('Cannot back up the complete mouse profile');
-    if(!d.model.verified && !['qkReadKey','status','readBanks','readLighting','readSettings','readAll','inspectScreen','noteLightMode'].includes(method)
+    const qkSetting = d.model.id==='qk75' && d.link==='usb' && (method==='setLighting'||method==='qkKey');
+    if(!d.model.verified && !qkSetting && !['qkReadKey','status','readBanks','readLighting','readSettings','readAll','inspectScreen','noteLightMode'].includes(method)
       && !this.unlocked.has(d)) throw Error('Experimental control disabled');
     try {
       if (method === 'uploadScreen') {

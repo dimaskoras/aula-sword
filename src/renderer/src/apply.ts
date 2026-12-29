@@ -1,13 +1,16 @@
 // Keeps the device in sync with the active profile: changes are pushed as they happen,
 // and readable values are pulled from the device when it connects.
+import {create} from 'zustand';
 import { modelById } from '@shared/models';
 import { USER_LIGHT_MODE } from '@shared/protocols/aula04';
 import type { LightingState, MouseProfile, Profile } from '@shared/types';
 import { activeProfile, useStore } from './store';
-import { isBarOverridden, isOverridden,useQkSession } from './overrides';
+import { isBarOverridden, isOverridden } from './overrides';
 
 export type Section = 'lighting' | 'perKey' | 'bar' | 'settings' | 'keymap' | 'fnKeymap' | 'macros' | 'dpi' | 'buttons' | 'perf' | 'all';
 
+export const useQkSave=create<{status:'idle'|'pending'|'verified'|'error'}>(()=>({status:'idle'}));
+let qkRevision=0;
 const timers: Record<string, ReturnType<typeof setTimeout>> = {};
 const pending: Record<string, Set<Section>> = {};
 
@@ -17,6 +20,10 @@ const liveTimers = new Set<string>();
 
 /** Coalesce rapid inputs and keep at most one scheduled write in flight per device. */
 export function schedule(modelId: string, section: Section): void {
+  if(modelId==='qk75'&&(section==='lighting'||section==='all')){
+    qkRevision++;
+    useQkSave.setState({status:'pending'});
+  }
   (pending[modelId] ??= new Set()).add(section);
   armWrite(modelId);
 }
@@ -58,9 +65,14 @@ async function push(modelId: string, sections: Set<Section>): Promise<void> {
     if (model.kind === 'keyboard' && p.keyboard) {
       const k = p.keyboard;
       if(model.protocol==='qk75'){
-        if(!useQkSession.getState().enabled)return;
-        if(!isOverridden(modelId)&&(has('lighting')||has('perKey'))){
-          await s.call(modelId,'setLighting',k.lighting);
+        if(has('lighting')){
+          const rev=qkRevision;
+          try{
+            await s.call(modelId,'setLighting',k.lighting);
+            if(rev===qkRevision)useQkSave.setState({status:'verified'});
+          }catch{
+            if(rev===qkRevision)useQkSave.setState({status:'error'});
+          }
         }
         return;
       }
@@ -168,7 +180,11 @@ export async function pullFromDevice(modelId: string): Promise<boolean> {
       return !!got;
     }
     if(model.protocol==='qk75'){
+      if(scheduledWrites.has(modelId)||pending[modelId]?.size)return false;
+      const rev=qkRevision;
       const light=await s.call<LightingState>(modelId,'readLighting');
+      if(rev!==qkRevision)return false;
+      useQkSave.setState({status:'idle'});
       s.updateProfile(modelId,p=>{if(p.keyboard)p.keyboard.lighting=light},null);
       return true;
     }

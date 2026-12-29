@@ -1,3 +1,4 @@
+import {DevicePhoto} from './DevicePhoto';
 import { BatteryCharging, BatteryMedium, Bluetooth, Cable, Radio, RefreshCw, Moon } from 'lucide-react';
 import { modelById } from '@shared/models';
 import { imageFor } from '../assets';
@@ -17,6 +18,7 @@ export const Overview = ({ modelId }: { modelId: string }) => {
   const bluetooth = useStore((s) => s.bluetooth[modelId]);
   const bt = !online && bluetooth?.connected ? bluetooth : undefined;
   const keyboard = useStore(s => s.settings[modelId]?.profiles.some(p=>p.id===s.settings[modelId].activeProfile && !!p.keyboard));
+  const ru=useStore(s=>s.prefs.language==='ru');
   const statsOn = useStore((s) => s.prefs.batteryStats);
 
   return (
@@ -41,9 +43,10 @@ export const Overview = ({ modelId }: { modelId: string }) => {
               {dev?.note === 'asleep' && <span className="chip chip-warn"><Moon size={13} />{t('asleep')}</span>}
               {online && <button className="btn btn-ghost btn-sm" onClick={() => void window.sword.rescan()}><RefreshCw size={13} />{t('refresh')}</button>}
             </div>
+            {modelId==='qk75'&&bt?.pct==null&&<p className="text-sm text-muted mt-2">{ru?'Заряд на клавиатуре — Fn + Enter. Процент в Swordry доступен, когда его передаёт Windows по Bluetooth.':'Press Fn + Enter on the keyboard. Swordry shows the battery level when Windows reports it via Bluetooth.'}</p>}
           </div>
           {!keyboard && <div className="w-[300px] shrink-0 relative flex items-center justify-center p-3">
-            <img src={imageFor(image)} alt={model.name} className="w-full object-contain" draggable={false} />
+            <DevicePhoto src={imageFor(image)} alt={model.name} className="w-full object-contain" draggable={false} />
           </div>}
         </div>
         {keyboard && model.layout && <div className="px-5 pb-5"><KeyboardView key={modelId} modelId={modelId} keys={model.layout}/></div>}
@@ -58,7 +61,7 @@ export const Overview = ({ modelId }: { modelId: string }) => {
           ))}
         </dl>
       </Card>
-      {statsOn && (model.features.battery || dev?.battery != null) && <div className="xl:col-span-2"><BatteryCard modelId={modelId} /></div>}
+      {statsOn && (model.features.battery || dev?.battery != null || (modelId==='qk75'&&bt?.pct!=null)) && <div className="xl:col-span-2"><BatteryCard modelId={modelId} /></div>}
     </div>
   );
 };

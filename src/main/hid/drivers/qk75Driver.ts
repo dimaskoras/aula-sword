@@ -2,7 +2,7 @@ import type {Device} from 'node-hid';
 import type {DeviceStatus,KeyAction,LightingState} from '@shared/types';
 import {QK75} from '@shared/models/qk75';
 import layout from '@shared/models/qk75.json';
-import {integer,actionCode,encodeRGB,decodeRGB} from '@shared/qk75';
+import {actionCode,encodeRGB,decodeRGB} from '@shared/qk75';
 import {Exchange,transaction,type PacketPort} from '../transaction';
 import {HidPort} from '../transport';
 import type {Driver} from './types';
@@ -49,7 +49,7 @@ export class QkTransport {
     },this.root);
   }
   async key(layer:number,code:number,action?:KeyAction){
-    integer(layer,3);
+    if(layer!==0&&layer!==2)throw Error('Windows layers only');
     const idx=layout.keys.find(k=>k.code===code)?.idx;
     const knob=code===-1||code===-2;
     if(!knob && idx===undefined)throw Error('Unknown key');

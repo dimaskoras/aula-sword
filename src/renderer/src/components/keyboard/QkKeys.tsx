@@ -6,9 +6,9 @@ import type {KeyAction} from '@shared/types';
 import {MEDIA_ACTIONS} from '@shared/keycodes';
 import {KNOB_LABELS} from '@shared/knob';
 import {useStore,useT,activeProfile} from '../../store';
-import {useQkSession} from '../../overrides';
+import {QkGuide} from './QkGuide';
 import {Card,Segmented} from '../ui';
-import {FlatBoard} from './KeyboardView';
+import {KeyboardView} from './KeyboardView';
 import {ActionPicker,describeAction} from '../ActionPicker';
 
 const choices=[
@@ -20,18 +20,23 @@ const media=MEDIA_ACTIONS.filter(m=>[226,233,234,181,182,183,205].includes(m.usa
 
 export function QkKeys({ru}:{ru:boolean}){
   const [layer,setLayer]=useState(0);
+  const [hint,highlight]=useState<number>();
+  const online=useStore(s=>s.deviceFor('qk75')?.link==='usb');
   const [open,show]=useState(false);
   return <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_380px] gap-5">
     <Card title="CIDOO QK75">
-      <Segmented value={layer} onChange={setLayer} options={['Windows','macOS','Windows · Fn','macOS · Fn'].map((label,value)=>({label,value}))}/>
+      <Segmented value={layer} onChange={setLayer} options={[{value:0,label:'Windows'},{value:2,label:'Windows · Fn'}]}/>
       <div className="my-4">
-        <FlatBoard modelId="qk75" keys={QK75.layout!} knobSelected={open} onKnob={()=>show(true)}/>
+        <KeyboardView modelId="qk75" keys={QK75.layout!} selected={hint?new Set([175,hint]):undefined} knobSelected={open} onKnob={online?()=>show(true):undefined}/>
       </div>
-      <button className="btn btn-sm" aria-pressed={open} onClick={()=>show(true)}>{ru?'Колёсико':'Wheel'}</button>
+      <button className="btn btn-sm" disabled={!online} aria-pressed={open} onClick={()=>show(true)}>{ru?'Колёсико':'Wheel'}</button>
     </Card>
-    {open?<Wheel key={layer} layer={layer} ru={ru}/>:<Card title={ru?'Назначения':'Bindings'}>
-      <p className="text-sm text-muted">{ru?'Нажмите на колёсико в правом верхнем углу клавиатуры, чтобы изменить нажатие или повороты.':'Click the wheel at the top right of the keyboard to change its actions.'}</p>
+    <div className="min-w-0">
+    {open&&online?<Wheel key={layer} layer={layer} ru={ru}/>:<Card title={ru?'Назначения':'Bindings'}>
+      <p className="text-sm text-muted">{!online?(ru?'Для настройки колёсика подключите клавиатуру по USB. Сочетания можно посмотреть без кабеля.':'Connect via USB to set up the wheel. The shortcut guide works offline.'):ru?'Нажмите на колёсико в правом верхнем углу клавиатуры, чтобы изменить нажатие или повороты.':'Click the wheel at the top right of the keyboard to change its actions.'}</p>
     </Card>}
+    <QkGuide ru={ru} highlight={highlight}/>
+    </div>
   </div>
 }
 
@@ -41,7 +46,6 @@ function Wheel({layer,ru}:{layer:number;ru:boolean}){
   const [busy,setBusy]=useState(false);
   const [values,setValues]=useState<Record<number,number>>({});
   const [draft,setDraft]=useState<KeyAction>();
-  const enabled=useQkSession(s=>s.enabled);
   const profile=useStore(s=>activeProfile(s,'qk75'));
   const saved=profile?.keyboard?.qkLayers?.[layer]?.[code];
   useEffect(()=>{
@@ -87,7 +91,6 @@ function Wheel({layer,ru}:{layer:number;ru:boolean}){
       {saved&&<button className="chip" onClick={()=>setDraft(saved)}>{ru?'Из профиля':'From profile'}</button>}
     </div>
     {draft&&<p className="mt-3 text-sm">{ru?'Новое действие — ':'New action — '}{describeAction(draft,[],t as never)}</p>}
-    <button className="btn btn-primary mt-4" disabled={!enabled||values[code]===undefined||!draft||busy} onClick={save}>{ru?'Записать назначение':'Write assignment'}</button>
-    {!enabled&&<p className="text-xs text-muted mt-3">{ru?'Для сохранения разрешите запись вверху страницы устройства.':'Enable writes at the top of the device page to save.'}</p>}
+    <button className="btn btn-primary mt-4" disabled={values[code]===undefined||!draft||busy} onClick={save}>{ru?'Записать назначение':'Write assignment'}</button>
   </Card>
 }

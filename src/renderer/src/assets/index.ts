@@ -1,6 +1,6 @@
-// Official product renders from aulastar.com, used with the device models.
+// AULA product renders and the user-provided QK75 top view.
 import s75pro from './devices/s75pro.png';
-import qk75 from './devices/qk75.svg';
+import qk75 from './devices/qk75.jpg';
 import s75pro2 from './devices/s75pro-2.png';
 import sc900 from './devices/sc900.png';
 import sc9002 from './devices/sc900-2.png';

@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { ruLegends, stripColor } from './groups';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import {QK_FRAME} from '@shared/models/qk75';
+import {qkCap,qkCase} from './qkGeometry';
 import type { Props } from './KeyboardView';
 
 type SceneProps = Props & {
@@ -47,10 +49,17 @@ export default function Model(props: SceneProps) {
     const sun = new T.DirectionalLight(0xfffaff, 2.1);
     sun.position.set(-300, -400, 600);
     scene.add(sun, new T.HemisphereLight(0xffffff, 0x939cbb, 1.65));
-    const x0 = Math.min(...keys.map((k) => k.x)) - 23,
-      y0 = Math.min(...keys.map((k) => k.y)) - 23;
-    const w = Math.max(...keys.map((k) => k.x + k.w)) + 23 - x0;
-    const h = Math.max(...keys.map((k) => k.y + k.h)) + 23 - y0;
+    const qk=props.modelId==='qk75';
+    if(qk){
+      sun.intensity=1.85;
+      const rim=new T.DirectionalLight(0xfff2d5,.85);
+      rim.position.set(380,200,170);
+      scene.add(rim);
+    }
+    const x0 = qk?QK_FRAME.x:Math.min(...keys.map((k) => k.x)) - 23,
+      y0 = qk?QK_FRAME.y:Math.min(...keys.map((k) => k.y)) - 23;
+    const w = qk?QK_FRAME.width:Math.max(...keys.map((k) => k.x + k.w)) + 23 - x0;
+    const h = qk?QK_FRAME.height:Math.max(...keys.map((k) => k.y + k.h)) + 23 - y0;
     const cx = x0 + w / 2,
       cy = y0 + h / 2;
     const box = (x: number, y: number, z: number, a: number, b: number, d: number, r: number, color: number) => {
@@ -62,13 +71,16 @@ export default function Model(props: SceneProps) {
       scene.add(mesh);
       return mesh;
     };
-    box(cx, cy, -14, w, h, 28, 12, 0xb6bac3);
-    box(cx, cy, -4, w - 8, h - 8, 11, 5, 0xdfdfe2);
-    box(cx, cy, 1, w - 25, h - 24, 3, 1, 0x393e47);
+    if(!qk){
+      box(cx, cy, -14, w, h, 28, 12, 0xb6bac3);
+      box(cx, cy, -4, w - 8, h - 8, 11, 5, 0xdfdfe2);
+      box(cx, cy, 1, w - 25, h - 24, 3, 1, 0x393e47);
+    }
     const strip = parts ? box(660, 108, 5, 3, 50, 3, 1, 0) : null;
     const display = new T.CanvasTexture(screen);
     display.colorSpace = T.SRGBColorSpace;
     const dialParts: T.Mesh<T.CylinderGeometry, T.MeshStandardMaterial>[] = [];
+    if(qk)dialParts.push(...qkCase(scene));
     const knobCode = -1;
     if (parts) {
       const [x, y, a, b] = parts.display;
@@ -96,21 +108,33 @@ export default function Model(props: SceneProps) {
     }
     const photo = props.photo;
     const source = new Image();
-    const caps = keys.map((k) => {
+    const atlas=qk?new T.Texture(source):null;
+    if(atlas){
+      atlas.colorSpace=T.SRGBColorSpace;
+      atlas.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+      source.onload=()=>{atlas.needsUpdate=true;invalidate()};
+      source.onerror=fallback;
+      source.src=photo!.src;
+    }
+    const caps = keys.filter(k=>!qk||k.code!==168).map((k) => {
       const x = k.x + k.w / 2,
         y = k.y + k.h / 2;
-      const light = box(x, y, 5, k.w + 5, k.h + 5, 4, 2, 0);
-      const cap = box(x, y, 13, k.w + 2, k.h + 2, 15, 3, 0x454954);
+      const spread=qk?1.8:5;
+      const light = box(x, y, 5, k.w + spread, k.h + spread, 4, 2, 0);
+      const cap = atlas?qkCap(k,atlas):box(x, y, 13, k.w + 2, k.h + 2, 15, 3, 0x454954);
+      if(atlas)scene.add(cap);
       cap.userData.code = k.code;
-      const label = new T.Mesh(
+      const label = qk?null:new T.Mesh(
         new T.PlaneGeometry(k.w, k.h),
         new T.MeshBasicMaterial({ map: legend(k.name, k.w), transparent: true }),
       );
-      label.position.z = 7.6;
-      label.material.toneMapped = false;
-      cap.add(label);
+      if(label){
+        label.position.z = 7.6;
+        label.material.toneMapped = false;
+        cap.add(label);
+      }
       const ring = new T.Mesh(
-        new RoundedBoxGeometry(k.w + 5, k.h + 5, 2, 2, 1),
+        new RoundedBoxGeometry(k.w + spread, k.h + spread, 2, 2, 1),
         new T.MeshBasicMaterial({ color: 0x60cdff }),
       );
       ring.position.z = 5;
@@ -119,9 +143,10 @@ export default function Model(props: SceneProps) {
     });
     // Sample the matching keycap from the same vendor sheet used by the SVG.
     // The top face carries its legends. Side walls take their colour from the cap.
-    if (photo) {
+    if (photo && !atlas) {
       source.onload = () => {
         caps.forEach(({ label, cap }, i) => {
+          if(!label)return;
           const k = keys[i];
           const surface = label.material.map!.image as HTMLCanvasElement;
           const g = surface.getContext('2d', { willReadFrequently: true })!;
@@ -147,6 +172,7 @@ export default function Model(props: SceneProps) {
       };
       source.src = photo.src;
     }
+    let dialPressed=false;
     let tilt = 0,
       yaw = 0,
       zoom = 1,
@@ -170,7 +196,7 @@ export default function Model(props: SceneProps) {
       }
       const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
       const dx = w * Math.abs(Math.cos(yaw)) + h * Math.abs(Math.sin(yaw));
-      const dy = (h * Math.abs(Math.cos(yaw)) + w * Math.abs(Math.sin(yaw))) * Math.cos(tilt) + 62 * Math.sin(tilt);
+      const dy = (h * Math.abs(Math.cos(yaw)) + w * Math.abs(Math.sin(yaw))) * Math.cos(tilt) + (qk?84:62) * Math.sin(tilt);
       const half = (Math.max(dx / aspect, dy) * 0.503) / zoom;
       Object.assign(camera, { left: -half * aspect, right: half * aspect, top: half, bottom: -half });
       camera.position.set(0, -1000 * Math.sin(tilt), 1000 * Math.cos(tilt)).applyAxisAngle(new T.Vector3(0, 0, 1), yaw);
@@ -180,7 +206,7 @@ export default function Model(props: SceneProps) {
       let moving = false;
       for (const { code, cap, light, ring } of caps) {
         const active = state.pressed?.has(code) || code === down;
-        const target = active ? 9 : code === hover ? 19 : 13;
+        const target = qk?(active?10:code===hover?16:14):active ? 9 : code === hover ? 19 : 13;
         cap.position.z += (target - cap.position.z) * 0.42;
         if (Math.abs(target - cap.position.z) > 0.05) moving = true;
         const rgb = state.colors?.[code];
@@ -192,6 +218,11 @@ export default function Model(props: SceneProps) {
         ring.material.color.setHex(active || code === hover ? 0xffffff : 0x60cdff);
       }
       for (const dial of dialParts) {
+        if(qk&&dial.userData.rest>5){
+          const z=dial.userData.rest-(dialPressed?2.5:0);
+          dial.position.z+=(z-dial.position.z)*.42;
+          if(Math.abs(z-dial.position.z)>.05)moving=true;
+        }
         dial.material.emissive.setHex(state.onKnob && (state.knobSelected || hover === knobCode) ? 0x174d68 : 0);
       }
       renderer.render(scene, camera);
@@ -228,6 +259,7 @@ export default function Model(props: SceneProps) {
       py = e.clientY;
       painted = down;
       if (down === knobCode) {
+        dialPressed=true;
         current.current.onKnob?.();
         down = undefined;
       }
@@ -257,6 +289,7 @@ export default function Model(props: SceneProps) {
     };
     canvas.onlostpointercapture = () => {
       orbit = false;
+      dialPressed=false;
       down = undefined;
       invalidate();
     };
@@ -275,6 +308,8 @@ export default function Model(props: SceneProps) {
     invalidate();
     return () => {
       source.onload = null;
+      source.onerror=null;
+      atlas?.dispose();
       resize.disconnect();
       screen.removeEventListener('frame', upload);
       canvas.removeEventListener('webglcontextlost', fallback);
@@ -289,14 +324,14 @@ export default function Model(props: SceneProps) {
       scene.traverse((o) => {
         if (o instanceof T.Mesh) {
           o.geometry.dispose();
-          o.material.map?.dispose();
+          if(o.material.map!==atlas)o.material.map?.dispose();
           o.material.dispose();
         }
       });
       display.dispose();
       renderer.dispose();
     };
-  }, [keys, parts, screen]);
+  }, [keys, parts, screen,props.modelId,props.photo?.src]);
   useEffect(() => refresh.current());
   return <canvas className="w-full h-full touch-none" ref={ref} onContextMenu={(e) => e.preventDefault()} />;
 }

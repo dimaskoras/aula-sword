@@ -1,3 +1,4 @@
+import {DevicePhoto} from './DevicePhoto';
 import type { Gear, MouseProfile } from '@shared/gear';
 import type { YjxMouseConfig } from '@shared/yjx';
 import { useEffect, useState } from 'react';
@@ -237,7 +238,7 @@ export const Home = ({ gear = [] }: { gear?: Gear[] }) => {
     const mouse = prof?.mouse;
     return (
       <article key={m.id} className="panel p-4 flex flex-col gap-3 min-h-[305px]">
-        {deck.toggle(m.id,file?.nickname||m.name,<img src={imageFor(img)} alt="" className="h-full max-w-full object-contain" draggable={false} />)}
+        {deck.toggle(m.id,file?.nickname||m.name,<DevicePhoto src={imageFor(img)} alt="" className="h-full max-w-full object-contain" draggable={false} />)}
         <div>
           <p className="text-xs text-muted">{m.brand}</p>
           <h3 className="font-semibold text-lg">{file?.nickname || m.name}</h3>

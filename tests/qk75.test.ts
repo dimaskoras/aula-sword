@@ -2,6 +2,8 @@ import {it,expect} from 'vitest';
 import {mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {batteryPercent} from '../src/main/bluetoothBattery';
+import {QK75} from '../src/shared/models/qk75';
 import {QkTransport} from '../src/main/hid/drivers/qk75Driver';
 import {decodeRGB,encodeRGB,wheelAction,actionCode} from '../src/shared/qk75';
 import layout from '../src/shared/models/qk75.json';
@@ -55,11 +57,20 @@ it('writes only the requested wheel press or direction on one layer',async()=>{
   await via.key(2,168,{type:'key',code:5,mods:1});
   expect(await via.key(2,168)).toBe(261);
   expect(await via.key(0,168)).toBe(4);
-  await via.key(1,-2,{type:'media',usage:233});
-  expect(await via.key(1,-2)).toBe(169);
-  expect(await via.key(1,-1)).toBe(4);
+  for(const layer of [1,3])await expect(via.key(layer,-2,{type:'disable'})).rejects.toThrow('Windows layers only');
+  await via.key(0,-2,{type:'media',usage:233});
+  expect(await via.key(0,-2)).toBe(169);
+  expect(await via.key(0,-1)).toBe(4);
   expect(wheelAction(169)).toEqual({type:'media',usage:233});
   expect(wheelAction(261)).toEqual({type:'key',code:5,mods:1});
   await expect(via.key(0,4,{type:'disable'})).rejects.toThrow('Wheel only');
   expect(()=>actionCode({type:'key',mods:0,code:0x7c00})).toThrow();
+});
+
+it('recognizes CIDOO Bluetooth channels and rejects invalid battery readings',()=>{
+  const pattern=new RegExp(QK75.bluetoothName!,'i');
+  for(const name of ['CIDOO QK75-1','CIDOO QK75-2','CIDOO QK75-3'])expect(pattern.test(name)).toBe(true);
+  for(const name of ['QK75','CIDOO QK75-4','CIDOO QK75 PRO'])expect(pattern.test(name)).toBe(false);
+  for(const value of [0,42,100])expect(batteryPercent(value)).toBe(value);
+  for(const value of [-1,255,null,'0',undefined])expect(batteryPercent(value)).toBeNull();
 });

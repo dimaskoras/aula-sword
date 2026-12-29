@@ -1,3 +1,4 @@
+import {DevicePhoto} from './DevicePhoto';
 import { useEffect, useState } from 'react';
 import { ArrowRight, BatteryMedium, Cable, Check, Loader2, Moon, Radio } from 'lucide-react';
 import { modelById } from '@shared/models';
@@ -141,7 +142,7 @@ export const DeviceSetup = ({ modelId }: { modelId: string }) => {
           </div>
           <div className="setup-photo w-[240px] shrink-0 flex items-center justify-center p-6" data-step={step} style={{ background: 'transparent' }}>
             {step===2&&readOk===true&&<Check className="setup-check" size={28}/>}
-            <img src={imageFor(image)} alt={model.name} className="max-h-[300px] w-full object-contain drop-shadow-2xl" draggable={false} />
+            <DevicePhoto src={imageFor(image)} alt={model.name} className="max-h-[300px] w-full object-contain drop-shadow-2xl" draggable={false} />
           </div>
         </div>
       </div>

@@ -10,7 +10,6 @@ import {ProfileRules} from './ProfileRules';
 import { ProfileBar } from './ProfileBar';
 import { Overview } from './Overview';
 import { LightingPanel } from './keyboard/LightingPanel';
-import {useQkSession} from '../overrides';
 import {QkKeys} from './keyboard/QkKeys';
 import { KeysPanel } from './keyboard/KeysPanel';
 import { MacrosPanel } from './MacrosPanel';
@@ -41,8 +40,8 @@ export const DevicePage = () => {
   const [unlocked,unlock]=useState<string>();
   useEffect(()=>{
     unlock(undefined);
-    if(!key || model.verified)return;
-    return ()=>{if(modelId==='qk75')useQkSession.setState({enabled:false});void window.sword.call(key,'allowExperimental',false).catch(()=>{})};
+    if(!key || model.verified || model.id==='qk75')return;
+    return ()=>{void window.sword.call(key,'allowExperimental',false).catch(()=>{})};
   },[key,model]);
 
   useEffect(() => { void ensure(modelId); }, [modelId, ensure]);
@@ -68,10 +67,11 @@ export const DevicePage = () => {
       <div className="p-5 flex flex-col gap-4 fade-in" key={modelId}>
         <div className="chip chip-warn self-start"><PlugZap size={13} />{t('connectToConfigure')}</div>
         <GlassRail nav>
-          <button className="tab" aria-pressed={tab !== 'device'} onClick={() => setTab('overview')}><LayoutDashboard size={16} />{t('overview')}</button>
+          <button className="tab" aria-pressed={tab !== 'device' && !(modelId==='qk75'&&tab==='keys')} onClick={() => setTab('overview')}><LayoutDashboard size={16} />{t('overview')}</button>
+          {modelId==='qk75'&&<button className="tab" aria-pressed={tab==='keys'} onClick={()=>setTab('keys')}><Keyboard size={16}/>{t('keys')}</button>}
           <button className="tab" aria-pressed={tab === 'device'} onClick={() => setTab('device')}><Wrench size={16} />{t('deviceTab')}</button>
         </GlassRail>
-        {tab === 'device' ? <DeviceSettingsPanel modelId={modelId} /> : <Overview modelId={modelId} />}
+        {modelId==='qk75'&&tab==='keys'?<QkKeys ru={ru}/>:tab === 'device' ? <DeviceSettingsPanel modelId={modelId} /> : <Overview modelId={modelId} />}
       </div>
     );
   }
@@ -80,10 +80,10 @@ export const DevicePage = () => {
     <div className="p-5 flex flex-col gap-4 fade-in" key={modelId}>
       <ProfileBar modelId={modelId} />
       {tab==='overview' && settings && <ProfileRules device={modelId} profiles={settings.profiles} active={settings.activeProfile}/>}
-      {!model.verified && key && <Toggle on={unlocked===key}
+      {!model.verified && modelId!=='qk75' && key && <Toggle on={unlocked===key}
         label={ru?'Экспериментальная запись до закрытия страницы':'Experimental writes until leaving this page'}
         onChange={enabled=>void window.sword.call(key,'allowExperimental',enabled)
-          .then(()=>{unlock(enabled?key:undefined);if(modelId==='qk75')useQkSession.setState({enabled})}).catch(()=>unlock(undefined))}/>}
+          .then(()=>{unlock(enabled?key:undefined);}).catch(()=>unlock(undefined))}/>}
       {model.protocol==='aula04' && !(modelId==='s75pro' && ['settings','lighting'].includes(tab)) && ['keys','macros','settings','lighting'].includes(tab) &&
         <p className="text-sm text-muted">{ru?'Редактор работает на ПК. Раскладку, макросы, настройки и пресеты RGB нельзя восстановить из памяти устройства. Запись отключена.':'Layouts, macros, custom colors and settings are local only. Device writes require a readable backup.'}</p>}
       {modelId==='f75' && <p className="text-xs text-muted">{ru?'F75 ANSI · USB CD. Запись только после чтения и резервной копии. Макросы остаются на ПК. Для E1 доступно только чтение.':'F75 ANSI · USB CD. Backup required. Macros stay on PC. E1 is read-only.'}</p>}
