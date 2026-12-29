@@ -1,5 +1,9 @@
 # Swordry
 
+## 1.7.1
+
+[Подсветка R75 и настройка AULA SC590 Pro](docs/peripherals-171.md)
+
 ## 1.7.0
 
 [R75, CIDOO QK75 и мыши IO — режимы подключения и ограничения](docs/peripherals-170.md)
