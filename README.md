@@ -1,5 +1,9 @@
 # Swordry
 
+## 1.6.0
+
+[CIDOO QK75 по USB — подсветка и колёсико](docs/qk75.md)
+
 ## 1.5.0
 
 [Swordry Truck Sync, Game Mode и сохранение RGB](docs/truck-sync.md)
