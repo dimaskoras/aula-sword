@@ -1,6 +1,6 @@
 import {useTruck} from '../../truckMode';
 import {useLightSave} from '../../s75Save';
-import { useGaming } from '../../overrides';
+import { useGaming,useQkSession } from '../../overrides';
 import {ChoiceRing} from '../Motion';
 import { IndicatorGuide } from './IndicatorGuide';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -21,6 +21,16 @@ import type { DeviceModel, KeyAnimation, MusicEffect } from '@shared/types';
 const liveCapable = (m: DeviceModel): boolean => m.id === 's75pro' && !!m.features.perkey;
 
 const CAP = { BRIGHTNESS: 1, SPEED: 2, DIR_LR: 4, DIR_UD: 8, COLORFUL: 16, COLOR: 32 };
+
+const matrixRu = [
+  'Выключено','Один цвет','Буквы и модификаторы','Вертикальный градиент','Горизонтальный градиент','Дыхание',
+  'Полоса насыщенности','Световая полоса','Цветовая вертушка','Световая вертушка','Цветовая спираль','Световая спираль',
+  'Смена цветов','Волна вправо','Волна вниз','К центру','Двойная волна','Шеврон','Радужное колесо','Радужная спираль',
+  'Двойной маяк','Радужный маяк','Вертушки','Цветение','Капли','Цветные капли','Цветное дыхание','Маятник',
+  'Цветовая волна','Поток пикселей','Цифровой дождь','Отклик','Широкий отклик','Несколько откликов','Крест',
+  'Кресты','Луч','Лучи','Всплеск','Всплески','Одноцветный всплеск','Одноцветные всплески','Звёзды',
+  'Двухцветные звёзды','Мерцание звёзд','Течение'
+];
 
 type Rgb = [number, number, number];
 
@@ -112,7 +122,9 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
   const kb = profile?.keyboard;
   const modes = model.lightModes ?? [];
   const cur = useMemo(() => modes.find((m) => m.mode === kb?.lighting.mode), [modes, kb?.lighting.mode]);
-  const simulated = useEffectPreview(kb?.lighting, model.layout ?? [], kb?.perKey);
+  const qk=modelId==='qk75';
+  const unlocked=useQkSession(s=>s.enabled);
+  const simulated = useEffectPreview(kb?.lighting, model.layout ?? [], kb?.perKey,qk);
   // Over USB the S75 Pro reports what its LEDs show right now; prefer that to the simulation.
   const device = useStore((s) => s.deviceFor(modelId));
   const deviceLight = useStore((s) => s.liveLight[modelId]);
@@ -124,8 +136,8 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
   });
   const saving=useLightSave(s=>s.status);
   const ru = useStore(s=>s.prefs.language==='ru');
-  const truckLive=useTruck(s=>modelId==='s75pro' && !!s.live);
-  const playing=useGaming(s=>modelId==='s75pro' && !!s.source)||truckLive;
+  const truckLive=useTruck(s=>liveCapable(model) && !!s.live);
+  const playing=useGaming(s=>liveCapable(model) && !!s.source)||truckLive;
   const animPreview = useAnimationPreview(modelId, liveCapable(model) ? anim : undefined);
   if (!kb) return null;
   const perKey = kb.lighting.mode === USER_LIGHT_MODE;
@@ -144,6 +156,16 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
       style={{'--ambient':'rgb('+ambient.join(' ')+')','--power':kb.lighting.mode===0?0:intensity/100} as React.CSSProperties}>
       <div className="flex flex-col gap-5">
         <Card className="ambient-board">
+          {qk&&<div className="mb-4 flex flex-wrap items-center gap-3">
+            <p className="flex-1 text-sm text-muted">{ru?'VIA 12 · 45 эффектов. Цвет меняется для всего эффекта. После разрешения записи изменения сохраняются автоматически.':'VIA 12 · 45 effects. Color applies to the whole effect. Changes save automatically when writes are enabled.'}</p>
+            <button type="button" className="btn btn-sm" disabled={!unlocked} onClick={async()=>{
+              const s=useStore.getState();
+              try{
+                await s.call(modelId,'setLighting',kb.lighting);
+                s.toast((ru?'Подсветка проверена чтением':'Lighting verified'),'ok');
+              }catch{/* store reports errors */}
+            }}>{ru?'Применить по USB':'Apply over USB'}</button>
+          </div>}
           {modelId==='s75pro' && <p role="status" className="text-xs text-muted mb-3">{(ru?{
             idle:'Изменения сохраняются в профиле и передаются на клавиатуру по USB.',
             pending:'Сохраняем изменения…',usb:'Сохранено в Swordry. Подключите USB для записи на клавиатуру.',
@@ -173,8 +195,8 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
       <div className="flex flex-col gap-5">
         <Card title={t('effect')}>
           {animating && <p className="text-xs text-muted mb-3">{t('keyAnimActive')}</p>}
-          <ChoiceRing label={t('effect')} className="flex flex-wrap gap-1.5">
-            {[...modes, { mode: USER_LIGHT_MODE, name: t('perKey'), caps: 1 }].map((m) => (
+          <ChoiceRing label={t('effect')} className={'flex flex-wrap gap-1.5 '+(qk?'max-h-64 overflow-auto':'')}>
+            {(qk?modes:[...modes, { mode: USER_LIGHT_MODE, name: t('perKey'), caps: 1 }]).map((m) => (
               <button
                 key={m.mode}
                 onClick={() => {
@@ -188,16 +210,16 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
                 aria-pressed={kb.lighting.mode === m.mode}
               >
                 {m.mode === USER_LIGHT_MODE ? <Paintbrush size={13} /> : null}
-                {tn(m.name)}
+                {qk&&ru?matrixRu[m.mode]??tn(m.name):tn(m.name)}
               </button>
             ))}
           </ChoiceRing>
         </Card>
-        <Card title={perKey ? t('perKey') : tn(cur?.name ?? '') || t('lighting')}>
+        <Card title={perKey ? t('perKey') : (qk&&ru?matrixRu[kb.lighting.mode]:tn(cur?.name ?? '')) || t('lighting')}>
 
           {!!(caps & CAP.COLOR) && (!kb.lighting.colorful || kb.lighting.mode===1) && <ColorField value={kb.lighting.color} onChange={(c) => setL({ color: c, colorful:false })} label={t('color')} />}
           {!!(caps & CAP.COLORFUL) && <Toggle on={kb.lighting.colorful} onChange={(v) => setL({ colorful: v })} label={t('colorful')} />}
-          {!!(caps & CAP.BRIGHTNESS) && <Slider label={t('brightness')} showScale format={modelId==='s75pro'? v=>v*20+'%':undefined} min={0} max={model.lightRange?.brightness ?? 5} value={kb.lighting.brightness} onChange={(v) => setL({ brightness: v })} />}
+          {!!(caps & CAP.BRIGHTNESS) && <Slider label={t('brightness')} showScale format={qk?v=>Math.round(v/2)+'%':modelId==='s75pro'? v=>v*20+'%':undefined} min={0} max={model.lightRange?.brightness ?? 5} value={kb.lighting.brightness} onChange={(v) => setL({ brightness: v })} />}
           {!!(caps & CAP.SPEED) && <Slider label={t('speed')} min={0} max={model.lightRange?.speed ?? 5} value={kb.lighting.speed} onChange={(v) => setL({ speed: v })} />}
           {!!(caps & (CAP.DIR_LR | CAP.DIR_UD)) && (
             <div className="py-2 flex items-center justify-between">
@@ -232,7 +254,7 @@ export const LightingPanel = ({ modelId }: { modelId: string }) => {
           </Card>
         )}
         {model.id === 's75pro' && <IndicatorGuide />}
-        <MusicCard modelId={modelId} />
+        {!qk&&<MusicCard modelId={modelId} />}
       </div>
     </div>
   );

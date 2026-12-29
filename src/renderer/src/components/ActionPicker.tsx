@@ -17,6 +17,7 @@ interface Props {
   /** Mouse macro loop modes differ from keyboard ones. */
   macroModes?: string[];
   showIcons?: boolean;
+  mediaActions?: typeof MEDIA_ACTIONS;
 }
 
 export function describeAction(a: KeyAction | undefined, macros: Macro[], t: (k: never) => string): string {
@@ -36,7 +37,7 @@ export function describeAction(a: KeyAction | undefined, macros: Macro[], t: (k:
 
 const icons = { default: RotateCcw, key: Keyboard, shortcut: Command, media: Play, mouse: Mouse, macro: ListVideo, disable: Ban };
 
-export const ActionPicker = ({ value, onChange, macros, kinds, macroModes, showIcons = false }: Props) => {
+export const ActionPicker = ({ value, onChange, macros, kinds, macroModes, mediaActions = MEDIA_ACTIONS, showIcons = false }: Props) => {
   const t = useT();
   const tn = useStore((s) => s.tn);
   const initial: Kind = value?.type === 'key' ? (SHORTCUTS.some((s) => s.code === value.code && s.mods === value.mods) ? 'shortcut' : 'key') : (value?.type ?? 'default');
@@ -73,7 +74,7 @@ export const ActionPicker = ({ value, onChange, macros, kinds, macroModes, showI
     if (k === 'profile') onChange({ type: 'profile' });
     if (k === 'dpi') onChange({ type: 'dpi', op: 'cycle' });
     if (k === 'mouse') onChange({ type: 'mouse', id: 1 });
-    if (k === 'media') onChange({ type: 'media', usage: MEDIA_ACTIONS[0].usage });
+    if (k === 'media') onChange({ type: 'media', usage: mediaActions[0].usage });
     if (k === 'shortcut') onChange({ type: 'key', code: SHORTCUTS[0].code, mods: SHORTCUTS[0].mods });
     if (k === 'macro') onChange({ type: 'macro', index: 0, mode: 0, loops: 1 });
   };
@@ -105,7 +106,7 @@ export const ActionPicker = ({ value, onChange, macros, kinds, macroModes, showI
         <Select value={value?.type === 'mouse' ? value.id : 1} options={MOUSE_ACTIONS.map((m) => ({ value: m.id, label: tn(m.name) }))} onChange={(id) => onChange({ type: 'mouse', id })} />
       )}
       {kind === 'media' && (
-        <Select value={value?.type === 'media' ? value.usage : MEDIA_ACTIONS[0].usage} options={MEDIA_ACTIONS.map((m) => ({ value: m.usage, label: tn(m.name) }))} onChange={(usage) => onChange({ type: 'media', usage })} />
+        <Select value={value?.type === 'media' ? value.usage : mediaActions[0].usage} options={mediaActions.map((m) => ({ value: m.usage, label: tn(m.name) }))} onChange={(usage) => onChange({ type: 'media', usage })} />
       )}
       {kind === 'shortcut' && (
         <Select

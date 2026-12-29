@@ -2,7 +2,7 @@
 
 export type DeviceKind = 'keyboard' | 'mouse';
 export type Link = 'usb' | '2.4g' | 'bluetooth' | 'none';
-export type ProtocolId = 'aula04' | 'incott' | 'g5kb';
+export type ProtocolId = 'qk75' | 'aula04' | 'incott' | 'g5kb';
 
 export interface UsbId {
   vendorId: number;
@@ -146,6 +146,7 @@ export interface LightingState {
 }
 
 export interface KeyboardProfile {
+  qkLayers?: Record<number,Record<number,KeyAction>>;
   lighting: LightingState;
   perKey: Record<number, [number, number, number]>;
   keymap: Record<number, KeyAction>;

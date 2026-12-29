@@ -4,7 +4,7 @@ import { modelById } from '@shared/models';
 import { USER_LIGHT_MODE } from '@shared/protocols/aula04';
 import type { LightingState, MouseProfile, Profile } from '@shared/types';
 import { activeProfile, useStore } from './store';
-import { isBarOverridden, isOverridden } from './overrides';
+import { isBarOverridden, isOverridden,useQkSession } from './overrides';
 
 export type Section = 'lighting' | 'perKey' | 'bar' | 'settings' | 'keymap' | 'fnKeymap' | 'macros' | 'dpi' | 'buttons' | 'perf' | 'all';
 
@@ -25,8 +25,10 @@ export const canSwitchProfile=(id:string)=>!pending[id]?.size && !scheduledWrite
 
 function armWrite(modelId: string): void {
   const sections = pending[modelId];
+
   if (!sections?.size || scheduledWrites.has(modelId) || bindingResets.has(modelId)) return;
   const live = sections.has('lighting') || sections.has('perKey');
+  if (modelId==='qk75'){clearTimeout(timers[modelId]);delete timers[modelId]}
   if (timers[modelId] && !live) return;
   if (timers[modelId] && live && liveTimers.has(modelId)) return;
   clearTimeout(timers[modelId]);
@@ -40,7 +42,7 @@ function armWrite(modelId: string): void {
       scheduledWrites.delete(modelId);
       armWrite(modelId);
     });
-  }, live ? 65 : 350);
+  }, modelId==='qk75'?420:live ? 65 : 350);
 }
 
 async function push(modelId: string, sections: Set<Section>): Promise<void> {
@@ -55,6 +57,13 @@ async function push(modelId: string, sections: Set<Section>): Promise<void> {
   try {
     if (model.kind === 'keyboard' && p.keyboard) {
       const k = p.keyboard;
+      if(model.protocol==='qk75'){
+        if(!useQkSession.getState().enabled)return;
+        if(!isOverridden(modelId)&&(has('lighting')||has('perKey'))){
+          await s.call(modelId,'setLighting',k.lighting);
+        }
+        return;
+      }
       if (model.protocol === 'aula04') return; // S75 USB lighting has its own explicit edit queue.
       if (has('macros')) await s.call(modelId, 'setMacros', file?.macros ?? []);
       if (has('keymap')) await s.call(modelId, 'setKeymap', 'base', k.keymap);
@@ -157,6 +166,11 @@ export async function pullFromDevice(modelId: string): Promise<boolean> {
       const got = live && Object.keys(live).length > 0;
       if (got) s.updateProfile(modelId, (p: Profile) => { if (p.mouse) Object.assign(p.mouse, live); }, null);
       return !!got;
+    }
+    if(model.protocol==='qk75'){
+      const light=await s.call<LightingState>(modelId,'readLighting');
+      s.updateProfile(modelId,p=>{if(p.keyboard)p.keyboard.lighting=light},null);
+      return true;
     }
     if (model.protocol === 'g5kb') {
       const light = await s.call<Partial<LightingState> | null>(modelId, 'readLighting').catch(() => null);

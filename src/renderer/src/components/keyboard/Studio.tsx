@@ -38,7 +38,7 @@ export function Studio({ modelId, keys, layer, colors, selected, brush, setBrush
   const kb = profile.keyboard!;
   const mapName = layer === 'fn' ? 'fnKeymap' : 'keymap';
   const map = kb[mapName];
-  const effect = useEffectPreview(layer || !colors ? kb.lighting : undefined, keys, kb.perKey);
+  const effect = useEffectPreview(layer || !colors ? kb.lighting : undefined, keys, kb.perKey, modelId==='qk75');
   const leds = kb.lighting.mode === USER_LIGHT_MODE ? kb.perKey : layer || !colors ? effect : colors;
   const paint = brush ?? [96, 205, 255];
   useEffect(() => {

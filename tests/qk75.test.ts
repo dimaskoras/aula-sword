@@ -1,0 +1,65 @@
+import {it,expect} from 'vitest';
+import {mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {QkTransport} from '../src/main/hid/drivers/qk75Driver';
+import {decodeRGB,encodeRGB,wheelAction,actionCode} from '../src/shared/qk75';
+import layout from '../src/shared/models/qk75.json';
+function keyboard(version=12){
+  const rgb=Buffer.from([100,1,80,0,255]);
+  const keys=new Map<string,number>(),sent:Buffer[]=[];
+  let response=Buffer.alloc(32);
+  const device={rgb,sent,corrupt:false};
+  const via=new QkTransport({
+    async write(id,bytes){
+      expect(id).toBe(0);
+      expect(bytes.length).toBe(32);
+      sent.push(Buffer.from(bytes));
+      const b=response=Buffer.from(bytes);
+      const [cmd,x,y,n]=b,address=[x,y,n].join('/');
+      switch(cmd){
+        case 1:b.writeUInt16BE(version,1);break;
+        case 17:b[1]=4;break;
+        case 4:case 20:b.writeUInt16BE(keys.get(address)??4,4);break;
+        case 5:case 21:keys.set(address,b.readUInt16BE(4));break;
+        case 7:b.copy(rgb,y-1,3,y===4?5:4);break;
+        case 8:rgb.copy(b,3,y-1,y===4?5:y);break;
+        case 9:if(device.corrupt){rgb[1]=2;device.corrupt=false}break;
+        default:throw Error('unexpected command');
+      }
+    },
+    async nextInput(){return response}
+  },mkdtempSync(join(tmpdir(),'swordry-qk75-')));
+  return {via,device};
+}
+it('only queries VIA and rejects incompatible revisions',async()=>{
+  const {via,device}=keyboard();
+  await via.identify();
+  expect(device.sent.map(b=>b[0])).toEqual([1,17]);
+  expect(layout.effects).toHaveLength(46);
+  expect(new Set(layout.keys.map(k=>k.idx)).size).toBe(82);
+  await expect(keyboard(11).via.identify()).rejects.toThrow();
+});
+it('verifies RGB settings and rolls back a failed readback',async()=>{
+  const {via,device}=keyboard();
+  const next=Buffer.from([150,45,120,85,255]);
+  expect(encodeRGB(decodeRGB(next))).toEqual(next);
+  await via.light(decodeRGB(next));
+  expect(device.rgb).toEqual(next);
+  device.corrupt=true;
+  await expect(via.light(decodeRGB(Buffer.from([40,1,0,0,0])))).rejects.toThrow(/mismatch/);
+  expect(device.rgb).toEqual(next);
+});
+it('writes only the requested wheel press or direction on one layer',async()=>{
+  const {via,device}=keyboard();
+  await via.key(2,168,{type:'key',code:5,mods:1});
+  expect(await via.key(2,168)).toBe(261);
+  expect(await via.key(0,168)).toBe(4);
+  await via.key(1,-2,{type:'media',usage:233});
+  expect(await via.key(1,-2)).toBe(169);
+  expect(await via.key(1,-1)).toBe(4);
+  expect(wheelAction(169)).toEqual({type:'media',usage:233});
+  expect(wheelAction(261)).toEqual({type:'key',code:5,mods:1});
+  await expect(via.key(0,4,{type:'disable'})).rejects.toThrow('Wheel only');
+  expect(()=>actionCode({type:'key',mods:0,code:0x7c00})).toThrow();
+});

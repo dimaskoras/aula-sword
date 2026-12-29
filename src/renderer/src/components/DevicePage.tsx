@@ -10,6 +10,8 @@ import {ProfileRules} from './ProfileRules';
 import { ProfileBar } from './ProfileBar';
 import { Overview } from './Overview';
 import { LightingPanel } from './keyboard/LightingPanel';
+import {useQkSession} from '../overrides';
+import {QkKeys} from './keyboard/QkKeys';
 import { KeysPanel } from './keyboard/KeysPanel';
 import { MacrosPanel } from './MacrosPanel';
 import { ScreenPanel } from './keyboard/ScreenPanel';
@@ -40,7 +42,7 @@ export const DevicePage = () => {
   useEffect(()=>{
     unlock(undefined);
     if(!key || model.verified)return;
-    return ()=>{void window.sword.call(key,'allowExperimental',false).catch(()=>{})};
+    return ()=>{if(modelId==='qk75')useQkSession.setState({enabled:false});void window.sword.call(key,'allowExperimental',false).catch(()=>{})};
   },[key,model]);
 
   useEffect(() => { void ensure(modelId); }, [modelId, ensure]);
@@ -81,7 +83,7 @@ export const DevicePage = () => {
       {!model.verified && key && <Toggle on={unlocked===key}
         label={ru?'Экспериментальная запись до закрытия страницы':'Experimental writes until leaving this page'}
         onChange={enabled=>void window.sword.call(key,'allowExperimental',enabled)
-          .then(()=>unlock(enabled?key:undefined)).catch(()=>unlock(undefined))}/>}
+          .then(()=>{unlock(enabled?key:undefined);if(modelId==='qk75')useQkSession.setState({enabled})}).catch(()=>unlock(undefined))}/>}
       {model.protocol==='aula04' && !(modelId==='s75pro' && ['settings','lighting'].includes(tab)) && ['keys','macros','settings','lighting'].includes(tab) &&
         <p className="text-sm text-muted">{ru?'Редактор работает на ПК. Раскладку, макросы, настройки и пресеты RGB нельзя восстановить из памяти устройства. Запись отключена.':'Layouts, macros, custom colors and settings are local only. Device writes require a readable backup.'}</p>}
       {modelId==='f75' && <p className="text-xs text-muted">{ru?'F75 ANSI · USB CD. Запись только после чтения и резервной копии. Макросы остаются на ПК. Для E1 доступно только чтение.':'F75 ANSI · USB CD. Backup required. Macros stay on PC. E1 is read-only.'}</p>}
@@ -95,7 +97,7 @@ export const DevicePage = () => {
       <div key={tab} className="motion-pane">
         {tab === 'overview' && <Overview modelId={modelId} />}
         {tab === 'lighting' && <LightingPanel modelId={modelId} />}
-        {tab === 'keys' && <KeysPanel modelId={modelId} />}
+        {tab === 'keys' && (modelId==='qk75'?<QkKeys ru={ru}/>:<KeysPanel modelId={modelId} />)}
         {tab === 'macros' && <MacrosPanel modelId={modelId} />}
         {tab === 'screen' && <ScreenPanel key={modelId} modelId={modelId} enabled={model.verified || (!!key && unlocked === key)} />}
         {tab === 'settings' && <KbSettingsPanel modelId={modelId} />}

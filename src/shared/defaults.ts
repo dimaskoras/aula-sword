@@ -1,7 +1,7 @@
 import type { DeviceModel, KeyboardProfile, MouseProfile, Profile } from './types';
 
 export const defaultKeyboardProfile = (m: DeviceModel): KeyboardProfile => ({
-  lighting: { mode: 11, color: [255, 90, 31], colorful: true, brightness: m.lightRange?.brightness ?? 5, speed: 3, direction: 0 },
+  lighting: { mode: m.id==='qk75'?1:11, color: [255, 90, 31], colorful: m.id!=='qk75', brightness: m.lightRange?.brightness ?? 5, speed: 3, direction: 0 },
   perKey: {},
   keymap: {},
   fnKeymap: {},

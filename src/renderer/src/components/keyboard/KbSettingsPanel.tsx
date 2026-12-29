@@ -21,8 +21,12 @@ export const KbSettingsPanel = ({ modelId }: { modelId: string }) => {
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+      {modelId==='qk75' && <Card title="CIDOO QK75 · VIA 12">
+        <p className="text-sm">{ru?'Штатная RGB Matrix · 45 эффектов':'Stock RGB Matrix · 45 effects'}</p>
+        <p className="mt-2 text-sm text-muted">{ru?'Чтобы изменить нажатие или повороты, откройте «Клавиши» и нажмите на колёсико.':'Open Keys to configure the wheel.'}</p>
+      </Card>}
       {modelId==='s75pro' && <TruckPanel ru={ru} usb={dev?.link==='usb'}/>}
-      <Card title={t('kbConfig')}>
+      {modelId!=='qk75'&&<Card title={t('kbConfig')}>
         {(model.settings ?? []).map((s) =>
           s.type === 'check' ? (
             <Toggle key={s.key} label={label(s.key, s.label)} on={!!kb.settings[s.key]} onChange={(v) => set(s.key, v ? 1 : 0)} />
@@ -33,7 +37,7 @@ export const KbSettingsPanel = ({ modelId }: { modelId: string }) => {
         {model.features.displayBlackout && (
           <Toggle label={t('displayBlackout')} hint={t('displayBlackoutHint')} on={blackout} onChange={(v) => setBlackout(modelId, v)} />
         )}
-      </Card>
+      </Card>}
       {model.features.clock && (
         <Card title={t('syncClock')}>
           <p className="text-sm text-muted mb-3">{new Date().toLocaleString()}</p>

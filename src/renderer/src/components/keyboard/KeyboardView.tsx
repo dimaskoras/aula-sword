@@ -134,6 +134,16 @@ export const FlatBoard = ({ modelId, barMode, onKnob, knobSelected, pressed, exp
         const fill = c ? `rgb(${c[0]},${c[1]},${c[2]})` : 'var(--color-panel-2)';
         const lum = c ? (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 : 0;
         const label = labels[k.code] ?? k.name.replace('_L', '').replace('_R', '');
+        if(modelId==='qk75'&&k.code===168){
+          const x=k.x+k.w/2,y=k.y+k.h/2;
+          return <g key={k.code} role={onKnob?'button':undefined} tabIndex={onKnob?0:undefined}
+            aria-label="Колёсико" aria-pressed={knobSelected} style={{cursor:onKnob?'pointer':undefined}}
+            onClick={onKnob} onKeyDown={e=>{if(onKnob&&(e.key==='Enter'||e.key===' ')){e.preventDefault();onKnob()}}}>
+            <circle cx={x} cy={y} r={17} fill="var(--color-line-2)" stroke={knobSelected?'var(--color-accent)':'var(--color-text)'} strokeWidth={2}/>
+            <circle cx={x} cy={y} r={14} fill="none" stroke="var(--color-text)" strokeDasharray="1 2" opacity=".65"/>
+            <path d={'M '+x+' '+(y-10)+' v 6'} stroke="var(--color-text)" strokeWidth={2.5} strokeLinecap="round"/>
+          </g>;
+        }
         const small = label.length > 4;
         return (
           <g

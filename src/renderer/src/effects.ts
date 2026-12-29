@@ -107,14 +107,59 @@ export const boundsOf = (keys: KeyDef[]): Bounds => {
 };
 
 /** Live colour map for the on-screen keyboard. */
-export function useEffectPreview(l: LightingState | undefined, keys: KeyDef[], perKey: Record<number, RGB> | undefined): Record<number, RGB> {
+// Approximation for the editor. The firmware runs its own RGB Matrix effects.
+export function matrixColor(l:LightingState,k:KeyDef,b:Bounds,t:number,i:number):RGB|null{
+  const m=l.mode;
+  if(!m||k.light<0)return null;
+  const x=(k.x+k.w/2-b.minX)/b.w,y=(k.y+k.h/2-b.minY)/b.h;
+  const r=Math.hypot(x-.5,y-.5),a=Math.atan2(y-.5,x-.5)/(2*Math.PI);
+  const phase=t*(.1+l.speed/255);
+  const wave=(p:number)=>.5+.5*Math.cos(p*Math.PI*2);
+  let c=l.color,v=1;
+  if(m===2)v=k.code>=4&&k.code<=39?1:.35;
+  else if(m===3||m===4)v=.15+.85*(m===3?y:x);
+  else if(m===5)v=wave(phase);
+  else if(m>=6&&m<=11){
+    const f=wave((m<8?x:m<10?a*2:r+a)-phase);
+    if(m%2)v=f;else c=c.map(n=>Math.round(n+(255-n)*f)) as RGB;
+  }else if(m>=12&&m<=23){
+    const p=[0,x,y,r,2*r,y+Math.abs(x-.5),a,r+a,a*2,a,a*3,r-a][m-12];
+    c=hsv(p-phase);if(m===20||m===21)v=wave(p-phase);
+  }else if(m>=24&&m<=30){
+    const f=hash(i+Math.floor(phase*3));
+    c=hsv(m===30?.34:m===28?x+phase:m===27?wave(phase):m===26?phase:f);
+    if(m===30)v=wave(y-phase+hash(Math.floor(x*16)))**5;
+    else if(m===29||m<26)v=f**3;
+    else if(m===26)v=wave(phase);
+  }else if(m>=31&&m<=41){
+    v=0;
+    for(const p of presses.slice([33,35,37,39,41].includes(m)?0:-1)){
+      const age=t-p.t,dx=Math.abs(x-p.x),dy=Math.abs(y-p.y);
+      const d=Math.hypot(dx,dy*.5);
+      const power=m===31?Number(k.code===p.key):m<=33?1-d*4:m<=35?1-Math.min(dx,dy)*20:
+        1-Math.abs(d-age*.65)*12;
+      if(power*(1-age)>v&&age<1){
+        v=power*(1-age);
+        if(m===38||m===39)c=hsv(d+phase);
+      }
+    }
+  }else if(m>=42){
+    v=wave((m===45?x*2+y:hash(i))+phase)**(m===45?1:6);
+    if(m===43&&i%2)c=hsv(phase);
+    if(m===44&&i%2)c=[255,255,255];
+  }
+  return scale(c,v*l.brightness/200);
+}
+
+export function useEffectPreview(l: LightingState | undefined, keys: KeyDef[], perKey: Record<number, RGB> | undefined,qk=false): Record<number, RGB> {
   const [colors, setColors] = useState<Record<number, RGB>>({});
   const raf = useRef(0);
   useEffect(() => {
     if (!l || !keys.length) return;
     if (l.mode === USER_LIGHT_MODE) { setColors(perKey ?? {}); return; }
     const b = boundsOf(keys);
-    const animated = ![0, 1, 6].includes(l.mode);
+    const reactive=qk?l.mode>=31&&l.mode<=41:REACTIVE.has(l.mode);
+    const animated = qk?l.mode>=5:![0, 1, 6].includes(l.mode);
     const start = performance.now();
     presses = [];
     let last = 0, nextIdle = 1.2;
@@ -122,24 +167,24 @@ export function useEffectPreview(l: LightingState | undefined, keys: KeyDef[], p
       const hid = hidFromDomCode(e.code); const k = keys.find((x) => x.code === hid);
       if (k && !e.repeat) notifyPress(k, b, (performance.now() - start) / 1000);
     };
-    if (REACTIVE.has(l.mode)) window.addEventListener('keydown', onKey);
+    if (reactive) window.addEventListener('keydown', onKey);
     const frame = (): void => {
       const now = performance.now();
       const t = (now - start) / 1000;
-      if (REACTIVE.has(l.mode) && t > nextIdle && t - lastReal > 3) {
+      if (reactive && t > nextIdle && t - lastReal > 3) {
         notifyPress(keys[Math.floor(hash(Math.floor(t * 7)) * keys.length)], b, t, false);
         nextIdle = t + 0.9 + hash(Math.floor(t * 3)) * 1.2;
       }
       if (now - last > 33) {
         last = now;
         const out: Record<number, RGB> = {};
-        keys.forEach((k, i) => { const c = keyColor(l, k, b, t, i); if (c) out[k.code] = c; });
+        keys.forEach((k, i) => { const c = qk?matrixColor(l,k,b,t,i):keyColor(l, k, b, t, i); if (c) out[k.code] = c; });
         setColors(out);
       }
       if (animated) raf.current = requestAnimationFrame(frame);
     };
     frame();
     return () => { cancelAnimationFrame(raf.current); window.removeEventListener('keydown', onKey); };
-  }, [l, keys, perKey]);
+  }, [l, keys, perKey,qk]);
   return colors;
 }
