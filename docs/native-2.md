@@ -1,8 +1,8 @@
-# Swordry 2.0.0-beta.1 для Windows x64
+# Swordry 2.0.0 для Windows x64
 
-Для первого перехода с 1.7.1 вручную запустите [установщик бета-версии](https://github.com/dimaskoras/aula-sword/releases/tag/v2.0.0-beta.1). Нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Установщик использует прежнее имя Swordry.exe и GUID. Сохраните копию %APPDATA%\Swordry перед переходом. Версии используют общую папку настроек. При первом запуске приложение пытается импортировать параметры интерфейса из копии Local Storage Electron, пропуская уже существующие записи.
+В 1.7.1 или 2.0.0-beta.1 откройте «Настройки» → «Обновления» → «Проверить». [Установщик 2.0.0](https://github.com/dimaskoras/aula-sword/releases/tag/v2.0.0) также доступен отдельно. Нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Установщик использует прежнее имя Swordry.exe и GUID. Сохраните копию %APPDATA%\Swordry перед переходом. Версии используют общую папку настроек. При первом запуске приложение пытается импортировать параметры интерфейса из копии Local Storage Electron, пропуская уже существующие записи.
 
-Обновление в приложении проверяет новые бета-версии и стабильные версии в GitHub Releases. Проверяются адрес, размер и SHA-256 файла. Стабильная 1.7.1 остаётся на стабильном канале. Установка обновления поверх пользовательской системы в рамках испытаний не проводилась.
+Обновление в приложении в стабильном канале проверяет только стабильные версии в GitHub Releases. Проверяются адрес, размер и SHA-256 файла. Версия 1.7.1 получает latest.yml через releases/latest/download. Установка обновления поверх пользовательской системы в рамках испытаний не проводилась.
 
 ## Что изменилось
 
@@ -17,4 +17,4 @@ Rust и Tauri 2 управляют окнами, треем, питанием д
 
 ## Сборка
 
-Windows x64, Node 22, Rust stable MSVC, Visual Studio Build Tools с C++ и Windows SDK. Выполните npm ci, npm run typecheck, npm test, npm run dist и node scripts/verify-update.cjs. В dist включена проверка scripts/test-native.cjs с временным профилем, тестовым обновлением, импортом LevelDB и тремя симулированными устройствами. Workflow этой версии допускает только теги формата x.y.z-beta.N.
+Windows x64, Node 22, Rust stable MSVC, Visual Studio Build Tools с C++ и Windows SDK. Выполните npm ci, npm run typecheck, npm test, npm run dist и node scripts/verify-update.cjs. В dist включена проверка scripts/test-native.cjs с временным профилем, тестовым обновлением, импортом LevelDB и тремя симулированными устройствами. Workflow этой версии допускает только стабильные версии x.y.z.

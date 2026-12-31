@@ -1,6 +1,6 @@
 # Swordry
 
-[2.0.0-beta.1 для Windows x64. Переход на Tauri, измерения и ограничения](docs/native-2.md)
+[2.0.0 для Windows x64. Переход на Tauri, измерения и ограничения](docs/native-2.md)
 
 ## 1.7.1
 

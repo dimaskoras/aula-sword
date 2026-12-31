@@ -8,8 +8,10 @@ const {candidate}=require('../native/host/update.cjs')
 const version=require('../package.json').version
 const name='Swordry-Setup-'+version+'.exe'
 const asset={name,digest:'sha256:'+'1'.repeat(64),browser_download_url:'https://github.com/dimaskoras/aula-sword/releases/download/v'+version+'/'+name}
-const rows=[{tag_name:'v'+version,prerelease:true,assets:[asset]}]
-assert.equal(candidate(rows,'1.7.1'),undefined)
+const rows=[{tag_name:'v'+version,prerelease:false,assets:[asset]}]
+assert.equal(candidate(rows,'1.7.1').version,version)
+assert.equal(candidate(rows,'2.0.0-beta.1').version,version)
+assert.equal(candidate([{...rows[0],tag_name:'v2.1.0-beta.1',prerelease:true}],'2.0.0'),undefined)
 assert.equal(candidate(rows,'2.0.0-beta.0').version,version)
 assert.equal(candidate(rows,version),undefined)
 assert.throws(()=>candidate([{...rows[0],assets:[{...asset,digest:''}]}],'2.0.0-beta.0'))
