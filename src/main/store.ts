@@ -26,7 +26,7 @@ export const loadDeviceSettings = (modelId: string): DeviceSettingsFile => read(
 export const saveDeviceSettings = (modelId: string, data: DeviceSettingsFile): void => write(`${modelId}.json`, data);
 
 export const loadPrefs = (): AppPrefs => {
-  const raw=read<Partial<AppPrefs> & {swordDefaults?:boolean}>('prefs.json',{});
+  const raw=read<Partial<AppPrefs> & {swordDefaults?:boolean; trayCloseV2?:boolean}>('prefs.json',{});
   const p: AppPrefs = { ...DEFAULT_PREFS, ...raw };
   if(!raw.swordDefaults){
     p.blockVendorSoftware=true;
@@ -50,9 +50,16 @@ export const loadPrefs = (): AppPrefs => {
   if (typeof p.accent !== 'string' || !p.accent) p.accent = 'sky';
   if (p.accent === 'ember') p.accent = 'sky';
   if (typeof p.userName !== 'string') p.userName = '';
+  // Earlier profiles could send Minimize to the tray but exit on Close.
+  // Change this once, then respect explicit choices including "off".
+  if (!raw.trayCloseV2 && raw.minimizeToTray === false && raw.minimizeToTrayOnMinimize === true) {
+    p.minimizeToTray=true;
+    try { write('prefs.json',{...raw,minimizeToTray:true,trayCloseV2:true}); }
+    catch { /* Continue with the in-memory preference on read-only profiles. */ }
+  }
   return p;
 };
-export const savePrefs = (p: AppPrefs): void => write('prefs.json', {...p,swordDefaults:true});
+export const savePrefs = (p: AppPrefs): void => write('prefs.json', {...p,swordDefaults:true,trayCloseV2:true});
 
 const BACKUP_FORMAT = 'aula-toolkit-backup';
 const SAFE_ID = /^[a-z0-9_-]{1,40}$/i;

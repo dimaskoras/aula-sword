@@ -1,6 +1,6 @@
 {
   "productName": "Swordry",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "identifier": "io.github.dimaskoras.sword",
   "build": {
     "frontendDist": "../out/renderer"

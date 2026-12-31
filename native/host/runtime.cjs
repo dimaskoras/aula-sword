@@ -77,6 +77,20 @@ async function start(getPrefs,uploads,detach){
       if(kind==='result'){pending.get(id)?.(msg.value);pending.delete(id);return}
       if(kind==='visibility'){visible=msg.visible;return}
       if(kind==='detach'){detach();contents.emit('destroyed');return}
+      if(kind==='stats'){
+        const devices=await handlers.get('devices:list')()
+        const gear=process.env.AULA_SIM_ONLY?[]:await Promise.resolve(handlers.get('gear:scan')()).catch(()=>null)
+        const rows=[...devices,...(gear||[])].map(d=>{
+          const battery=Number.isFinite(d.battery)?' · '+d.battery+'%':''
+          return [d.name||d.productName||d.modelId,d.link].filter(Boolean).join(' · ')+battery
+        })
+        const minutes=Math.floor(process.uptime()/60)
+        const summary=['Время работы Swordry: '+Math.floor(minutes/60)+' ч '+minutes%60+' мин',
+          'Обнаружено устройств: '+rows.length,'',...rows]
+        if(!gear)summary.push('Часть устройств не удалось опросить.')
+        send({kind:'stats',summary:summary.join('\n')})
+        return
+      }
       if(kind==='hotkey'){hotkey?.();return}
       if(kind==='exit'){if(!uploads())end();return}
       if(channel==='app:close'||channel==='app:minimize'){

@@ -39,6 +39,9 @@ async function test(){
   await db.close()
   const dir=path.resolve('release/native')
   require(path.join(dir,'resources/hid.node'))
+  const prefs=path.join(tmp,'settings','prefs.json')
+  fs.mkdirSync(path.dirname(prefs),{recursive:true})
+  fs.writeFileSync(prefs,JSON.stringify({swordDefaults:true,minimizeToTray:false,minimizeToTrayOnMinimize:true,autostart:'off'}))
   const child=spawn(path.join(dir,'SwordryWorker.exe'),[path.join(dir,'resources/core.cjs')],{
     windowsHide:true,env:{...process.env,AULA_USER_DATA:tmp,AULA_SIM_ONLY:'1',AULA_SIM:'s75pro,r75,qk75',SWORDRY_READ_ONLY:'1'}})
   const timer=setTimeout(()=>child.kill(),16000)
@@ -46,6 +49,8 @@ async function test(){
   try{
     const lines=require('node:readline').createInterface({input:child.stdout})
     const replies={}
+    let hidden=false,stats=false
+    const send=msg=>child.stdin.write(JSON.stringify(msg)+'\n')
     for await(const line of lines){
       if(!line.startsWith('{'))continue
       const msg=JSON.parse(line)
@@ -55,15 +60,27 @@ async function test(){
         for(const [i,channel] of ['app:version','devices:list','app:prefs:load'].entries())
           child.stdin.write(JSON.stringify({kind:'rpc',label:'main',channel,id:i+1,args:[]})+'\n')
       }
+      if(msg.kind==='hide')hidden=true
+      if(msg.kind==='stats'){
+        assert.match(msg.summary,/Обнаружено устройств: 3/)
+        stats=true
+      }
       if(msg.kind==='reply'){
         assert.ifError(msg.error)
         replies[msg.id]=msg.result
-        if(Object.keys(replies).length===3)break
+        if(Object.keys(replies).length===3){
+          assert.equal(replies[3].minimizeToTray,true)
+          assert.equal(JSON.parse(fs.readFileSync(prefs)).trayCloseV2,true)
+          send({kind:'rpc',label:'main',channel:'app:close'})
+          send({kind:'stats'})
+        }
       }
+      if(stats&&hidden)break
     }
     assert.equal(replies[1],version)
     for(const id of ['s75pro','r75','qk75'])assert.ok(JSON.stringify(replies[2]).includes(id),id)
     assert.ok(replies[3])
+    assert.ok(hidden&&stats,'Closing should hide the app and leave statistics accessible')
     console.log('Native worker, simulated device list, migration and update selection passed')
   }finally{
     clearTimeout(timer)

@@ -335,12 +335,8 @@ function hideFlyoutSoon(): void {
 
 function createTray(): void {
   tray = new Tray(iconPath());
-  tray.setToolTip(''); // the hover flyout replaces the native tooltip
+  tray.setToolTip('');
   tray.setContextMenu(trayMenu());
-  createFlyout();
-  tray.on('mouse-enter', () => showFlyout());
-  tray.on('mouse-move', () => showFlyout());
-  tray.on('mouse-leave', () => hideFlyoutSoon());
   tray.on('click', showMainWindow);
 }
 

@@ -7,6 +7,7 @@ const host=window as unknown as {
   __TAURI_INTERNALS__?:{invoke:(cmd:string,args?:unknown)=>Promise<unknown>};
   __swordryDeliver?:(p:Packet)=>void;
   __swordryIdle?:()=>void;
+  __swordrySettings?:()=>void;
   sword:ReturnType<typeof createClient>;
 };
 const tauri=host.__TAURI_INTERNALS__;
@@ -47,6 +48,14 @@ if(tauri){
   };
   host.sword=createClient(bridge as unknown as Parameters<typeof createClient>[0]);
   if(!location.hash){
+    const openSettings=()=>{
+      if(!useStore.getState().ready)return;
+      void tauri.invoke('take_settings').then(open=>{
+        if(open)useStore.getState().setPage('settings');
+      });
+    };
+    host.__swordrySettings=openSettings;
+    useStore.subscribe((s,old)=>{if(s.ready&&!old.ready)queueMicrotask(openSettings)});
     host.__swordryIdle=()=>{
       const s=useStore.getState();
       if(!s.ready||pending.size||Object.values(s.busy).some(Boolean))return;

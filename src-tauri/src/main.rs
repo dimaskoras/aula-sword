@@ -16,8 +16,8 @@ use std::{
 use tauri::{
     menu::MenuBuilder,
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder, WindowEvent,
+    AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
@@ -27,7 +27,7 @@ struct Core {
     display_off: AtomicBool,
     exiting: AtomicBool,
     epoch: AtomicU64,
-    hover: AtomicU64,
+    settings_pending: AtomicBool,
     osd: AtomicU64,
     payload: Mutex<Value>,
     migration: Mutex<Value>,
@@ -139,6 +139,10 @@ async fn frame_wait(ms: u64) {
     tokio::time::sleep(Duration::from_millis(ms.min(1000))).await;
 }
 #[tauri::command]
+fn take_settings(window: WebviewWindow) -> bool {
+    window.label() == "main" && window.state::<Core>().settings_pending.swap(false, SeqCst)
+}
+#[tauri::command]
 fn unload(window: WebviewWindow) {
     if window.label() == "main"
         && !window.is_visible().unwrap_or(true)
@@ -171,15 +175,10 @@ fn dispatch(window: WebviewWindow, mut payload: Value) -> Result<(), String> {
     if label != "main"
         && !matches!(
             channel,
-            "devices:list" | "settings:load" | "bluetooth:get" | "app:prefs:load" | "flyout:size"
+            "devices:list" | "settings:load" | "bluetooth:get" | "app:prefs:load"
         )
     {
         return Err("Only available in main window".into());
-    }
-    if channel == "flyout:size" && label == "flyout" {
-        let h = payload["args"][0].as_f64().unwrap_or(220.).clamp(60., 720.);
-        place_hover(&window, h);
-        return Ok(());
     }
     payload["kind"] = json!("rpc");
     payload["label"] = json!(label);
@@ -188,49 +187,6 @@ fn dispatch(window: WebviewWindow, mut payload: Value) -> Result<(), String> {
         .tx
         .send(payload)
         .map_err(|_| "Worker stopped".into())
-}
-fn place_hover(w: &WebviewWindow, h: f64) {
-    if let Ok(p) = w.app_handle().cursor_position() {
-        if let Ok(Some(m)) = w.app_handle().monitor_from_point(p.x, p.y) {
-            let area = m.work_area();
-            let scale = m.scale_factor();
-            let left = area.position.x;
-            let top = area.position.y;
-            let x = (p.x - 165. * scale) as i32;
-            let right = left + area.size.width as i32 - (330. * scale) as i32;
-            let bottom = top + area.size.height as i32 - (h * scale) as i32 - 6;
-            let y = if p.y < top as f64 + 40. {
-                top + 6
-            } else {
-                bottom.max(top)
-            };
-            let _ = w.set_size(LogicalSize::new(330., h));
-            let _ = w.set_position(PhysicalPosition::new(x.clamp(left, right.max(left)), y));
-        }
-    }
-}
-fn hover(a: &AppHandle, enter: bool) {
-    let app = a.clone();
-    let id = a.state::<Core>().hover.fetch_add(1, SeqCst) + 1;
-    if !enter {
-        thread::spawn(move || {
-            thread::sleep(Duration::from_millis(300));
-            if app.state::<Core>().hover.load(SeqCst) == id {
-                if let Some(w) = app.get_webview_window("flyout") {
-                    let _ = w.destroy();
-                }
-            }
-        });
-        return;
-    }
-    if let Some(w) = a.get_webview_window("flyout") {
-        place_hover(&w, 220.);
-        return;
-    }
-    if let Ok(w) = panel(a, "flyout", "flyout", 330., 220., true) {
-        place_hover(&w, 220.);
-        let _ = w.show();
-    }
 }
 fn panel(
     a: &AppHandle,
@@ -396,7 +352,7 @@ fn receive(a: &AppHandle, v: Value) {
         }
         "event" => {
             for (name, w) in a.webview_windows() {
-                if name == "main" || name == "flyout" {
+                if name == "main" {
                     deliver(&w, &v)
                 }
             }
@@ -405,6 +361,15 @@ fn receive(a: &AppHandle, v: Value) {
             if let Some(w) = a.get_webview_window(v["label"].as_str().unwrap_or("")) {
                 deliver(&w, &v)
             }
+        }
+        "stats" => {
+            let text = v["summary"].as_str().unwrap_or("").to_string();
+            thread::spawn(move || {
+                rfd::MessageDialog::new()
+                    .set_title("Swordry · Статистика устройств")
+                    .set_description(text)
+                    .show();
+            });
         }
         "minimize" => {
             if let Some(w) = a.get_webview_window("main") {
@@ -492,6 +457,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             dispatch,
             drag,
+            take_settings,
             unload,
             osd_ready,
             display_off,
@@ -507,16 +473,18 @@ fn main() {
                 display_off: false.into(),
                 exiting: false.into(),
                 epoch: 0.into(),
-                hover: 0.into(),
+                settings_pending: false.into(),
                 osd: 0.into(),
                 payload: Mutex::new(Value::Null),
                 migration: Mutex::new(Value::Null),
             });
             power::watch(a.clone());
             let menu = MenuBuilder::new(app)
-                .text("open", "Swordry")
+                .text("open", "Открыть Swordry")
+                .text("settings", "Настройки")
+                .text("stats", "Статистика устройств")
                 .separator()
-                .text("exit", "Выход / Exit")
+                .text("exit", "Выход")
                 .build()?;
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
@@ -525,6 +493,14 @@ fn main() {
                 .on_menu_event(|a, e| match e.id.as_ref() {
                     "exit" => send(a, json!({"kind":"exit"})),
                     "open" => show(a, true),
+                    "settings" => {
+                        a.state::<Core>().settings_pending.store(true, SeqCst);
+                        show(a, true);
+                        if let Some(w) = a.get_webview_window("main") {
+                            let _ = w.eval("window.__swordrySettings?.()");
+                        }
+                    }
+                    "stats" => send(a, json!({"kind":"stats"})),
                     _ => {}
                 })
                 .on_tray_icon_event(|t, e| match e {
@@ -533,8 +509,6 @@ fn main() {
                         button_state: MouseButtonState::Up,
                         ..
                     } => show(t.app_handle(), true),
-                    TrayIconEvent::Enter { .. } => hover(t.app_handle(), true),
-                    TrayIconEvent::Leave { .. } => hover(t.app_handle(), false),
                     _ => {}
                 })
                 .build(app)?;
