@@ -147,7 +147,7 @@ function queueRestart() {
     report('installing', { latest: state.latest });
     setQuitting(true);
     try {
-      rememberPin();
+      if(!(app as typeof app & {native?:boolean}).native)rememberPin();
       autoUpdater.quitAndInstall(true, true);
     } catch {
       failed('Не удалось запустить обновление. Повторите попытку.');

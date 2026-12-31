@@ -1,6 +1,8 @@
 // System audio (loopback) as frequency levels for the music rhythm. Shared, only runs while needed.
 import { bandLevels } from '@shared/liveLighting';
 
+const native=globalThis as unknown as {__TAURI_INTERNALS__?:{invoke:(cmd:string,args:unknown)=>Promise<void>};__swordryAudio?:(rate:number,values:number[])=>void};
+let sampleRate=48000,received=0;
 let users = 0;
 let stream: MediaStream | null = null;
 let ctx: AudioContext | null = null;
@@ -10,6 +12,11 @@ let starting: Promise<boolean> | null = null;
 
 async function open(): Promise<boolean> {
   try {
+    if(native.__TAURI_INTERNALS__){
+      native.__swordryAudio=(rate,values)=>{sampleRate=rate;bins=Uint8Array.from(values);received=performance.now()};
+      await native.__TAURI_INTERNALS__.invoke('loopback',{enable:true});
+      return true;
+    }
     stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
     for (const t of stream.getVideoTracks()) t.stop(); // audio only
     if (!stream.getAudioTracks().length) throw new Error('no system audio');
@@ -29,6 +36,10 @@ async function open(): Promise<boolean> {
 }
 
 function close(): void {
+  if(native.__swordryAudio){
+    delete native.__swordryAudio;
+    void native.__TAURI_INTERNALS__?.invoke('loopback',{enable:false});
+  }
   for (const t of stream?.getTracks() ?? []) t.stop();
   void ctx?.close();
   stream = null; ctx = null; analyser = null; bins = null;
@@ -37,7 +48,7 @@ function close(): void {
 /** false if there is no system audio */
 export function acquireAudio(): Promise<boolean> {
   users++;
-  if (analyser) return Promise.resolve(true);
+  if (analyser||native.__swordryAudio&&!starting) return Promise.resolve(true);
   starting ??= open().finally(() => { starting = null; });
   return starting;
 }
@@ -48,6 +59,7 @@ export function releaseAudio(): void {
 }
 
 export function audioLevels(gain: number): number[] {
+  if(native.__swordryAudio&&bins&&performance.now()-received<250)return bandLevels(bins,sampleRate,gain);
   if (!analyser || !bins || !ctx) return bandLevels([], 48000, gain);
   analyser.getByteFrequencyData(bins);
   return bandLevels(bins, ctx.sampleRate, gain);

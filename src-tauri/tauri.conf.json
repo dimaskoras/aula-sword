@@ -1,0 +1,18 @@
+{
+  "productName": "Swordry",
+  "version": "2.0.0-beta.1",
+  "identifier": "io.github.dimaskoras.sword",
+  "build": {
+    "frontendDist": "../out/renderer"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": true
+  },
+  "bundle": {
+    "active": false,
+    "icon": [
+      "../resources/swordry-logo/swordry.ico"
+    ]
+  }
+}

@@ -41,7 +41,7 @@ function probe() {
 
 /** Starts the installed app hidden in the tray. Only possible when we run inside Swordry.exe. */
 function launchApp() {
-  const exe = process.execPath;
+  const exe = process.execPath.replace(/SwordryWorker\.exe$/i,'Swordry.exe');
   if (!/Swordry\.exe$/i.test(exe)) return false;
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;

@@ -6,7 +6,7 @@ const {createHash}=require('node:crypto');
 const {load}=require('js-yaml');
 const dir=process.argv[2]||'release';
 const version=process.argv[3]||require('../package.json').version;
-const meta=load(fs.readFileSync(join(dir,'latest.yml'),'utf8'));
+const meta=load(fs.readFileSync(join(dir,version.includes('-beta.')?'beta.yml':'latest.yml'),'utf8'));
 const name='Swordry-Setup-'+version+'.exe';
 assert.equal(meta.version,version);
 assert.equal(meta.path,name);

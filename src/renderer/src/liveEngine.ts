@@ -8,7 +8,10 @@ import { decodeImage, drawInto } from './media';
 import { useStore } from './store';
 
 const FRAME_MS = 47; // same as the official driver (~21 fps). TODO: see if it takes faster
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms:number):Promise<void>=>{
+  const host=(globalThis as {__TAURI_INTERNALS__?:{invoke:(cmd:string,args:unknown)=>Promise<void>}}).__TAURI_INTERNALS__;
+  return host && document.hidden ? host.invoke('frame_wait',{ms:Math.ceil(ms)}) : new Promise(r=>setTimeout(r,ms));
+};
 
 export type Source = (now: number) => Frame;
 

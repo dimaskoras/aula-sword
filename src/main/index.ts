@@ -1,4 +1,5 @@
 import './elevatedHelper'; // must stay first
+import {recordHardwareChange} from '@shared/hardwareChange';
 import {registerTruck} from './truck';
 import {registerGameLights} from './gameLights';
 import {registerProfileRules} from './profileRules';
@@ -45,6 +46,7 @@ import { setMediaWatch, stopMediaWatch } from './mediaPlayback';
 declare const __BUILD_STAMP__: string;
 const BUILD_STAMP = typeof __BUILD_STAMP__ === 'string' ? __BUILD_STAMP__ : 'dev';
 const manager = new DeviceManager();
+const host = app as typeof app & {native?:boolean; wake:()=>void; main:BrowserWindow; start:(get:()=>AppPrefs,busy:()=>boolean,detach:()=>void)=>void};
 
 // Keeps the official AULA apps out of the way unless disabled in Settings: renames their exes, ends them
 // and parks their autostart entries. no UAC prompt at startup, and LED watching pauses while one runs
@@ -549,7 +551,16 @@ function registerIpc(): void {
     const target = mainWindow();
     if (target?.isVisible() && !target.isMinimized()) target.webContents.send(CH.DEVICE_LIVE_LIGHT, l);
   });
+  let connectedView=!host.native;
   manager.on('hw-event', (e: HwEvent) => {
+    if(!connectedView){
+      const file=loadDeviceSettings(e.modelId);
+      const active=file.profiles.find(p=>p.id===file.activeProfile);
+      if(active){
+        recordHardwareChange(active,e);
+        saveDeviceSettings(e.modelId,file);
+      }
+    }
     mainWindow()?.webContents.send(CH.DEVICE_HW_EVENT, e);
     if (!prefs.osd) return;
     const device = MODELS.find((m) => m.id === e.modelId)?.name ?? e.modelId;
@@ -576,6 +587,7 @@ function registerIpc(): void {
   const cliWaiting: (() => void)[] = [];
   ipcMain.on(CH.CLI_READY, (event) => {
     if (mainWindow()?.webContents !== event.sender) return;
+    connectedView=true;
     cliOwner = event.sender;
     cliWaiting.splice(0).forEach((f) => f());
   });
@@ -590,8 +602,13 @@ function registerIpc(): void {
     const target = mainWindow();
     if (!target) { resolve({ ok: false, out: 'Open Swordry to control the device.' }); return; }
     if (cliOwner === target.webContents) send();
-    else cliWaiting.push(send);
+    else {cliWaiting.push(send);if(host.native)host.wake()}
   });
+  if(host.native){
+    win=host.main;
+    windowReadyToShow=true;
+    host.start(()=>prefs,()=>screenUploads>0,()=>{connectedView=false;cliOwner=undefined});
+  }
   startCliServer({
     statuses: () => manager.getStatuses(),
     version: () => app.getVersion(),
@@ -646,7 +663,7 @@ if (!gotLock) {
 
   app.whenReady().then(() => {
     electronApp.setAppUserModelId(appId);
-    repairPin();
+    if(!host.native)repairPin();
     prefs = loadPrefs();
     applyOsdPrefs(prefs);
     applyAutostart(prefs);
@@ -655,7 +672,7 @@ if (!gotLock) {
     battery.setEnabled(true);
     app.on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window));
     // system audio for the music rhythm (loopback, no picker)
-    session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => {
+    if(!host.native)session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => {
       void desktopCapturer.getSources({ types: ['screen'] }).then((s) => cb(s[0] ? { video: s[0], audio: 'loopback' } : {})).catch(() => cb({}));
     });
     updater.setupUpdater(mainWindow, () => prefs, () => screenUploads === 0, (value) => { quitting = value; });
@@ -663,10 +680,12 @@ if (!gotLock) {
       (message) => manager.addLog('!', message));
     registerIpc();
     windowFactoryReady = true;
-    createWindow();
-    createTray();
-    createOsd();
-    stopDisplayPowerWatch = watchDisplayPower((state) => {
+    if(!host.native){
+      createWindow();
+      createTray();
+      createOsd();
+    }
+    if(!host.native)stopDisplayPowerWatch = watchDisplayPower((state) => {
       manager.addLog('i', `display turned ${state}`);
       mainWindow()?.webContents.send(CH.DISPLAY_POWER, state);
     }, (message) => manager.addLog('!', message));

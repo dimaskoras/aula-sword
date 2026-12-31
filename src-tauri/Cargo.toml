@@ -1,0 +1,26 @@
+[package]
+name = "swordry"
+version = "2.0.0-beta.1"
+edition = "2021"
+build = "build.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon","custom-protocol","image-png"] }
+tauri-plugin-single-instance = "2"
+windows-sys = { version = "0.61", features=["Win32_UI_WindowsAndMessaging","Win32_System_Power","Win32_Graphics_Gdi"] }
+cpal = "0.15"
+rustfft = "6"
+rfd = {version="0.15",default-features=false}
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-notification = "2"
+tokio = {version="1",features=["time"]}
+serde_json = "1"
+serde = {version="1",features=["derive"]}
+
+[profile.release]
+strip = true
+opt-level = "s"
+codegen-units = 16

@@ -1,3 +1,4 @@
+import {recordHardwareChange} from '@shared/hardwareChange';
 // Main-process → renderer bridges that need the profile store:
 //  - hardware events (the mouse DPI button) update the active profile without writing anything back;
 //  - CLI requests (`aula …`) change the active profile exactly like the UI does, wait until the change
@@ -138,27 +139,7 @@ export function registerBridges(): void {
     if (!s.settings[e.modelId]) return;
     // temporary lighting is not the user's effect
     if (e.kind === 'light' && isOverridden(e.modelId)) return;
-    // Changed with the keyboard's own keys or knob: keep the profile in step without writing back.
-    // The keyboard does not say which effect is active, so only colour and brightness can be recorded.
-    if (e.kind === 'light') {
-      s.updateProfile(e.modelId, (p) => {
-        const l = p.keyboard?.lighting;
-        if (!l) return;
-        if (e.change === 'mode') l.mode = e.mode;
-        else if (e.change === 'brightness') l.brightness = e.level;
-        else if (e.change === 'color' && l.mode !== USER_LIGHT_MODE) {
-          if (e.color === 'multi') l.colorful = true;
-          else { l.colorful = false; l.color = e.color; }
-        }
-      }, null);
-      return;
-    }
-    // The device already has the new value: record it in the profile without writing anything back.
-    s.updateProfile(e.modelId, (p) => {
-      if (!p.mouse) return;
-      if (e.kind === 'dpi') p.mouse.dpiActive = e.stage;
-      else p.mouse.polling = e.hz;
-    }, null);
+    s.updateProfile(e.modelId,p=>recordHardwareChange(p,e),null);
   });
   window.sword.onCliRequest((id, req) => {
     void run(req).catch((e: Error) => fail(e.message)).then((res) => window.sword.cliReply(id, res));
