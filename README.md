@@ -1,5 +1,7 @@
 # Swordry
 
+[2.0.0-beta.1 для Windows x64. Переход на Tauri, измерения и ограничения](docs/native-2.md)
+
 ## 1.7.1
 
 [Подсветка R75 и настройка AULA SC590 Pro](docs/peripherals-171.md)

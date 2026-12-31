@@ -20,6 +20,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - run: rustup default stable
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
@@ -30,12 +31,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a stable version' }
-          $last = gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName'
-          if ($LASTEXITCODE) { throw 'Cannot list releases' }
-          if ($last -and [version]$last.TrimStart('v') -ge [version]$v) { exit 0 }
+          if ($v -notmatch '^\d+\.\d+\.\d+-beta\.\d+$') { throw 'Expected a beta version' }
+          $last = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name
+          if ($LASTEXITCODE) { throw 'Missing stable version' }
           $exe="release/Swordry-Setup-$v.exe"
-          if (!(Test-Path $exe) -or !(Test-Path release/latest.yml)) { throw 'Incomplete release' }
+          if (!(Test-Path $exe) -or !(Test-Path release/beta.yml)) { throw 'Incomplete release' }
           if (!(Test-Path "$exe.blockmap") -or !(Get-Item "$exe.blockmap").Length) { throw 'Missing blockmap' }
           node scripts/verify-update.cjs
           if ($LASTEXITCODE) { throw 'Invalid update package' }
@@ -48,21 +48,23 @@ jobs:
           $existing = $releases | Where-Object { $_.tag_name -eq "v$v" }
           if ($existing) {
             if (!$existing.draft -or $existing.target_commitish -ne $env:GITHUB_SHA) { throw 'Release already exists for another commit' }
-            gh release upload "v$v" $exe "$exe.blockmap" release/latest.yml --clobber
+            gh release upload "v$v" $exe "$exe.blockmap" release/beta.yml --clobber
           } else {
-            gh release create "v$v" $exe "$exe.blockmap" release/latest.yml --target "$env:GITHUB_SHA" --title "Swordry $v" --notes-file release/notes.md --draft
+            gh release create "v$v" $exe "$exe.blockmap" release/beta.yml --target "$env:GITHUB_SHA" --title "Swordry $v" --notes-file release/notes.md --draft --prerelease
           }
           if ($LASTEXITCODE) { throw 'Draft upload failed' }
           $draft = gh api "repos/$repo/releases?per_page=100" | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.tag_name -eq "v$v" -and $_.draft }
           if (!$draft -or $draft.target_commitish -ne $env:GITHUB_SHA) { throw 'Draft not found' }
-          foreach ($file in @($exe,"$exe.blockmap",'release/latest.yml')) {
+          foreach ($file in @($exe,"$exe.blockmap",'release/beta.yml')) {
             $item = Get-Item $file
             $asset = $draft.assets | Where-Object { $_.name -eq $item.Name -and $_.state -eq 'uploaded' }
             if (!$asset -or $asset.size -ne $item.Length) { throw "Invalid asset $file" }
             if ($asset.digest -and $asset.digest -ne "sha256:$((Get-FileHash $file -Algorithm SHA256).Hash)") { throw "Checksum mismatch for $file" }
           }
-          gh release edit "v$v" --draft=false --latest --notes-file release/notes.md
+          gh release edit "v$v" --draft=false --prerelease --notes-file release/notes.md
           if ($LASTEXITCODE) { throw 'Publication failed' }
           $latest = gh api "repos/$repo/releases/latest" | ConvertFrom-Json
-          if ($LASTEXITCODE -or $latest.tag_name -ne "v$v" -or $latest.draft -or $latest.prerelease) { throw 'Latest release mismatch' }
-          "[$v]($($latest.html_url))" >> $env:GITHUB_STEP_SUMMARY
+          if ($LASTEXITCODE -or $latest.tag_name -ne $last) { throw 'Stable release changed' }
+          $beta = gh api "repos/$repo/releases/tags/v$v" | ConvertFrom-Json
+          if ($LASTEXITCODE -or !$beta.prerelease -or $beta.draft) { throw 'Expected published prerelease' }
+          "[$v]($($beta.html_url))" >> $env:GITHUB_STEP_SUMMARY
